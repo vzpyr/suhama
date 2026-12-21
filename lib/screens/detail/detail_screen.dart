@@ -24,7 +24,6 @@ class DetailScreen extends ConsumerStatefulWidget {
 class _DetailScreenState extends ConsumerState<DetailScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  bool _bookmarked = false;
 
   @override
   void initState() {
@@ -134,25 +133,10 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
               child: _ActionButtonsRow(
                 summary: summary,
                 trailerUrl: detail?.trailerUrl,
-                bookmarked: _bookmarked,
                 onPrimaryTap: () => _tabController.animateTo(1),
                 onTrailerTap: detail?.trailerUrl != null
                     ? () => _openUrl(context, detail!.trailerUrl!)
                     : null,
-                onBookmarkTap: () {
-                  setState(() {
-                    _bookmarked = !_bookmarked;
-                  });
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        _bookmarked
-                            ? 'Saved locally soon'
-                            : 'Removed from preview',
-                      ),
-                    ),
-                  );
-                },
               ),
             ),
             SliverPersistentHeader(
@@ -455,23 +439,18 @@ class _ActionButtonsRow extends StatelessWidget {
   const _ActionButtonsRow({
     required this.summary,
     required this.trailerUrl,
-    required this.bookmarked,
     required this.onPrimaryTap,
     required this.onTrailerTap,
-    required this.onBookmarkTap,
   });
 
   final MediaSummary summary;
   final String? trailerUrl;
-  final bool bookmarked;
   final VoidCallback onPrimaryTap;
   final VoidCallback? onTrailerTap;
-  final VoidCallback onBookmarkTap;
 
   @override
   Widget build(BuildContext context) {
     final bool isVideo = summary.domain.medium == MediaMedium.video;
-    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
@@ -494,23 +473,6 @@ class _ActionButtonsRow extends StatelessWidget {
               label: const Text('Trailer'),
             ),
           ],
-          const SizedBox(width: 10),
-          IconButton.filledTonal(
-            tooltip: bookmarked ? 'Remove from library' : 'Add to library',
-            style: IconButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              backgroundColor: bookmarked
-                  ? scheme.secondaryContainer
-                  : scheme.surfaceContainerHigh,
-              foregroundColor: bookmarked
-                  ? scheme.onSecondaryContainer
-                  : scheme.onSurface,
-            ),
-            icon: Icon(
-              bookmarked ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
-            ),
-            onPressed: onBookmarkTap,
-          ),
         ],
       ),
     );

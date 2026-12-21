@@ -286,3 +286,47 @@ class SearchResponse {
   final String? notice;
   final bool hasMore;
 }
+
+class ExternalSubtitle {
+  const ExternalSubtitle({
+    required this.label,
+    required this.url,
+    this.language,
+  });
+
+  final String label;
+  final String url;
+  final String? language;
+}
+
+class StreamOption {
+  const StreamOption({
+    required this.label,
+    required this.url,
+    this.headers = const {},
+    this.hoster,
+    this.quality,
+    this.subtitles = const [],
+  });
+
+  final String label;
+  final String url;
+  final Map<String, String> headers;
+  final String? hoster;
+  final String? quality;
+  final List<ExternalSubtitle> subtitles;
+}
+
+class PlayerEpisodeItem {
+  const PlayerEpisodeItem({
+    required this.number,
+    required this.title,
+    this.subtitle,
+    required this.sources,
+  });
+
+  final int number;
+  final String title;
+  final String? subtitle;
+  final List<StreamOption> sources;
+}

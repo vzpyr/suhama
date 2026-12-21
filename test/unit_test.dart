@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsuzuri/core/enums.dart';
 import 'package:tsuzuri/core/formatters.dart';
 import 'package:tsuzuri/core/html_text.dart';
+import 'package:tsuzuri/players/video/anime4k.dart';
 
 void main() {
   group('AppFormatters', () {
@@ -53,6 +56,20 @@ void main() {
       expect(MediaDomain.novels.actionLabel, 'Read');
       expect(MediaDomain.tv.catalogAttribution, 'Simkl');
       expect(MediaDomain.novels.catalogAttribution, 'AniList');
+    });
+  });
+
+  group('Anime4kPreset', () {
+    test('references bundled shader assets that exist on disk', () {
+      for (final Anime4kPreset preset in Anime4kPreset.values) {
+        for (final String fileName in preset.shaderFiles) {
+          expect(
+            File('assets/shaders/$fileName').existsSync(),
+            isTrue,
+            reason: 'Missing shader asset $fileName for ${preset.name}',
+          );
+        }
+      }
     });
   });
 }

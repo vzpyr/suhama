@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
+import '../../players/video/sample_streams.dart';
+import '../../players/video/video_player_screen.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
 import '../sources/sources_screen.dart';
@@ -42,6 +44,9 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
         _SourceSelectorCard(
           domain: domain,
           onSwitch: () => _showExtensionPicker(context, domain),
+          onTestPlayer: isVideo
+              ? () => _openTestPlayer(context, title: detail.summary.title)
+              : null,
         ),
         const SizedBox(height: 20),
         if (detail.episodes.isNotEmpty) ...[
@@ -100,14 +105,21 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
                 _episodeKey(filteredEpisodes[i]),
               ),
               onTap: () {
+                if (isVideo) {
+                  final EpisodeInfo episode = filteredEpisodes[i];
+                  final String epSub = episode.season != null
+                      ? 'S${episode.season} E${episode.number} · ${episode.title}'
+                      : 'Episode ${episode.number}';
+                  _openTestPlayer(
+                    context,
+                    title: detail.summary.title,
+                    subtitle: epSub,
+                    episodeNumber: episode.number,
+                  );
+                  return;
+                }
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      isVideo
-                          ? 'Install an extension to stream'
-                          : 'Install an extension to read',
-                    ),
-                  ),
+                  const SnackBar(content: Text('Install an extension to read')),
                 );
               },
               onToggleExpand: () {
@@ -126,6 +138,13 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
           _ReadyToPlayCard(
             domain: domain,
             onManageSources: () => _openSources(context),
+            onTestPlayer: isVideo
+                ? () => _openTestPlayer(
+                    context,
+                    title: detail.summary.title,
+                    subtitle: 'Test stream',
+                  )
+                : null,
           ),
         ] else ...[
           Padding(
@@ -166,6 +185,29 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
         .push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen()));
   }
 
+  void _openTestPlayer(
+    BuildContext context, {
+    required String title,
+    String? subtitle,
+    int episodeNumber = 1,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoPlayerScreen(
+          title: title,
+          episodes: [
+            PlayerEpisodeItem(
+              number: episodeNumber,
+              title: title,
+              subtitle: subtitle ?? 'Test stream',
+              sources: SampleStreams.testSources,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _showExtensionPicker(BuildContext context, MediaDomain domain) {
     return showModalBottomSheet<void>(
       context: context,
@@ -199,10 +241,15 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
 }
 
 class _SourceSelectorCard extends StatelessWidget {
-  const _SourceSelectorCard({required this.domain, required this.onSwitch});
+  const _SourceSelectorCard({
+    required this.domain,
+    required this.onSwitch,
+    this.onTestPlayer,
+  });
 
   final MediaDomain domain;
   final VoidCallback onSwitch;
+  final VoidCallback? onTestPlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -216,38 +263,53 @@ class _SourceSelectorCard extends StatelessWidget {
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(24),
       ),
-      child: Row(
+      child: Column(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              Icons.extension_outlined,
-              color: scheme.onSecondaryContainer,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Source', style: text.titleSmall),
-                const SizedBox(height: 2),
-                Text(
-                  'No extension selected',
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              ],
-            ),
+                child: Icon(
+                  Icons.extension_outlined,
+                  color: scheme.onSecondaryContainer,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Source', style: text.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      'No extension selected',
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton(onPressed: onSwitch, child: const Text('Switch')),
+            ],
           ),
-          const SizedBox(width: 12),
-          OutlinedButton(onPressed: onSwitch, child: const Text('Switch')),
+          if (onTestPlayer != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                onPressed: onTestPlayer,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Open test player'),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -255,10 +317,15 @@ class _SourceSelectorCard extends StatelessWidget {
 }
 
 class _ReadyToPlayCard extends StatelessWidget {
-  const _ReadyToPlayCard({required this.domain, required this.onManageSources});
+  const _ReadyToPlayCard({
+    required this.domain,
+    required this.onManageSources,
+    this.onTestPlayer,
+  });
 
   final MediaDomain domain;
   final VoidCallback onManageSources;
+  final VoidCallback? onTestPlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -300,9 +367,22 @@ class _ReadyToPlayCard extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 20),
-          FilledButton(
-            onPressed: onManageSources,
-            child: const Text('Manage sources'),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: [
+              if (onTestPlayer != null)
+                FilledButton.icon(
+                  onPressed: onTestPlayer,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Open test player'),
+                ),
+              FilledButton.tonal(
+                onPressed: onManageSources,
+                child: const Text('Manage sources'),
+              ),
+            ],
           ),
         ],
       ),

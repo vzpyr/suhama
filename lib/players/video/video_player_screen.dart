@@ -1,0 +1,1112 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+import 'package:screen_brightness/screen_brightness.dart';
+import 'package:volume_controller/volume_controller.dart';
+
+import '../../core/models.dart';
+import '../../widgets/expressive_loader.dart';
+import 'anime4k.dart';
+import 'player_panels.dart';
+import 'player_settings.dart';
+
+enum _ActivePanel { none, source, subtitles, audio, settings }
+
+enum _VerticalGestureKind { brightness, volume }
+
+class VideoPlayerScreen extends ConsumerStatefulWidget {
+  const VideoPlayerScreen({
+    super.key,
+    required this.title,
+    required this.episodes,
+    this.initialEpisodeIndex = 0,
+    this.initialSourceIndex = 0,
+  });
+
+  final String title;
+  final List<PlayerEpisodeItem> episodes;
+  final int initialEpisodeIndex;
+  final int initialSourceIndex;
+
+  @override
+  ConsumerState<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
+}
+
+class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
+  late final Player _player;
+  late final VideoController _controller;
+
+  late int _episodeIndex;
+  late int _sourceIndex;
+  late List<StreamOption> _sources;
+  final List<ExternalSubtitle> _importedSubtitles = [];
+
+  bool _controlsVisible = true;
+  bool _isLocked = false;
+  _ActivePanel _activePanel = _ActivePanel.none;
+  bool _isSeeking = false;
+  double _seekDraftMs = 0;
+
+  Timer? _hideTimer;
+  Timer? _seekFeedbackTimer;
+  Timer? _gestureHudTimer;
+
+  int _seekFeedbackSeconds = 0;
+  bool _seekFeedbackRight = true;
+
+  _VerticalGestureKind? _gestureKind;
+  double _gestureStartValue = 0;
+  double _gestureCurrentValue = 0;
+  double _gestureAccumulatedDy = 0;
+  bool _showGestureHud = false;
+
+  bool _isPlaying = false;
+  bool _isBuffering = true;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+  Duration _buffer = Duration.zero;
+  Tracks _tracks = const Tracks();
+  Track _track = const Track();
+  String? _errorMessage;
+
+  final List<StreamSubscription<dynamic>> _subscriptions = [];
+
+  PlayerEpisodeItem get _currentEpisode => widget.episodes[_episodeIndex];
+
+  bool get _hasPreviousEpisode => _episodeIndex > 0;
+  bool get _hasNextEpisode => _episodeIndex < widget.episodes.length - 1;
+
+  List<ExternalSubtitle> get _availableExternalSubtitles {
+    final List<ExternalSubtitle> list = [];
+    if (_sourceIndex >= 0 && _sourceIndex < _sources.length) {
+      list.addAll(_sources[_sourceIndex].subtitles);
+    }
+    list.addAll(_importedSubtitles);
+    return list;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _episodeIndex = widget.initialEpisodeIndex.clamp(
+      0,
+      widget.episodes.length - 1,
+    );
+    _sources = List<StreamOption>.from(_currentEpisode.sources);
+    _sourceIndex = _sources.isEmpty
+        ? 0
+        : widget.initialSourceIndex.clamp(0, _sources.length - 1);
+
+    _player = Player(
+      configuration: const PlayerConfiguration(libass: false, title: 'Tsuzuri'),
+    );
+    _controller = VideoController(_player);
+
+    _enterFullscreen();
+    VolumeController.instance.showSystemUI = false;
+    _attachStreams();
+    Future.microtask(_bootPlayback);
+  }
+
+  Future<void> _enterFullscreen() async {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    await SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  }
+
+  Future<void> _exitFullscreen() async {
+    await ScreenBrightness.instance.resetApplicationScreenBrightness();
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await SystemChrome.setPreferredOrientations(const []);
+  }
+
+  void _attachStreams() {
+    _subscriptions.add(
+      _player.stream.playing.listen((playing) {
+        if (!mounted) return;
+        setState(() => _isPlaying = playing);
+        if (playing) {
+          _scheduleAutoHide();
+        } else {
+          _hideTimer?.cancel();
+        }
+      }),
+    );
+    _subscriptions.add(
+      _player.stream.buffering.listen((buffering) {
+        if (!mounted) return;
+        setState(() => _isBuffering = buffering);
+      }),
+    );
+    _subscriptions.add(
+      _player.stream.position.listen((position) {
+        if (!mounted || _isSeeking) return;
+        setState(() => _position = position);
+      }),
+    );
+    _subscriptions.add(
+      _player.stream.duration.listen((duration) {
+        if (!mounted) return;
+        setState(() => _duration = duration);
+      }),
+    );
+    _subscriptions.add(
+      _player.stream.buffer.listen((buffer) {
+        if (!mounted) return;
+        setState(() => _buffer = buffer);
+      }),
+    );
+    _subscriptions.add(
+      _player.stream.tracks.listen((tracks) {
+        if (!mounted) return;
+        setState(() => _tracks = tracks);
+      }),
+    );
+    _subscriptions.add(
+      _player.stream.track.listen((track) {
+        if (!mounted) return;
+        setState(() => _track = track);
+      }),
+    );
+    _subscriptions.add(
+      _player.stream.error.listen((error) {
+        if (!mounted || error.trim().isEmpty) return;
+        setState(() => _errorMessage = error);
+      }),
+    );
+  }
+
+  Future<void> _bootPlayback() async {
+    final PlayerSettings settings = ref.read(playerSettingsProvider);
+    await _player.setRate(settings.playbackSpeed);
+    await Anime4kShaderManager.instance.apply(_player, settings.anime4k);
+    if (_sources.isNotEmpty) {
+      await _openSource(_sourceIndex);
+    }
+    _scheduleAutoHide();
+  }
+
+  Future<void> _openSource(int index, {Duration? startAt}) async {
+    if (index < 0 || index >= _sources.length) return;
+    final StreamOption source = _sources[index];
+    setState(() {
+      _sourceIndex = index;
+      _errorMessage = null;
+      _isBuffering = true;
+    });
+    try {
+      await _player.open(
+        Media(
+          source.url,
+          httpHeaders: source.headers.isEmpty ? null : source.headers,
+          start: startAt,
+        ),
+      );
+      final PlayerSettings settings = ref.read(playerSettingsProvider);
+      await _player.setRate(settings.playbackSpeed);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Could not play video: $error';
+        _isBuffering = false;
+      });
+    }
+  }
+
+  Future<void> _switchEpisode(int newIndex) async {
+    if (newIndex < 0 || newIndex >= widget.episodes.length) return;
+    setState(() {
+      _episodeIndex = newIndex;
+      _sources = List<StreamOption>.from(_currentEpisode.sources);
+      _sourceIndex = 0;
+      _importedSubtitles.clear();
+      _position = Duration.zero;
+      _duration = Duration.zero;
+      _activePanel = _ActivePanel.none;
+    });
+    if (_sources.isNotEmpty) {
+      await _openSource(0);
+    }
+    _scheduleAutoHide();
+  }
+
+  Future<void> _pickLocalVideo() async {
+    final PlatformFile? file = await FilePicker.pickFile(
+      dialogTitle: 'Select video',
+      type: FileType.video,
+    );
+    final String? path = file?.path;
+    if (path == null || path.isEmpty || !mounted) return;
+    final StreamOption option = StreamOption(
+      label: file?.name ?? 'Local video',
+      url: path,
+      hoster: 'Local file',
+    );
+    setState(() {
+      _sources = [option, ..._sources];
+      _activePanel = _ActivePanel.none;
+    });
+    await _openSource(0);
+  }
+
+  Future<void> _openStreamUrlDialog() async {
+    final TextEditingController controller = TextEditingController();
+    final String? url = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Open stream URL'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'Stream URL',
+            hintText: 'https://example.com/video.m3u8',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Open'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (url == null || url.isEmpty || !mounted) return;
+    final StreamOption option = StreamOption(
+      label: Uri.tryParse(url)?.host.isNotEmpty == true
+          ? Uri.parse(url).host
+          : 'Custom stream',
+      url: url,
+      hoster: 'Custom URL',
+    );
+    setState(() {
+      _sources = [option, ..._sources];
+      _activePanel = _ActivePanel.none;
+    });
+    await _openSource(0);
+  }
+
+  Future<void> _importSubtitleFile() async {
+    final PlatformFile? file = await FilePicker.pickFile(
+      dialogTitle: 'Select subtitle file',
+      type: FileType.custom,
+      allowedExtensions: const ['srt', 'ass', 'ssa', 'vtt', 'sub'],
+    );
+    final String? path = file?.path;
+    if (path == null || path.isEmpty || !mounted) return;
+    final ExternalSubtitle sub = ExternalSubtitle(
+      label: file?.name ?? 'Imported subtitle',
+      url: path,
+      language: 'Local',
+    );
+    setState(() {
+      _importedSubtitles.add(sub);
+    });
+    await _player.setSubtitleTrack(SubtitleTrack.uri(path, title: sub.label));
+  }
+
+  void _toggleControls() {
+    if (_activePanel != _ActivePanel.none) {
+      setState(() => _activePanel = _ActivePanel.none);
+      _scheduleAutoHide();
+      return;
+    }
+    setState(() => _controlsVisible = !_controlsVisible);
+    if (_controlsVisible) {
+      _scheduleAutoHide();
+    } else {
+      _hideTimer?.cancel();
+    }
+  }
+
+  void _scheduleAutoHide() {
+    _hideTimer?.cancel();
+    if (!_isPlaying || _isSeeking || _activePanel != _ActivePanel.none) {
+      return;
+    }
+    _hideTimer = Timer(const Duration(milliseconds: 3500), () {
+      if (mounted &&
+          _isPlaying &&
+          !_isSeeking &&
+          _activePanel == _ActivePanel.none) {
+        setState(() => _controlsVisible = false);
+      }
+    });
+  }
+
+  void _openPanel(_ActivePanel panel) {
+    HapticFeedback.selectionClick();
+    _hideTimer?.cancel();
+    setState(() {
+      _activePanel = _activePanel == panel ? _ActivePanel.none : panel;
+      _controlsVisible = true;
+    });
+    if (_activePanel == _ActivePanel.none) {
+      _scheduleAutoHide();
+    }
+  }
+
+  Future<void> _handleDoubleTap(TapDownDetails details, double width) async {
+    if (_isLocked || _activePanel != _ActivePanel.none) return;
+    final int seconds = ref.read(playerSettingsProvider).doubleTapSeekSeconds;
+    final bool isRight = details.localPosition.dx >= width / 2;
+    final Duration delta = Duration(seconds: isRight ? seconds : -seconds);
+    final Duration target = _clampDuration(_position + delta);
+    await _player.seek(target);
+    HapticFeedback.selectionClick();
+    _seekFeedbackTimer?.cancel();
+    setState(() {
+      _position = target;
+      _seekFeedbackRight = isRight;
+      _seekFeedbackSeconds =
+          (_seekFeedbackRight == isRight ? _seekFeedbackSeconds : 0) + seconds;
+    });
+    _seekFeedbackTimer = Timer(const Duration(milliseconds: 750), () {
+      if (mounted) {
+        setState(() => _seekFeedbackSeconds = 0);
+      }
+    });
+    if (_controlsVisible) {
+      _scheduleAutoHide();
+    }
+  }
+
+  Future<void> _onVerticalDragStart(
+    DragStartDetails details,
+    double width,
+  ) async {
+    if (_isLocked || _activePanel != _ActivePanel.none) return;
+    final bool isLeft = details.localPosition.dx < width / 2;
+    _gestureKind = isLeft
+        ? _VerticalGestureKind.brightness
+        : _VerticalGestureKind.volume;
+    _gestureAccumulatedDy = 0;
+    try {
+      _gestureStartValue = isLeft
+          ? await ScreenBrightness.instance.application
+          : await VolumeController.instance.getVolume();
+    } catch (_) {
+      _gestureStartValue = 0.5;
+    }
+    _gestureCurrentValue = _gestureStartValue;
+    _gestureHudTimer?.cancel();
+    if (mounted) {
+      setState(() => _showGestureHud = true);
+    }
+  }
+
+  Future<void> _onVerticalDragUpdate(
+    DragUpdateDetails details,
+    double height,
+  ) async {
+    final _VerticalGestureKind? kind = _gestureKind;
+    if (kind == null || _isLocked) return;
+    _gestureAccumulatedDy -= details.delta.dy;
+    final double deltaFraction = _gestureAccumulatedDy / (height * 0.7);
+    final double next = (_gestureStartValue + deltaFraction).clamp(0.0, 1.0);
+    _gestureCurrentValue = next;
+    try {
+      if (kind == _VerticalGestureKind.brightness) {
+        await ScreenBrightness.instance.setApplicationScreenBrightness(next);
+      } else {
+        await VolumeController.instance.setVolume(next);
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onVerticalDragEnd(DragEndDetails details) {
+    _gestureKind = null;
+    _gestureHudTimer?.cancel();
+    _gestureHudTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted) {
+        setState(() => _showGestureHud = false);
+      }
+    });
+  }
+
+  Duration _clampDuration(Duration value) {
+    if (value < Duration.zero) return Duration.zero;
+    if (_duration > Duration.zero && value > _duration) return _duration;
+    return value;
+  }
+
+  String _formatDuration(Duration duration) {
+    final int totalSeconds = duration.inSeconds.clamp(0, 359999);
+    final int hours = totalSeconds ~/ 3600;
+    final int minutes = (totalSeconds % 3600) ~/ 60;
+    final int seconds = totalSeconds % 60;
+    final String mm = hours > 0
+        ? minutes.toString().padLeft(2, '0')
+        : '$minutes';
+    final String ss = seconds.toString().padLeft(2, '0');
+    if (hours > 0) {
+      return '$hours:$mm:$ss';
+    }
+    return '$mm:$ss';
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _seekFeedbackTimer?.cancel();
+    _gestureHudTimer?.cancel();
+    for (final StreamSubscription<dynamic> sub in _subscriptions) {
+      sub.cancel();
+    }
+    VolumeController.instance.showSystemUI = true;
+    _exitFullscreen();
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final PlayerSettings settings = ref.watch(playerSettingsProvider);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<AudioTrack> realAudioTracks = _tracks.audio
+        .where((track) => track.id != 'auto' && track.id != 'no')
+        .toList();
+
+    return PopScope(
+      canPop: _activePanel == _ActivePanel.none,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _activePanel != _ActivePanel.none) {
+          setState(() => _activePanel = _ActivePanel.none);
+          _scheduleAutoHide();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(
+                  child: Video(
+                    controller: _controller,
+                    controls: NoVideoControls,
+                    fit: settings.fitMode.boxFit,
+                    subtitleViewConfiguration: SubtitleViewConfiguration(
+                      style: TextStyle(
+                        height: 1.35,
+                        fontSize: 30 * settings.subtitleScale,
+                        fontWeight: FontWeight.w600,
+                        color: settings.subtitleColor.color,
+                        shadows: const [
+                          Shadow(
+                            blurRadius: 6,
+                            color: Colors.black,
+                            offset: Offset(0, 1.5),
+                          ),
+                          Shadow(blurRadius: 12, color: Colors.black87),
+                        ],
+                      ),
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        24,
+                        24,
+                        settings.subtitleBottomOffset,
+                      ),
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: _isLocked ? _toggleLockHint : _toggleControls,
+                  onDoubleTapDown: (details) =>
+                      _handleDoubleTap(details, constraints.maxWidth),
+                  onVerticalDragStart: (details) =>
+                      _onVerticalDragStart(details, constraints.maxWidth),
+                  onVerticalDragUpdate: (details) =>
+                      _onVerticalDragUpdate(details, constraints.maxHeight),
+                  onVerticalDragEnd: _onVerticalDragEnd,
+                ),
+                if (_isBuffering && _errorMessage == null)
+                  const IgnorePointer(
+                    child: Center(
+                      child: ExpressiveLoader(contained: true, size: 44),
+                    ),
+                  ),
+                if (_seekFeedbackSeconds > 0)
+                  IgnorePointer(
+                    child: _SeekFeedbackPill(
+                      seconds: _seekFeedbackSeconds,
+                      isRight: _seekFeedbackRight,
+                    ),
+                  ),
+                if (_showGestureHud && _gestureKind != null)
+                  IgnorePointer(
+                    child: _VerticalGestureHud(
+                      kind: _gestureKind!,
+                      value: _gestureCurrentValue,
+                    ),
+                  ),
+                if (_errorMessage != null)
+                  _PlayerErrorOverlay(
+                    message: _errorMessage!,
+                    onRetry: () => _openSource(_sourceIndex),
+                    onPickSource: () => _openPanel(_ActivePanel.source),
+                  ),
+                if (_isLocked)
+                  SafeArea(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: FilledButton.tonalIcon(
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _isLocked = false;
+                              _controlsVisible = true;
+                            });
+                            _scheduleAutoHide();
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xB8181A20),
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.lock_open_rounded, size: 18),
+                          label: const Text('Unlock'),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  IgnorePointer(
+                    ignoring: !_controlsVisible,
+                    child: AnimatedOpacity(
+                      opacity: _controlsVisible ? 1 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: _buildControlsOverlay(
+                        context,
+                        scheme: scheme,
+                        settings: settings,
+                        hasMultipleAudio: realAudioTracks.length > 1,
+                      ),
+                    ),
+                  ),
+                if (_activePanel != _ActivePanel.none)
+                  SafeArea(child: _buildActivePanel(settings)),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _toggleLockHint() {
+    HapticFeedback.selectionClick();
+  }
+
+  Widget _buildControlsOverlay(
+    BuildContext context, {
+    required ColorScheme scheme,
+    required PlayerSettings settings,
+    required bool hasMultipleAudio,
+  }) {
+    final double maxMs = _duration.inMilliseconds.toDouble();
+    final double currentMs = _isSeeking
+        ? _seekDraftMs
+        : _position.inMilliseconds.toDouble().clamp(0, maxMs > 0 ? maxMs : 1);
+    final double bufferFraction = maxMs > 0
+        ? (_buffer.inMilliseconds / maxMs).clamp(0.0, 1.0)
+        : 0.0;
+    final String epSubtitle = _currentEpisode.subtitle?.isNotEmpty == true
+        ? _currentEpisode.subtitle!
+        : 'Episode ${_currentEpisode.number}';
+
+    return DecoratedBox(
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.42)),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Back',
+                    color: Colors.white,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(color: Colors.white),
+                        ),
+                        Text(
+                          epSubtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Lock controls',
+                    color: Colors.white,
+                    icon: const Icon(Icons.lock_outline_rounded),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      _hideTimer?.cancel();
+                      setState(() {
+                        _isLocked = true;
+                        _activePanel = _ActivePanel.none;
+                      });
+                    },
+                  ),
+                  IconButton(
+                    tooltip: 'Source',
+                    color: Colors.white,
+                    icon: const Icon(Icons.dns_outlined),
+                    onPressed: () => _openPanel(_ActivePanel.source),
+                  ),
+                  IconButton(
+                    tooltip: 'Subtitles',
+                    color: Colors.white,
+                    icon: const Icon(Icons.subtitles_outlined),
+                    onPressed: () => _openPanel(_ActivePanel.subtitles),
+                  ),
+                  if (hasMultipleAudio)
+                    IconButton(
+                      tooltip: 'Audio',
+                      color: Colors.white,
+                      icon: const Icon(Icons.audiotrack_outlined),
+                      onPressed: () => _openPanel(_ActivePanel.audio),
+                    ),
+                  IconButton(
+                    tooltip: 'Settings',
+                    color: Colors.white,
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: () => _openPanel(_ActivePanel.settings),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (_hasPreviousEpisode)
+                    IconButton(
+                      tooltip: 'Previous episode',
+                      iconSize: 34,
+                      color: Colors.white,
+                      onPressed: () => _switchEpisode(_episodeIndex - 1),
+                      icon: const Icon(Icons.skip_previous_rounded),
+                    ),
+                  const SizedBox(width: 24),
+                  Material(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () async {
+                        HapticFeedback.selectionClick();
+                        await _player.playOrPause();
+                        _scheduleAutoHide();
+                      },
+                      child: SizedBox(
+                        width: 72,
+                        height: 72,
+                        child: Icon(
+                          _isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 42,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  if (_hasNextEpisode)
+                    IconButton(
+                      tooltip: 'Next episode',
+                      iconSize: 34,
+                      color: Colors.white,
+                      onPressed: () => _switchEpisode(_episodeIndex + 1),
+                      icon: const Icon(Icons.skip_next_rounded),
+                    ),
+                ],
+              ),
+              const Spacer(),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          _formatDuration(
+                            Duration(milliseconds: currentMs.round()),
+                          ),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        Expanded(
+                          child: SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              activeTrackColor: scheme.primary,
+                              inactiveTrackColor: Colors.white24,
+                              secondaryActiveTrackColor: Colors.white54,
+                              thumbColor: scheme.primary,
+                              overlayColor: scheme.primary.withValues(
+                                alpha: 0.24,
+                              ),
+                              trackHeight: 4,
+                              thumbShape: const RoundSliderThumbShape(
+                                enabledThumbRadius: 7,
+                              ),
+                            ),
+                            child: Slider(
+                              value: maxMs > 0 ? currentMs.clamp(0, maxMs) : 0,
+                              secondaryTrackValue: maxMs > 0
+                                  ? bufferFraction * maxMs
+                                  : 0,
+                              min: 0,
+                              max: maxMs > 0 ? maxMs : 1,
+                              onChangeStart: (value) {
+                                _hideTimer?.cancel();
+                                setState(() {
+                                  _isSeeking = true;
+                                  _seekDraftMs = value;
+                                });
+                              },
+                              onChanged: (value) {
+                                setState(() => _seekDraftMs = value);
+                              },
+                              onChangeEnd: (value) async {
+                                final Duration target = Duration(
+                                  milliseconds: value.round(),
+                                );
+                                await _player.seek(target);
+                                if (!mounted) return;
+                                setState(() {
+                                  _isSeeking = false;
+                                  _position = target;
+                                });
+                                _scheduleAutoHide();
+                              },
+                            ),
+                          ),
+                        ),
+                        Text(
+                          _formatDuration(_duration),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: 'Change fit mode',
+                          color: Colors.white,
+                          iconSize: 22,
+                          icon: Icon(settings.fitMode.icon),
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            ref
+                                .read(playerSettingsProvider.notifier)
+                                .setFitMode(settings.fitMode.next);
+                            _scheduleAutoHide();
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActivePanel(PlayerSettings settings) {
+    void close() {
+      setState(() => _activePanel = _ActivePanel.none);
+      _scheduleAutoHide();
+    }
+
+    return switch (_activePanel) {
+      _ActivePanel.source => PlayerSourcePanel(
+        sources: _sources,
+        activeIndex: _sourceIndex,
+        onSelectSource: (index) async {
+          final Duration resumeAt = _position;
+          setState(() => _activePanel = _ActivePanel.none);
+          await _openSource(index, startAt: resumeAt);
+        },
+        onPickLocalFile: _pickLocalVideo,
+        onOpenStreamUrl: _openStreamUrlDialog,
+        onClose: close,
+      ),
+      _ActivePanel.subtitles => PlayerSubtitlePanel(
+        embeddedTracks: _tracks.subtitle,
+        activeTrack: _track.subtitle,
+        externalSubtitles: _availableExternalSubtitles,
+        settings: settings,
+        onSelectTrack: (track) async {
+          await _player.setSubtitleTrack(track);
+        },
+        onSelectExternal: (sub) async {
+          await _player.setSubtitleTrack(
+            SubtitleTrack.uri(
+              sub.url,
+              title: sub.label,
+              language: sub.language,
+            ),
+          );
+        },
+        onImportFile: _importSubtitleFile,
+        onScaleChanged: (value) {
+          ref.read(playerSettingsProvider.notifier).setSubtitleScale(value);
+        },
+        onBottomOffsetChanged: (value) {
+          ref
+              .read(playerSettingsProvider.notifier)
+              .setSubtitleBottomOffset(value);
+        },
+        onColorChanged: (value) {
+          ref.read(playerSettingsProvider.notifier).setSubtitleColor(value);
+        },
+        onClose: close,
+      ),
+      _ActivePanel.audio => PlayerAudioPanel(
+        tracks: _tracks.audio,
+        activeTrack: _track.audio,
+        onSelectTrack: (track) async {
+          await _player.setAudioTrack(track);
+        },
+        onClose: close,
+      ),
+      _ActivePanel.settings => PlayerSettingsPanel(
+        settings: settings,
+        onFitModeChanged: (mode) {
+          ref.read(playerSettingsProvider.notifier).setFitMode(mode);
+        },
+        onSpeedChanged: (speed) async {
+          await _player.setRate(speed);
+          await ref
+              .read(playerSettingsProvider.notifier)
+              .setPlaybackSpeed(speed);
+        },
+        onAnime4kChanged: (preset) async {
+          await ref.read(playerSettingsProvider.notifier).setAnime4k(preset);
+          await Anime4kShaderManager.instance.apply(_player, preset);
+        },
+        onDoubleTapSeekChanged: (seconds) {
+          ref
+              .read(playerSettingsProvider.notifier)
+              .setDoubleTapSeekSeconds(seconds);
+        },
+        onClose: close,
+      ),
+      _ActivePanel.none => const SizedBox.shrink(),
+    };
+  }
+}
+
+class _SeekFeedbackPill extends StatelessWidget {
+  const _SeekFeedbackPill({required this.seconds, required this.isRight});
+
+  final int seconds;
+  final bool isRight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: isRight ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 56),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.65),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isRight
+                    ? Icons.fast_forward_rounded
+                    : Icons.fast_rewind_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                isRight ? '+$seconds s' : '-$seconds s',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VerticalGestureHud extends StatelessWidget {
+  const _VerticalGestureHud({required this.kind, required this.value});
+
+  final _VerticalGestureKind kind;
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isBrightness = kind == _VerticalGestureKind.brightness;
+    final IconData icon = isBrightness
+        ? Icons.brightness_6_rounded
+        : (value <= 0.01 ? Icons.volume_off_rounded : Icons.volume_up_rounded);
+    final int percent = (value * 100).round();
+
+    return Align(
+      alignment: isBrightness ? Alignment.centerLeft : Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 42),
+        child: Container(
+          width: 58,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.68),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: Colors.white, size: 22),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 112,
+                width: 6,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      Container(color: Colors.white24),
+                      FractionallySizedBox(
+                        heightFactor: value.clamp(0.0, 1.0),
+                        child: Container(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '$percent%',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayerErrorOverlay extends StatelessWidget {
+  const _PlayerErrorOverlay({
+    required this.message,
+    required this.onRetry,
+    required this.onPickSource,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+  final VoidCallback onPickSource;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.black.withValues(alpha: 0.72),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              color: Colors.white,
+              size: 42,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 12,
+              children: [
+                OutlinedButton(
+                  onPressed: onPickSource,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white38),
+                  ),
+                  child: const Text('Source'),
+                ),
+                FilledButton(onPressed: onRetry, child: const Text('Retry')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

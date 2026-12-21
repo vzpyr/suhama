@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config.dart';
+import '../../players/video/player_settings.dart';
+import '../../players/video/sample_streams.dart';
+import '../../players/video/video_player_screen.dart';
 import '../../theme/app_theme.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -13,6 +16,7 @@ class SettingsScreen extends ConsumerWidget {
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
     final ThemeSettings themeSettings = ref.watch(themeSettingsProvider);
+    final PlayerSettings playerSettings = ref.watch(playerSettingsProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -114,20 +118,35 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 24),
           const _SectionHeader(title: 'Player and reader'),
           _SettingsGroup(
-            children: const [
-              _InfoTile(
-                icon: Icons.play_circle_outline_rounded,
-                title: 'Video player',
-                subtitle: 'Not configured yet',
+            children: [
+              InkWell(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => VideoPlayerScreen(
+                        title: 'Test player',
+                        episodes: SampleStreams.demoEpisodes(
+                          title: 'Test player',
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: _InfoTile(
+                  icon: Icons.play_circle_outline_rounded,
+                  title: 'Video player',
+                  subtitle:
+                      '${playerSettings.fitMode.label} · Anime4K ${playerSettings.anime4k.label}',
+                ),
               ),
-              Divider(indent: 68, endIndent: 16),
-              _InfoTile(
+              const Divider(indent: 68, endIndent: 16),
+              const _InfoTile(
                 icon: Icons.menu_book_outlined,
                 title: 'Manga reader',
                 subtitle: 'Not configured yet',
               ),
-              Divider(indent: 68, endIndent: 16),
-              _InfoTile(
+              const Divider(indent: 68, endIndent: 16),
+              const _InfoTile(
                 icon: Icons.article_outlined,
                 title: 'Novel reader',
                 subtitle: 'Not configured yet',
