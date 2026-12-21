@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/enums.dart';
 import '../core/formatters.dart';
 import '../core/models.dart';
+import '../core/navigation.dart';
 import '../theme/tsuzuri_tokens.dart';
 import 'media_image.dart';
 
@@ -24,12 +25,14 @@ class HeroBannerCarousel extends StatefulWidget {
 }
 
 class _HeroBannerCarouselState extends State<HeroBannerCarousel>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, RouteAware {
   late final PageController _controller;
   late final AnimationController _storyController;
   int _currentIndex = 0;
   int _currentPage = 0;
   bool _pointerDown = false;
+  bool _routeCurrent = true;
+  ModalRoute<void>? _subscribedRoute;
 
   @override
   void initState() {
@@ -47,22 +50,83 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
   }
 
   @override
-  void didUpdateWidget(HeroBannerCarousel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.active == widget.active) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ModalRoute<void>? route = ModalRoute.of(context);
+    if (route == _subscribedRoute) {
       return;
     }
-    if (!widget.active) {
+    if (_subscribedRoute != null) {
+      appRouteObserver.unsubscribe(this);
+    }
+    _subscribedRoute = route;
+    if (route != null) {
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didUpdateWidget(HeroBannerCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) {
+      if (widget.active) {
+        _syncStory();
+      } else {
+        _pauseStoryForInactive();
+      }
+    }
+  }
+
+  @override
+  void didPush() {
+    _routeCurrent = true;
+    _syncStory();
+  }
+
+  @override
+  void didPopNext() {
+    _routeCurrent = true;
+    _syncStory();
+  }
+
+  @override
+  void didPushNext() {
+    _routeCurrent = false;
+    _pauseStoryForInactive();
+  }
+
+  @override
+  void didPop() {
+    _routeCurrent = false;
+    _pauseStoryForInactive();
+  }
+
+  void _syncStory() {
+    final bool shouldRun = widget.active && _routeCurrent && !_pointerDown;
+    if (!shouldRun) {
       _storyController.stop();
       return;
     }
-    if (!_pointerDown && _storyController.value < 1) {
+    if (_storyController.value >= 1) {
+      _storyController.stop();
+      _storyController.value = 0;
+    }
+    if (!_storyController.isAnimating) {
       _storyController.forward();
+    }
+  }
+
+  void _pauseStoryForInactive() {
+    _storyController.stop();
+    if (_controller.hasClients &&
+        _controller.position.isScrollingNotifier.value) {
+      _controller.jumpTo(_currentPage.toDouble());
     }
   }
 
   @override
   void dispose() {
+    appRouteObserver.unsubscribe(this);
     _storyController.removeStatusListener(_handleStoryStatus);
     _storyController.dispose();
     _controller.dispose();
@@ -95,11 +159,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
 
   void _resumeStory(PointerEvent event) {
     _pointerDown = false;
-    if (widget.active &&
-        !_storyController.isAnimating &&
-        _storyController.value < 1) {
-      _storyController.forward();
-    }
+    _syncStory();
   }
 
   void _handlePageChanged(int page) {
@@ -113,9 +173,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
     });
     _storyController.stop();
     _storyController.value = 0;
-    if (!_pointerDown && widget.active) {
-      _storyController.forward();
-    }
+    _syncStory();
   }
 
   @override

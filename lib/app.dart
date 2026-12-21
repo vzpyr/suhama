@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config.dart';
+import 'core/navigation.dart';
 import 'screens/shell/app_shell.dart';
 import 'theme/app_theme.dart';
 import 'theme/tsuzuri_dynamic_color.dart';
@@ -40,6 +41,7 @@ class TsuzuriApp extends ConsumerWidget {
         return MaterialApp(
           title: AppConfig.appName,
           debugShowCheckedModeBanner: false,
+          navigatorObservers: [appRouteObserver],
           themeMode: themeSettings.mode,
           theme: AppTheme.build(
             lightScheme,
