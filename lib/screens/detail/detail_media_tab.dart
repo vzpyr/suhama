@@ -1,45 +1,96 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
+import '../../extensions/extension_mappers.dart';
+import '../../extensions/extension_models.dart';
+import '../../extensions/extension_providers.dart';
+import '../../extensions/extension_service.dart';
 import '../../players/image/image_reader_screen.dart';
 import '../../players/text/text_reader_screen.dart';
-import '../../players/video/sample_streams.dart';
 import '../../players/video/video_player_screen.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
 import '../sources/sources_screen.dart';
 
-class DetailMediaTab extends StatefulWidget {
+class DetailMediaTab extends ConsumerStatefulWidget {
   const DetailMediaTab({super.key, required this.detail});
 
   final MediaDetail detail;
 
   @override
-  State<DetailMediaTab> createState() => _DetailMediaTabState();
+  ConsumerState<DetailMediaTab> createState() => _DetailMediaTabState();
 }
 
-class _DetailMediaTabState extends State<DetailMediaTab> {
+class _DisplayEntry {
+  const _DisplayEntry({required this.episode, this.entry});
+
+  final EpisodeInfo episode;
+  final ExtensionEntry? entry;
+
+  String get key => entry != null
+      ? 'extension_${entry!.id}'
+      : 'catalog_${episode.season ?? 0}_${episode.number}';
+}
+
+class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
   int? _selectedSeason;
-  final Set<String> _expandedEpisodes = {};
+  final Set<String> _expandedEntries = {};
+  ExtensionRecord? _selectedExtension;
+  ExtensionDetail? _extensionDetail;
+  ExtensionPagedResult? _searchResult;
+  String? _selectedItemId;
+  bool _loadingSource = false;
+  String? _sourceError;
+  String? _loadingEntryId;
+  int _loadToken = 0;
 
   @override
   Widget build(BuildContext context) {
     final MediaDetail detail = widget.detail;
     final MediaDomain domain = detail.summary.domain;
-    final bool isVideo = domain.medium == MediaMedium.video;
-    final bool isImage = domain.medium == MediaMedium.image;
-    final bool isText = domain.medium == MediaMedium.text;
-    final List<int> seasons = _collectSeasons(detail.episodes);
+    final AsyncValue<List<ExtensionRecord>> installedAsync = ref.watch(
+      installedExtensionsProvider,
+    );
+    final List<ExtensionRecord> domainExtensions =
+        installedAsync.value
+            ?.where(
+              (ExtensionRecord record) => record.metadata.domain == domain,
+            )
+            .toList() ??
+        const [];
+    final ExtensionRecord? selectedExtension = _selectedExtension;
+    final bool hasSelectedExtension = selectedExtension != null;
+    final List<_DisplayEntry> entries = hasSelectedExtension
+        ? _extensionDetail == null
+              ? const []
+              : [
+                  for (int i = 0; i < _extensionDetail!.entries.length; i++)
+                    _DisplayEntry(
+                      episode: extensionEntryToEpisode(
+                        _extensionDetail!.entries[i],
+                        i,
+                      ),
+                      entry: _extensionDetail!.entries[i],
+                    ),
+                ]
+        : [
+            for (final EpisodeInfo episode in detail.episodes)
+              _DisplayEntry(episode: episode),
+          ];
+    final List<int> seasons = _collectSeasons(entries);
     final int? activeSeason =
         _selectedSeason != null && seasons.contains(_selectedSeason)
         ? _selectedSeason
         : null;
-    final List<EpisodeInfo> filteredEpisodes = activeSeason == null
-        ? detail.episodes
-        : detail.episodes
-              .where((episode) => episode.season == activeSeason)
+    final List<_DisplayEntry> filteredEntries = activeSeason == null
+        ? entries
+        : entries
+              .where(
+                (_DisplayEntry entry) => entry.episode.season == activeSeason,
+              )
               .toList();
 
     return ListView(
@@ -47,253 +98,541 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
       children: [
         _SourceSelectorCard(
           domain: domain,
-          onSwitch: () => _showExtensionPicker(context, domain),
-          onTestPlayer: isVideo
-              ? () => _openTestPlayer(context, title: detail.summary.title)
-              : isImage
-              ? () => _openTestReader(context, title: detail.summary.title)
-              : isText
-              ? () => _openTestTextReader(context, title: detail.summary.title)
+          extensions: domainExtensions,
+          selectedExtension: selectedExtension,
+          loadingExtensions: installedAsync.isLoading,
+          onSelectExtension: (String? id) {
+            if (id == null) {
+              return;
+            }
+            final ExtensionRecord? record = _findExtension(
+              domainExtensions,
+              id,
+            );
+            if (record != null) {
+              _selectExtension(record);
+            }
+          },
+          onOpenSearchResults:
+              hasSelectedExtension &&
+                  domainExtensions.any(
+                    (ExtensionRecord record) =>
+                        record.metadata.id == selectedExtension.metadata.id,
+                  )
+              ? _openSearchResults
               : null,
-          testLabel: isVideo ? 'Open test player' : 'Open test reader',
-          testIcon: isVideo
-              ? Icons.play_arrow_rounded
-              : isText
-              ? Icons.article_rounded
-              : Icons.menu_book_rounded,
+          onManageSources: () => _openSources(context),
         ),
         const SizedBox(height: 20),
-        if (detail.episodes.isNotEmpty) ...[
-          if (seasons.length > 1) ...[
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: const Text('All seasons'),
-                      selected: activeSeason == null,
-                      showCheckmark: false,
-                      onSelected: (_) {
-                        setState(() {
-                          _selectedSeason = null;
-                        });
-                      },
-                    ),
-                  ),
-                  for (final int season in seasons)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text('Season $season'),
-                        selected: activeSeason == season,
-                        showCheckmark: false,
-                        onSelected: (_) {
-                          setState(() {
-                            _selectedSeason = season;
-                          });
-                        },
-                      ),
-                    ),
-                ],
-              ),
+        if (hasSelectedExtension) ...[
+          if (_loadingSource ||
+              (_extensionDetail == null && _sourceError == null))
+            LoadingStateView(
+              message: 'Loading from ${selectedExtension.metadata.title}',
+            )
+          else if (_sourceError != null)
+            _SourceErrorCard(
+              message: _sourceError!,
+              onRetry: _loadingSource ? null : _retrySource,
+            )
+          else if (filteredEntries.isNotEmpty)
+            ..._buildEntriesSection(
+              context,
+              domain,
+              filteredEntries,
+              seasons,
+              activeSeason,
+              isExtensionContent: true,
+            )
+          else
+            EmptyStateView(
+              icon: domain.medium == MediaMedium.video
+                  ? Icons.video_library_outlined
+                  : Icons.menu_book_outlined,
+              title: domain.medium == MediaMedium.video
+                  ? 'No episodes loaded'
+                  : 'No chapters loaded',
+              subtitle: 'Choose another extension to load content.',
+              actionLabel: 'Manage sources',
+              onAction: () => _openSources(context),
             ),
-            const SizedBox(height: 14),
-          ],
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 12),
-            child: Text(
-              filteredEpisodes.length == 1
-                  ? '1 ${isVideo ? 'episode' : 'chapter'}'
-                  : '${filteredEpisodes.length} ${domain.unitPlural.toLowerCase()}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          for (int i = 0; i < filteredEpisodes.length; i++) ...[
-            if (i > 0) const SizedBox(height: 14),
-            _EpisodeCard(
-              episode: filteredEpisodes[i],
-              isExpanded: _expandedEpisodes.contains(
-                _episodeKey(filteredEpisodes[i]),
-              ),
-              onTap: () {
-                if (isVideo) {
-                  final EpisodeInfo episode = filteredEpisodes[i];
-                  final String epSub = episode.season != null
-                      ? 'S${episode.season} E${episode.number} · ${episode.title}'
-                      : 'Episode ${episode.number}';
-                  _openTestPlayer(
-                    context,
-                    title: detail.summary.title,
-                    subtitle: epSub,
-                    episodeNumber: episode.number,
-                  );
-                  return;
-                }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Install an extension to read')),
-                );
-              },
-              onToggleExpand: () {
-                final String key = _episodeKey(filteredEpisodes[i]);
-                setState(() {
-                  if (_expandedEpisodes.contains(key)) {
-                    _expandedEpisodes.remove(key);
-                  } else {
-                    _expandedEpisodes.add(key);
-                  }
-                });
-              },
-            ),
-          ],
-        ] else if (detail.summary.isMovie) ...[
+        ] else if (detail.episodes.isNotEmpty)
+          ..._buildEntriesSection(
+            context,
+            domain,
+            filteredEntries,
+            seasons,
+            activeSeason,
+            isExtensionContent: false,
+          )
+        else if (detail.summary.isMovie)
           _ReadyToPlayCard(
             domain: domain,
             onManageSources: () => _openSources(context),
-            onTestPlayer: isVideo
-                ? () => _openTestPlayer(
-                    context,
-                    title: detail.summary.title,
-                    subtitle: 'Test stream',
-                  )
-                : null,
-          ),
-        ] else ...[
+          )
+        else
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 28),
             child: EmptyStateView(
-              icon: isVideo
+              icon: domain.medium == MediaMedium.video
                   ? Icons.video_library_outlined
-                  : isText
+                  : domain.medium == MediaMedium.text
                   ? Icons.article_outlined
                   : Icons.menu_book_outlined,
-              title: isVideo ? 'No episodes loaded' : 'No chapters loaded',
+              title: domain.medium == MediaMedium.video
+                  ? 'No episodes loaded'
+                  : 'No chapters loaded',
               subtitle:
-                  'Install an extension to load ${domain.unitPlural.toLowerCase()} for this title.',
+                  'Select an extension above to load ${domain.unitPlural.toLowerCase()} for this title.',
               actionLabel: 'Manage sources',
               onAction: () => _openSources(context),
             ),
           ),
-        ],
       ],
     );
   }
 
-  String _episodeKey(EpisodeInfo episode) {
-    return '${episode.season ?? 0}_${episode.number}';
+  List<Widget> _buildEntriesSection(
+    BuildContext context,
+    MediaDomain domain,
+    List<_DisplayEntry> filteredEntries,
+    List<int> seasons,
+    int? activeSeason, {
+    required bool isExtensionContent,
+  }) {
+    final bool isVideo = domain.medium == MediaMedium.video;
+    return [
+      if (seasons.length > 1) ...[
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: const Text('All seasons'),
+                  selected: activeSeason == null,
+                  showCheckmark: false,
+                  onSelected: (_) {
+                    setState(() {
+                      _selectedSeason = null;
+                    });
+                  },
+                ),
+              ),
+              for (final int season in seasons)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text('Season $season'),
+                    selected: activeSeason == season,
+                    showCheckmark: false,
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedSeason = season;
+                      });
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
+      Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 12),
+        child: Text(
+          filteredEntries.length == 1
+              ? '1 ${isVideo ? 'episode' : 'chapter'}'
+              : '${filteredEntries.length} ${domain.unitPlural.toLowerCase()}',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+      ),
+      for (int i = 0; i < filteredEntries.length; i++) ...[
+        if (i > 0) const SizedBox(height: 14),
+        _EpisodeCard(
+          domain: domain,
+          episode: filteredEntries[i].episode,
+          isExpanded: _expandedEntries.contains(filteredEntries[i].key),
+          isLoading:
+              isExtensionContent &&
+              filteredEntries[i].entry != null &&
+              _loadingEntryId == filteredEntries[i].entry!.id,
+          onTap: () {
+            if (isExtensionContent) {
+              _openEntryContent(filteredEntries[i]);
+            } else {
+              _showSnackBar(
+                'Select an extension to ${domain.actionLabel.toLowerCase()}',
+              );
+            }
+          },
+          onToggleExpand: () {
+            final String key = filteredEntries[i].key;
+            setState(() {
+              if (_expandedEntries.contains(key)) {
+                _expandedEntries.remove(key);
+              } else {
+                _expandedEntries.add(key);
+              }
+            });
+          },
+        ),
+      ],
+    ];
   }
 
-  List<int> _collectSeasons(List<EpisodeInfo> episodes) {
+  ExtensionRecord? _findExtension(List<ExtensionRecord> records, String id) {
+    for (final ExtensionRecord record in records) {
+      if (record.metadata.id == id) {
+        return record;
+      }
+    }
+    return null;
+  }
+
+  List<int> _collectSeasons(List<_DisplayEntry> entries) {
     final Set<int> seasons = {};
-    for (final EpisodeInfo episode in episodes) {
-      if (episode.season != null) {
-        seasons.add(episode.season!);
+    for (final _DisplayEntry entry in entries) {
+      if (entry.episode.season != null) {
+        seasons.add(entry.episode.season!);
       }
     }
     final List<int> sorted = seasons.toList()..sort();
     return sorted;
   }
 
+  Future<void> _selectExtension(ExtensionRecord record) async {
+    final int token = ++_loadToken;
+    setState(() {
+      _selectedExtension = record;
+      _extensionDetail = null;
+      _searchResult = null;
+      _selectedItemId = null;
+      _sourceError = null;
+      _loadingSource = true;
+      _selectedSeason = null;
+      _expandedEntries.clear();
+    });
+    await _loadFirstResult(record, token);
+  }
+
+  Future<void> _loadFirstResult(ExtensionRecord record, int token) async {
+    final String query = widget.detail.summary.title.trim();
+    try {
+      final ExtensionService service = await ref.read(
+        extensionServiceProvider.future,
+      );
+      final ExtensionPagedResult paged = await service.search(record, query, 1);
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      if (paged.items.isEmpty) {
+        setState(() {
+          _searchResult = paged;
+          _selectedItemId = null;
+          _extensionDetail = null;
+          _sourceError = 'No results found';
+          _loadingSource = false;
+        });
+        return;
+      }
+      final ExtensionMediaItem first = paged.items.first;
+      setState(() {
+        _searchResult = paged;
+        _selectedItemId = first.id;
+      });
+      await _loadDetail(record, first.id, token);
+    } catch (error) {
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      setState(() {
+        _extensionDetail = null;
+        _sourceError = _reason(error);
+        _loadingSource = false;
+      });
+    }
+  }
+
+  Future<void> _loadDetail(
+    ExtensionRecord record,
+    String itemId,
+    int token,
+  ) async {
+    setState(() {
+      _selectedItemId = itemId;
+      _extensionDetail = null;
+      _sourceError = null;
+      _loadingSource = true;
+      _selectedSeason = null;
+      _expandedEntries.clear();
+    });
+    try {
+      final ExtensionService service = await ref.read(
+        extensionServiceProvider.future,
+      );
+      final ExtensionDetail detail = await service.details(record, itemId);
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      final String emptyMessage =
+          widget.detail.summary.domain.medium == MediaMedium.video
+          ? 'No episodes found'
+          : 'No chapters found';
+      setState(() {
+        _extensionDetail = detail;
+        _loadingSource = false;
+        _sourceError = detail.entries.isEmpty ? emptyMessage : null;
+      });
+    } catch (error) {
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      setState(() {
+        _extensionDetail = null;
+        _sourceError = _reason(error);
+        _loadingSource = false;
+      });
+    }
+  }
+
+  Future<void> _retrySource() async {
+    final ExtensionRecord? record = _selectedExtension;
+    if (record == null) {
+      return;
+    }
+    final int token = ++_loadToken;
+    final String? itemId = _selectedItemId;
+    if (itemId != null) {
+      await _loadDetail(record, itemId, token);
+      return;
+    }
+    setState(() {
+      _extensionDetail = null;
+      _searchResult = null;
+      _sourceError = null;
+      _loadingSource = true;
+      _selectedSeason = null;
+      _expandedEntries.clear();
+    });
+    await _loadFirstResult(record, token);
+  }
+
+  Future<void> _openSearchResults() async {
+    final ExtensionRecord? record = _selectedExtension;
+    if (record == null) {
+      return;
+    }
+    final String query = widget.detail.summary.title.trim();
+    final ExtensionPagedResult? initial =
+        (_searchResult?.items.isNotEmpty ?? false) ? _searchResult : null;
+    final ExtensionMediaItem? selected =
+        await showModalBottomSheet<ExtensionMediaItem>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (BuildContext sheetContext) {
+            return _SearchResultsSheet(
+              extension: record,
+              query: query,
+              initialResult: initial,
+              loadPage: (int page) async {
+                final ExtensionService service = await ref.read(
+                  extensionServiceProvider.future,
+                );
+                return service.search(record, query, page);
+              },
+            );
+          },
+        );
+    if (selected == null || !mounted) {
+      return;
+    }
+    final int token = ++_loadToken;
+    await _loadDetail(record, selected.id, token);
+  }
+
+  Future<void> _openEntryContent(_DisplayEntry display) async {
+    final ExtensionRecord? record = _selectedExtension;
+    final ExtensionEntry? entry = display.entry;
+    if (record == null || entry == null || _loadingEntryId != null) {
+      return;
+    }
+    final MediaDomain domain = widget.detail.summary.domain;
+    setState(() {
+      _loadingEntryId = entry.id;
+    });
+    try {
+      final ExtensionService service = await ref.read(
+        extensionServiceProvider.future,
+      );
+      switch (domain.medium) {
+        case MediaMedium.video:
+          final ExtensionVideoContent content = await service.streams(
+            record,
+            entry.id,
+          );
+          if (!mounted) {
+            return;
+          }
+          if (content.sources.isEmpty) {
+            throw const ExtensionException('No streams found');
+          }
+          final List<StreamOption> sources = streamOptionsFromVideoContent(
+            content,
+          );
+          final EpisodeInfo episode = display.episode;
+          final String episodeTitle = episode.title.trim().isNotEmpty
+              ? episode.title.trim()
+              : 'Episode ${episode.number}';
+          final String subtitle = episode.season != null
+              ? 'S${episode.season} E${episode.number} · $episodeTitle'
+              : episodeTitle;
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => VideoPlayerScreen(
+                title: widget.detail.summary.title,
+                episodes: [
+                  PlayerEpisodeItem(
+                    number: episode.number,
+                    title: episodeTitle,
+                    subtitle: subtitle,
+                    sources: sources,
+                  ),
+                ],
+              ),
+            ),
+          );
+        case MediaMedium.image:
+          final ExtensionMangaContent content = await service.pages(
+            record,
+            entry.id,
+          );
+          if (!mounted) {
+            return;
+          }
+          if (content.pages.isEmpty) {
+            throw const ExtensionException('No pages found');
+          }
+          final String label = entry.title.trim().isNotEmpty
+              ? entry.title.trim()
+              : 'Chapter ${display.episode.number}';
+          final chapter = mangaChapterFromContent(
+            idPrefix: '${record.metadata.id}_${entry.id}',
+            label: label,
+            content: content,
+            description: record.metadata.title,
+          );
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ImageReaderScreen(
+                title: widget.detail.summary.title,
+                chapterLabel: label,
+                sources: [chapter],
+              ),
+            ),
+          );
+        case MediaMedium.text:
+          final ExtensionChapterContent content = await service.chapter(
+            record,
+            entry.id,
+          );
+          if (!mounted) {
+            return;
+          }
+          if (content.content.trim().isEmpty) {
+            throw const ExtensionException('Chapter content is empty');
+          }
+          final String label = content.title?.trim().isNotEmpty == true
+              ? content.title!.trim()
+              : entry.title.trim().isNotEmpty
+              ? entry.title.trim()
+              : 'Chapter ${display.episode.number}';
+          final source = textSourceFromChapter(
+            label: label,
+            content: content,
+            description: record.metadata.title,
+          );
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TextReaderScreen(
+                title: widget.detail.summary.title,
+                chapterLabel: label,
+                sources: [source],
+              ),
+            ),
+          );
+      }
+    } catch (error) {
+      if (mounted) {
+        final String action = switch (domain.medium) {
+          MediaMedium.video => 'load streams',
+          MediaMedium.image => 'load pages',
+          MediaMedium.text => 'load chapter',
+        };
+        _showSnackBar('Could not $action: ${_reason(error)}');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          if (_loadingEntryId == entry.id) {
+            _loadingEntryId = null;
+          }
+        });
+      }
+    }
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _reason(Object error) {
+    final String message = cleanExtensionError(error);
+    return message.replaceFirst(RegExp(r'\.+$'), '');
+  }
+
   void _openSources(BuildContext context) {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen()));
-  }
-
-  void _openTestPlayer(
-    BuildContext context, {
-    required String title,
-    String? subtitle,
-    int episodeNumber = 1,
-  }) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => VideoPlayerScreen(
-          title: title,
-          episodes: [
-            PlayerEpisodeItem(
-              number: episodeNumber,
-              title: title,
-              subtitle: subtitle ?? 'Test stream',
-              sources: SampleStreams.testSources,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _openTestReader(BuildContext context, {required String title}) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            ImageReaderScreen(title: title, chapterLabel: 'Chapter 1'),
-      ),
-    );
-  }
-
-  void _openTestTextReader(BuildContext context, {required String title}) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            TextReaderScreen(title: title, chapterLabel: 'Chapter 1'),
-      ),
-    );
-  }
-
-  Future<void> _showExtensionPicker(BuildContext context, MediaDomain domain) {
-    return showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      builder: (sheetContext) {
-        final ThemeData theme = Theme.of(sheetContext);
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Select extension', style: theme.textTheme.headlineSmall),
-              const SizedBox(height: 16),
-              EmptyStateView(
-                icon: Icons.extension_off_outlined,
-                title: domain.emptyExtensionsMessage,
-                subtitle: 'Install a compatible extension to browse and load this title from an external source.',
-                actionLabel: 'Manage sources',
-                onAction: () {
-                  Navigator.of(sheetContext).pop();
-                  _openSources(context);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
   }
 }
 
 class _SourceSelectorCard extends StatelessWidget {
   const _SourceSelectorCard({
     required this.domain,
-    required this.onSwitch,
-    this.onTestPlayer,
-    this.testLabel = 'Open test player',
-    this.testIcon = Icons.play_arrow_rounded,
+    required this.extensions,
+    required this.selectedExtension,
+    required this.loadingExtensions,
+    required this.onSelectExtension,
+    required this.onOpenSearchResults,
+    required this.onManageSources,
   });
 
   final MediaDomain domain;
-  final VoidCallback onSwitch;
-  final VoidCallback? onTestPlayer;
-  final String testLabel;
-  final IconData testIcon;
+  final List<ExtensionRecord> extensions;
+  final ExtensionRecord? selectedExtension;
+  final bool loadingExtensions;
+  final ValueChanged<String?> onSelectExtension;
+  final VoidCallback? onOpenSearchResults;
+  final VoidCallback onManageSources;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
+    final String? selectedId = selectedExtension?.metadata.id;
+    final String? validSelectedId =
+        selectedId != null &&
+            extensions.any(
+              (ExtensionRecord record) => record.metadata.id == selectedId,
+            )
+        ? selectedId
+        : null;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -302,6 +641,7 @@ class _SourceSelectorCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
@@ -325,7 +665,9 @@ class _SourceSelectorCard extends StatelessWidget {
                     Text('Source', style: text.titleSmall),
                     const SizedBox(height: 2),
                     Text(
-                      'No extension selected',
+                      selectedExtension == null
+                          ? 'No extension selected'
+                          : '${selectedExtension!.metadata.title} · ${selectedExtension!.metadata.version}',
                       style: text.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -333,19 +675,67 @@ class _SourceSelectorCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              OutlinedButton(onPressed: onSwitch, child: const Text('Switch')),
             ],
           ),
-          if (onTestPlayer != null) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.tonalIcon(
-                onPressed: onTestPlayer,
-                icon: Icon(testIcon),
-                label: Text(testLabel),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey<String?>(validSelectedId),
+                  initialValue: validSelectedId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Extension',
+                    hintText: 'Select extension',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    for (final ExtensionRecord record in extensions)
+                      DropdownMenuItem<String>(
+                        value: record.metadata.id,
+                        child: Text(
+                          record.metadata.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: loadingExtensions || extensions.isEmpty
+                      ? null
+                      : onSelectExtension,
+                ),
               ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: IconButton.filledTonal(
+                  tooltip: 'Search results',
+                  onPressed: onOpenSearchResults,
+                  icon: const Icon(Icons.manage_search_rounded),
+                ),
+              ),
+            ],
+          ),
+          if (extensions.isEmpty && !loadingExtensions) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'No extensions installed for ${domain.label}.',
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onManageSources,
+                  child: const Text('Manage sources'),
+                ),
+              ],
             ),
           ],
         ],
@@ -354,16 +744,57 @@ class _SourceSelectorCard extends StatelessWidget {
   }
 }
 
+class _SourceErrorCard extends StatelessWidget {
+  const _SourceErrorCard({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline_rounded, color: scheme.onErrorContainer),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onErrorContainer,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ReadyToPlayCard extends StatelessWidget {
-  const _ReadyToPlayCard({
-    required this.domain,
-    required this.onManageSources,
-    this.onTestPlayer,
-  });
+  const _ReadyToPlayCard({required this.domain, required this.onManageSources});
 
   final MediaDomain domain;
   final VoidCallback onManageSources;
-  final VoidCallback? onTestPlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -400,27 +831,14 @@ class _ReadyToPlayCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'No extension installed for ${domain.label}. Install an extension package to load streams.',
+            'Select an extension above to load streams for this movie.',
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 20),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            alignment: WrapAlignment.center,
-            children: [
-              if (onTestPlayer != null)
-                FilledButton.icon(
-                  onPressed: onTestPlayer,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('Open test player'),
-                ),
-              FilledButton.tonal(
-                onPressed: onManageSources,
-                child: const Text('Manage sources'),
-              ),
-            ],
+          FilledButton.tonal(
+            onPressed: onManageSources,
+            child: const Text('Manage sources'),
           ),
         ],
       ),
@@ -430,14 +848,18 @@ class _ReadyToPlayCard extends StatelessWidget {
 
 class _EpisodeCard extends StatelessWidget {
   const _EpisodeCard({
+    required this.domain,
     required this.episode,
     required this.isExpanded,
+    required this.isLoading,
     required this.onTap,
     required this.onToggleExpand,
   });
 
+  final MediaDomain domain;
   final EpisodeInfo episode;
   final bool isExpanded;
+  final bool isLoading;
   final VoidCallback onTap;
   final VoidCallback onToggleExpand;
 
@@ -446,9 +868,12 @@ class _EpisodeCard extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
+    final bool isVideo = domain.medium == MediaMedium.video;
     final String badge = episode.season != null
-        ? 'S${episode.season} E${episode.number}'
-        : 'Ep ${episode.number}';
+        ? (isVideo
+              ? 'S${episode.season} E${episode.number}'
+              : 'S${episode.season} Ch${episode.number}')
+        : (isVideo ? 'Ep ${episode.number}' : 'Ch ${episode.number}');
     final String score = AppFormatters.scoreOutOfTen(episode.rating);
     final List<String> metaParts = [
       if (episode.airDate != null) AppFormatters.date(episode.airDate!),
@@ -461,141 +886,86 @@ class _EpisodeCard extends StatelessWidget {
       color: scheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (episode.thumbnailUrl != null &&
-                episode.thumbnailUrl!.isNotEmpty)
-              Stack(
-                children: [
-                  AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: MediaImage(
-                      url: episode.thumbnailUrl,
-                      memCacheWidth: 720,
-                    ),
-                  ),
-                  Positioned(
-                    left: 12,
-                    bottom: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        badge,
-                        style: text.labelMedium?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w700,
+      child: Stack(
+        children: [
+          InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (episode.thumbnailUrl != null &&
+                    episode.thumbnailUrl!.isNotEmpty)
+                  Stack(
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: MediaImage(
+                          url: episode.thumbnailUrl,
+                          memCacheWidth: 720,
                         ),
                       ),
-                    ),
-                  ),
-                  if (score.isNotEmpty)
-                    Positioned(
-                      right: 12,
-                      top: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.surface.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.star_rounded,
-                              size: 14,
-                              color: scheme.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              score,
-                              style: text.labelMedium?.copyWith(
-                                color: scheme.onSurface,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  if (!episode.isAired)
-                    Positioned(
-                      left: 12,
-                      top: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.tertiaryContainer,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'Upcoming',
-                          style: text.labelMedium?.copyWith(
-                            color: scheme.onTertiaryContainer,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (episode.thumbnailUrl == null ||
-                      episode.thumbnailUrl!.isEmpty) ...[
-                    Row(
-                      children: [
-                        Container(
+                      Positioned(
+                        left: 12,
+                        bottom: 12,
+                        child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
-                            vertical: 4,
+                            vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: scheme.secondaryContainer,
+                            color: scheme.surface.withValues(alpha: 0.9),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             badge,
                             style: text.labelMedium?.copyWith(
-                              color: scheme.onSecondaryContainer,
+                              color: scheme.onSurface,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                        if (score.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.star_rounded,
-                            size: 15,
-                            color: scheme.primary,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(score, style: text.labelMedium),
-                        ],
-                        if (!episode.isAired) ...[
-                          const SizedBox(width: 8),
-                          Container(
+                      ),
+                      if (score.isNotEmpty)
+                        Positioned(
+                          right: 12,
+                          top: 12,
+                          child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
-                              vertical: 4,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.surface.withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 14,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  score,
+                                  style: text.labelMedium?.copyWith(
+                                    color: scheme.onSurface,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (!episode.isAired)
+                        Positioned(
+                          left: 12,
+                          top: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
                             ),
                             decoration: BoxDecoration(
                               color: scheme.tertiaryContainer,
@@ -603,67 +973,457 @@ class _EpisodeCard extends StatelessWidget {
                             ),
                             child: Text(
                               'Upcoming',
-                              style: text.labelSmall?.copyWith(
+                              style: text.labelMedium?.copyWith(
                                 color: scheme.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (episode.thumbnailUrl == null ||
+                          episode.thumbnailUrl!.isEmpty) ...[
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.secondaryContainer,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                badge,
+                                style: text.labelMedium?.copyWith(
+                                  color: scheme.onSecondaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (score.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.star_rounded,
+                                size: 15,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(score, style: text.labelMedium),
+                            ],
+                            if (!episode.isAired) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.tertiaryContainer,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  'Upcoming',
+                                  style: text.labelSmall?.copyWith(
+                                    color: scheme.onTertiaryContainer,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      Text(
+                        episode.title.isNotEmpty ? episode.title : badge,
+                        style: text.titleMedium,
+                      ),
+                      if (metaParts.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          metaParts.join(' · '),
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      if (description.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topLeft,
+                          child: Text(
+                            description,
+                            maxLines: isExpanded ? null : 2,
+                            overflow: isExpanded
+                                ? TextOverflow.visible
+                                : TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                        if (description.length > 110) ...[
+                          const SizedBox(height: 2),
+                          GestureDetector(
+                            onTap: onToggleExpand,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                isExpanded ? 'Show less' : 'Show more',
+                                style: text.labelMedium?.copyWith(
+                                  color: scheme.primary,
+                                ),
                               ),
                             ),
                           ),
                         ],
                       ],
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Text(
-                    episode.title.isNotEmpty ? episode.title : badge,
-                    style: text.titleMedium,
+                    ],
                   ),
-                  if (metaParts.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      metaParts.join(' · '),
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+          if (isLoading)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ColoredBox(
+                  color: scheme.surface.withValues(alpha: 0.52),
+                  child: Center(
+                    child: CircularProgressIndicator(color: scheme.primary),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchResultsSheet extends StatefulWidget {
+  const _SearchResultsSheet({
+    required this.extension,
+    required this.query,
+    required this.initialResult,
+    required this.loadPage,
+  });
+
+  final ExtensionRecord extension;
+  final String query;
+  final ExtensionPagedResult? initialResult;
+  final Future<ExtensionPagedResult> Function(int page) loadPage;
+
+  @override
+  State<_SearchResultsSheet> createState() => _SearchResultsSheetState();
+}
+
+class _SearchResultsSheetState extends State<_SearchResultsSheet> {
+  final List<ExtensionMediaItem> _items = [];
+  final ScrollController _scrollController = ScrollController();
+  int _page = 0;
+  bool _hasMore = false;
+  bool _loading = false;
+  bool _loadingMore = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    final ExtensionPagedResult? initial = widget.initialResult;
+    if (initial != null) {
+      _items.addAll(initial.items);
+      _page = 1;
+      _hasMore = initial.hasMore;
+    } else {
+      _loading = true;
+      Future.microtask(_loadFirstPage);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) {
+      return;
+    }
+    final ScrollPosition position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      _loadMore();
+    }
+  }
+
+  Future<void> _loadFirstPage() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final ExtensionPagedResult result = await widget.loadPage(1);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(result.items);
+        _page = 1;
+        _hasMore = result.hasMore;
+        _loading = false;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _error = cleanExtensionError(error);
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loading || _loadingMore || !_hasMore) {
+      return;
+    }
+    setState(() {
+      _loadingMore = true;
+      _error = null;
+    });
+    final int nextPage = _page + 1;
+    try {
+      final ExtensionPagedResult result = await widget.loadPage(nextPage);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _items.addAll(result.items);
+        _page = nextPage;
+        _hasMore = result.hasMore;
+        _loadingMore = false;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loadingMore = false;
+        _error = cleanExtensionError(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.82,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 10, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Search results',
+                        style: theme.textTheme.headlineSmall,
                       ),
-                    ),
-                  ],
-                  if (description.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.topLeft,
-                      child: Text(
-                        description,
-                        maxLines: isExpanded ? null : 2,
-                        overflow: isExpanded
-                            ? TextOverflow.visible
-                            : TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.45,
-                        ),
-                      ),
-                    ),
-                    if (description.length > 110) ...[
                       const SizedBox(height: 2),
-                      GestureDetector(
-                        onTap: onToggleExpand,
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            isExpanded ? 'Show less' : 'Show more',
-                            style: text.labelMedium?.copyWith(
-                              color: scheme.primary,
-                            ),
-                          ),
+                      Text(
+                        '${widget.extension.metadata.title} · ${widget.query}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
-                  ],
-                ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(child: _buildBody()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_loading && _items.isEmpty) {
+      return const LoadingStateView(message: 'Searching');
+    }
+    if (_error != null && _items.isEmpty) {
+      return ErrorStateView(message: _error!, onRetry: _loadFirstPage);
+    }
+    if (_items.isEmpty) {
+      return const EmptyStateView(
+        icon: Icons.search_off_rounded,
+        title: 'No matching results',
+      );
+    }
+    return ListView.separated(
+      controller: _scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      itemCount: _items.length + 1,
+      separatorBuilder: (BuildContext context, int index) =>
+          const SizedBox(height: 10),
+      itemBuilder: (BuildContext context, int index) {
+        if (index == _items.length) {
+          return _buildFooter(context);
+        }
+        final ExtensionMediaItem item = _items[index];
+        return _SearchResultTile(
+          item: item,
+          onTap: () => Navigator.of(context).pop(item),
+        );
+      },
+    );
+  }
+
+  Widget _buildFooter(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    if (_loadingMore) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 14),
+        child: Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+        ),
+      );
+    }
+    if (_error != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+            const SizedBox(height: 8),
+            TextButton(onPressed: _loadMore, child: const Text('Retry')),
           ],
+        ),
+      );
+    }
+    if (_hasMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: OutlinedButton(
+            onPressed: _loadMore,
+            child: const Text('Load more'),
+          ),
+        ),
+      );
+    }
+    return const SizedBox(height: 8);
+  }
+}
+
+class _SearchResultTile extends StatelessWidget {
+  const _SearchResultTile({required this.item, required this.onTap});
+
+  final ExtensionMediaItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final String description = item.description?.trim() ?? '';
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 52,
+                height: 74,
+                child: MediaImage(
+                  url: item.coverUrl,
+                  width: 52,
+                  height: 74,
+                  memCacheWidth: 156,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (description.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

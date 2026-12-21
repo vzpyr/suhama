@@ -14,8 +14,10 @@ dependencies:
   file_picker: ^13.6.3
   flutter:
     sdk: flutter
+  flutter_qjs_next: ^2.0.0
   flutter_riverpod: ^3.5.0
   google_fonts: ^9.0.0
+  html: ^0.15.8
   m3e_loading_indicator: ^1.0.1
   material_ui: ^1.14.0
   media_kit: ^1.2.6
