@@ -114,10 +114,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         : (filters.isNotEmpty ? filters.first : CatalogFilter.all);
 
     final bool isSearching = _debouncedQuery.isNotEmpty;
+    final double topInset = MediaQuery.paddingOf(context).top;
 
     return RefreshIndicator(
       color: scheme.primary,
       backgroundColor: scheme.surfaceContainerHigh,
+      edgeOffset: topInset,
+      displacement: 32,
       onRefresh: () => _refresh(activeFilter),
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
