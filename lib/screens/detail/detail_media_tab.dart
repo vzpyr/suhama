@@ -213,6 +213,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                 child: ChoiceChip(
                   label: const Text('All seasons'),
                   selected: activeSeason == null,
+                  showCheckmark: false,
                   onSelected: (_) {
                     setState(() {
                       _selectedSeason = null;
@@ -226,6 +227,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   child: ChoiceChip(
                     label: Text('Season $season'),
                     selected: activeSeason == season,
+                    showCheckmark: false,
                     onSelected: (_) {
                       setState(() {
                         _selectedSeason = season;
@@ -431,7 +433,6 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           context: context,
           isScrollControlled: true,
           useSafeArea: true,
-          showDragHandle: true,
           builder: (BuildContext sheetContext) {
             return _SearchResultsSheet(
               extension: record,
@@ -633,110 +634,111 @@ class _SourceSelectorCard extends StatelessWidget {
         ? selectedId
         : null;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    Icons.extension_outlined,
-                    color: scheme.onSecondaryContainer,
-                  ),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Source', style: text.titleSmall),
-                      const SizedBox(height: 2),
-                      Text(
-                        selectedExtension == null
-                            ? 'No extension selected'
-                            : '${selectedExtension!.metadata.title} · ${selectedExtension!.metadata.version}',
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: Icon(
+                  Icons.extension_outlined,
+                  color: scheme.onSecondaryContainer,
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    key: ValueKey<String?>(validSelectedId),
-                    initialValue: validSelectedId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Extension',
-                      hintText: 'Select extension',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    items: [
-                      for (final ExtensionRecord record in extensions)
-                        DropdownMenuItem<String>(
-                          value: record.metadata.id,
-                          child: Text(
-                            record.metadata.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: loadingExtensions || extensions.isEmpty
-                        ? null
-                        : onSelectExtension,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: IconButton.filledTonal(
-                    tooltip: 'Search results',
-                    onPressed: onOpenSearchResults,
-                    icon: const Icon(Icons.manage_search_rounded),
-                  ),
-                ),
-              ],
-            ),
-            if (extensions.isEmpty && !loadingExtensions) ...[
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'No extensions installed for ${domain.label}.',
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Source', style: text.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      selectedExtension == null
+                          ? 'No extension selected'
+                          : '${selectedExtension!.metadata.title} · ${selectedExtension!.metadata.version}',
                       style: text.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: onManageSources,
-                    child: const Text('Manage sources'),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey<String?>(validSelectedId),
+                  initialValue: validSelectedId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Extension',
+                    hintText: 'Select extension',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    for (final ExtensionRecord record in extensions)
+                      DropdownMenuItem<String>(
+                        value: record.metadata.id,
+                        child: Text(
+                          record.metadata.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: loadingExtensions || extensions.isEmpty
+                      ? null
+                      : onSelectExtension,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: IconButton.filledTonal(
+                  tooltip: 'Search results',
+                  onPressed: onOpenSearchResults,
+                  icon: const Icon(Icons.manage_search_rounded),
+                ),
+              ),
+            ],
+          ),
+          if (extensions.isEmpty && !loadingExtensions) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'No extensions installed for ${domain.label}.',
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onManageSources,
+                  child: const Text('Manage sources'),
+                ),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -752,38 +754,37 @@ class _SourceErrorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    return Card(
-      color: scheme.errorContainer,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.error_outline_rounded, color: scheme.onErrorContainer),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    message,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onErrorContainer,
-                    ),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline_rounded, color: scheme.onErrorContainer),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onErrorContainer,
                   ),
-                  const SizedBox(height: 12),
-                  FilledButton.tonalIcon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Retry'),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry'),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -801,40 +802,45 @@ class _ReadyToPlayCard extends StatelessWidget {
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            SizedBox(
-              width: 60,
-              height: 60,
-              child: Icon(
-                Icons.movie_outlined,
-                size: 30,
-                color: scheme.onPrimaryContainer,
-              ),
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(20),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Ready to ${domain.actionLabel.toLowerCase()}',
-              style: text.titleLarge,
-              textAlign: TextAlign.center,
+            child: Icon(
+              Icons.movie_outlined,
+              size: 30,
+              color: scheme.onPrimaryContainer,
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Select an extension above to load streams for this movie.',
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            FilledButton.tonal(
-              onPressed: onManageSources,
-              child: const Text('Manage sources'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Ready to ${domain.actionLabel.toLowerCase()}',
+            style: text.titleLarge,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Select an extension above to load streams for this movie.',
+            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+          FilledButton.tonal(
+            onPressed: onManageSources,
+            child: const Text('Manage sources'),
+          ),
+        ],
       ),
     );
   }
@@ -876,8 +882,9 @@ class _EpisodeCard extends StatelessWidget {
     ];
     final String description = episode.description?.trim() ?? '';
 
-    return Card(
-      margin: EdgeInsets.zero,
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
@@ -1049,8 +1056,8 @@ class _EpisodeCard extends StatelessWidget {
                       if (description.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         AnimatedSize(
-                          duration: Durations.short4,
-                          curve: Easing.emphasizedDecelerate,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
                           alignment: Alignment.topLeft,
                           child: Text(
                             description,
@@ -1066,9 +1073,17 @@ class _EpisodeCard extends StatelessWidget {
                         ),
                         if (description.length > 110) ...[
                           const SizedBox(height: 2),
-                          TextButton(
-                            onPressed: onToggleExpand,
-                            child: Text(isExpanded ? 'Show less' : 'Show more'),
+                          GestureDetector(
+                            onTap: onToggleExpand,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                isExpanded ? 'Show less' : 'Show more',
+                                style: text.labelMedium?.copyWith(
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ],
@@ -1354,8 +1369,9 @@ class _SearchResultTile extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final String description = item.description?.trim() ?? '';
-    return Card.filled(
-      margin: EdgeInsets.zero,
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -1386,7 +1402,9 @@ class _SearchResultTile extends StatelessWidget {
                         item.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       if (description.isNotEmpty) ...[
                         const SizedBox(height: 4),

@@ -74,6 +74,7 @@ class ImageReaderSettingsSheet extends ConsumerWidget {
                       ChoiceChip(
                         label: Text(direction.label),
                         selected: settings.direction == direction,
+                        showCheckmark: false,
                         onSelected: (_) => notifier.setDirection(direction),
                       ),
                   ],
@@ -118,6 +119,7 @@ class ImageReaderSettingsSheet extends ConsumerWidget {
                       ChoiceChip(
                         label: Text(mode.label),
                         selected: settings.fitMode == mode,
+                        showCheckmark: false,
                         onSelected: (_) => notifier.setFitMode(mode),
                       ),
                   ],

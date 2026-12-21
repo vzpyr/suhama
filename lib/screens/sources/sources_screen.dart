@@ -40,6 +40,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen>
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final AsyncValue<List<ExtensionRecord>> installedAsync = ref.watch(
       installedExtensionsProvider,
     );
@@ -60,12 +61,34 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen>
             onPressed: _importing ? null : _importExtension,
           ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            for (final MediaDomain domain in MediaDomain.values)
-              Tab(text: domain.label),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(62),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Container(
+              height: 46,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: TabBar(
+                controller: _tabController,
+                indicator: BoxDecoration(
+                  color: scheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                indicatorSize: TabBarIndicatorSize.tab,
+                dividerColor: Colors.transparent,
+                labelColor: scheme.onSecondaryContainer,
+                unselectedLabelColor: scheme.onSurfaceVariant,
+                tabs: [
+                  for (final MediaDomain domain in MediaDomain.values)
+                    Tab(text: domain.label),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
       body: installedAsync.when(
@@ -255,8 +278,9 @@ class _ExtensionCard extends StatelessWidget {
     final String? description = metadata.description?.trim();
     final String? language = metadata.language?.trim();
 
-    return Card(
-      margin: EdgeInsets.zero,
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -271,7 +295,7 @@ class _ExtensionCard extends StatelessWidget {
                 width: 54,
                 height: 54,
                 memCacheWidth: 162,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
             const SizedBox(width: 14),
@@ -285,11 +309,17 @@ class _ExtensionCard extends StatelessWidget {
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Text(metadata.title, style: text.titleMedium),
+                          child: Text(
+                            metadata.title,
+                            style: text.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Delete extension',
+                        visualDensity: VisualDensity.compact,
                         onPressed: onDelete,
                         icon: const Icon(Icons.delete_outline_rounded),
                       ),
@@ -337,20 +367,21 @@ class _ExtensionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color background = emphasized
-        ? scheme.errorContainer
-        : scheme.secondaryContainer;
-    final Color foreground = emphasized
-        ? scheme.onErrorContainer
-        : scheme.onSecondaryContainer;
-    return Chip(
-      label: Text(label),
-      backgroundColor: background,
-      labelStyle: Theme.of(context).textTheme.labelSmall
-          ?.copyWith(color: foreground),
-      side: BorderSide.none,
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: emphasized ? scheme.errorContainer : scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: emphasized
+              ? scheme.onErrorContainer
+              : scheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

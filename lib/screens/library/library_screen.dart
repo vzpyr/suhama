@@ -47,38 +47,69 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
     final double topInset = MediaQuery.paddingOf(context).top;
     final AsyncValue<List<LibraryEntry>> libraryAsync = ref.watch(
       libraryProvider,
     );
 
     return RefreshIndicator(
+      color: scheme.primary,
+      backgroundColor: scheme.surfaceContainerHigh,
       edgeOffset: topInset,
+      displacement: 32,
       onRefresh: _refresh,
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            title: const Text('Library'),
-            bottom: TabBar(
-              controller: _tabController,
-              tabs: [
-                for (final MediaDomain domain in MediaDomain.values)
-                  Tab(text: domain.label),
-              ],
-              onTap: (int index) {
-                final MediaDomain next = MediaDomain.values[index];
-                if (next == _domain) {
-                  return;
-                }
-                HapticFeedback.selectionClick();
-                setState(() {
-                  _slideDirection = index > _domain.index ? 1 : -1;
-                  _domain = next;
-                });
-              },
+          const SliverAppBar(
+            floating: true,
+            snap: true,
+            titleSpacing: 16,
+            toolbarHeight: 64,
+            title: Text('Library'),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Container(
+                height: 46,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  indicator: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  dividerColor: Colors.transparent,
+                  labelColor: scheme.onSecondaryContainer,
+                  unselectedLabelColor: scheme.onSurfaceVariant,
+                  tabs: [
+                    for (final MediaDomain domain in MediaDomain.values)
+                      Tab(text: domain.label),
+                  ],
+                  onTap: (int index) {
+                    final MediaDomain next = MediaDomain.values[index];
+                    if (next == _domain) {
+                      return;
+                    }
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _slideDirection = index > _domain.index ? 1 : -1;
+                      _domain = next;
+                    });
+                  },
+                ),
+              ),
             ),
           ),
           SliverToBoxAdapter(
@@ -86,6 +117,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               height: 48,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 4,
@@ -103,6 +135,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   return ChoiceChip(
                     label: Text(label),
                     selected: selected,
+                    showCheckmark: false,
                     onSelected: (_) {
                       if (selected) {
                         return;
@@ -121,44 +154,51 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               child: Row(
                 children: [
                   Expanded(
-                    child: MenuAnchor(
-                      menuChildren: [
+                    child: PopupMenuButton<LibrarySort>(
+                      initialValue: _sort,
+                      tooltip: '',
+                      onSelected: (LibrarySort sort) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _sort = sort);
+                      },
+                      itemBuilder: (BuildContext context) => [
                         for (final LibrarySort sort in LibrarySort.values)
-                          MenuItemButton(
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _sort = sort);
-                            },
+                          PopupMenuItem<LibrarySort>(
+                            value: sort,
                             child: Text(sort.label),
                           ),
                       ],
-                      builder:
-                          (
-                            BuildContext context,
-                            MenuController controller,
-                            Widget? child,
-                          ) {
-                            return FilledButton.tonalIcon(
-                              style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                              ),
-                              onPressed: () {
-                                if (controller.isOpen) {
-                                  controller.close();
-                                } else {
-                                  controller.open();
-                                }
-                              },
-                              icon: const Icon(Icons.sort_rounded),
-                              label: Text(
+                      child: Container(
+                        height: 40,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.sort_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
                                 _sort.label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelLarge,
                               ),
-                            );
-                          },
+                            ),
+                            Icon(
+                              Icons.expand_more_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -175,9 +215,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           ),
           SliverToBoxAdapter(
             child: AnimatedSwitcher(
-              duration: Durations.medium2,
-              switchInCurve: Easing.emphasizedDecelerate,
-              switchOutCurve: Easing.emphasizedAccelerate,
+              duration: const Duration(milliseconds: 320),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
               layoutBuilder:
                   (Widget? currentChild, List<Widget> previousChildren) =>
                       Stack(
@@ -323,7 +363,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           item: entry.toMediaSummary(),
           width: cardWidth,
           aspectRatio: aspectRatio,
-          enableHero: true,
+          enableHero: false,
           onTap: () => _openEntry(entry),
         );
       },
@@ -364,7 +404,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               for (final LibraryEntry entry in group.value)
                 entry.toMediaSummary(),
             ],
-            enableHero: true,
+            enableHero: false,
             onItemTap: (MediaSummary summary) {
               final LibraryEntry? entry =
                   byKey[libraryEntryKey(
@@ -390,27 +430,59 @@ class _ViewModeSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<LibraryViewMode>(
-      showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        minimumSize: const Size(44, 40),
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(14),
       ),
-      segments: [
-        for (final LibraryViewMode mode in LibraryViewMode.values)
-          ButtonSegment<LibraryViewMode>(
-            value: mode,
-            icon: Tooltip(message: mode.tooltip, child: Icon(_iconFor(mode))),
+      child: Stack(
+        children: [
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            left: LibraryViewMode.values.indexOf(selected) * 38.0,
+            top: 0,
+            width: 38,
+            height: 34,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(11),
+              ),
+            ),
           ),
-      ],
-      selected: {selected},
-      onSelectionChanged: (Set<LibraryViewMode> values) {
-        if (values.isNotEmpty) {
-          onChanged(values.first);
-        }
-      },
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final LibraryViewMode mode in LibraryViewMode.values)
+                Tooltip(
+                  message: mode.tooltip,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (mode != selected) {
+                        onChanged(mode);
+                      }
+                    },
+                    child: SizedBox(
+                      width: 38,
+                      height: 34,
+                      child: Icon(
+                        _iconFor(mode),
+                        size: 19,
+                        color: mode == selected
+                            ? scheme.onSecondaryContainer
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -469,8 +541,9 @@ class _LibraryListTile extends StatelessWidget {
         ),
     ];
 
-    return Card.filled(
-      margin: EdgeInsets.zero,
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -482,16 +555,12 @@ class _LibraryListTile extends StatelessWidget {
               SizedBox(
                 width: 62,
                 height: 88,
-                child: Hero(
-                  tag: entry.toMediaSummary().heroTag,
-                  transitionOnUserGestures: true,
-                  child: MediaImage(
-                    url: entry.coverUrl,
-                    width: 62,
-                    height: 88,
-                    memCacheWidth: 186,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                child: MediaImage(
+                  url: entry.coverUrl,
+                  width: 62,
+                  height: 88,
+                  memCacheWidth: 186,
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
               const SizedBox(width: 14),
@@ -503,7 +572,10 @@ class _LibraryListTile extends StatelessWidget {
                       entry.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium?.copyWith(height: 1.2),
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
                     ),
                     if (metaParts.isNotEmpty) ...[
                       const SizedBox(height: 4),

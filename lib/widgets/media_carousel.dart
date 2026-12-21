@@ -63,7 +63,11 @@ class MediaCarousel extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: titleStyle ?? textTheme.titleLarge,
+                  style:
+                      titleStyle ??
+                      textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
               ),
               if (onSeeAll != null)
@@ -75,6 +79,7 @@ class MediaCarousel extends StatelessWidget {
           height: posterHeight + textHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
             padding: contentPadding,
             itemCount: items.length,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
