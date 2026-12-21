@@ -80,52 +80,29 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
             SliverAppBar(
               expandedHeight: 312,
               pinned: true,
-              backgroundColor: scheme.surface,
-              surfaceTintColor: Colors.transparent,
-              leading: Padding(
-                padding: const EdgeInsets.all(8),
-                child: IconButton(
-                  tooltip: 'Back',
-                  style: IconButton.styleFrom(
-                    backgroundColor: scheme.surface.withValues(alpha: 0.72),
-                    foregroundColor: scheme.onSurface,
-                  ),
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
+              leading: IconButton.filledTonal(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
               actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: IconButton(
-                    tooltip: isSaved ? 'Edit library entry' : 'Add to library',
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.surface.withValues(alpha: 0.72),
-                      foregroundColor: scheme.onSurface,
-                    ),
-                    icon: Icon(
-                      isSaved
-                          ? Icons.bookmark_rounded
-                          : Icons.bookmark_border_rounded,
-                      size: 20,
-                    ),
-                    onPressed: () =>
-                        _openLibrarySheet(context, summary, savedEntry),
+                IconButton.filledTonal(
+                  tooltip: isSaved ? 'Edit library entry' : 'Add to library',
+                  icon: Icon(
+                    isSaved
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
                   ),
+                  onPressed: () =>
+                      _openLibrarySheet(context, summary, savedEntry),
                 ),
                 if (browserUrl != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: IconButton(
-                      tooltip: 'Open in browser',
-                      style: IconButton.styleFrom(
-                        backgroundColor: scheme.surface.withValues(alpha: 0.72),
-                        foregroundColor: scheme.onSurface,
-                      ),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 20),
-                      onPressed: () => _openUrl(context, browserUrl),
-                    ),
+                  IconButton.filledTonal(
+                    tooltip: 'Open in browser',
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    onPressed: () => _openUrl(context, browserUrl),
                   ),
+                const SizedBox(width: 4),
               ],
               flexibleSpace: LayoutBuilder(
                 builder: (context, constraints) {
@@ -179,31 +156,12 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
               pinned: true,
               delegate: _PillTabBarDelegate(
                 backgroundColor: scheme.surface,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                  child: Container(
-                    height: 46,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: TabBar(
-                      controller: _tabController,
-                      indicator: BoxDecoration(
-                        color: scheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      dividerColor: Colors.transparent,
-                      labelColor: scheme.onSecondaryContainer,
-                      unselectedLabelColor: scheme.onSurfaceVariant,
-                      tabs: [
-                        const Tab(text: 'Details'),
-                        Tab(text: summary.domain.actionLabel),
-                      ],
-                    ),
-                  ),
+                child: TabBar(
+                  controller: _tabController,
+                  tabs: [
+                    const Tab(text: 'Details'),
+                    Tab(text: summary.domain.actionLabel),
+                  ],
                 ),
               ),
             ),
@@ -350,7 +308,7 @@ Future<void> _showCoverSheet(BuildContext context, MediaSummary summary) {
               url: summary.coverUrl,
               fit: BoxFit.cover,
               memCacheWidth: 1080,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
         ),
@@ -409,31 +367,47 @@ class _HeroBannerHeader extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   label: 'View cover',
-                  child: GestureDetector(
-                    key: const ValueKey('detail_cover'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _showCoverSheet(context, summary),
-                    child: Hero(
-                      tag: summary.heroTag,
-                      child: Container(
-                        width: 112,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: scheme.shadow.withValues(alpha: 0.28),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
+                  child: Hero(
+                    tag: summary.heroTag,
+                    transitionOnUserGestures: true,
+                    child: SizedBox(
+                      width: 112,
+                      child: AspectRatio(
+                        aspectRatio: 0.68,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: scheme.shadow.withValues(
+                                      alpha: 0.28,
+                                    ),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: MediaImage(
+                                url: summary.coverUrl,
+                                borderRadius: BorderRadius.circular(12),
+                                memCacheWidth: 420,
+                              ),
+                            ),
+                            Material(
+                              type: MaterialType.transparency,
+                              clipBehavior: Clip.antiAlias,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                key: const ValueKey('detail_cover'),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => _showCoverSheet(context, summary),
+                                child: const SizedBox.expand(),
+                              ),
                             ),
                           ],
-                        ),
-                        child: AspectRatio(
-                          aspectRatio: 0.68,
-                          child: MediaImage(
-                            url: summary.coverUrl,
-                            borderRadius: BorderRadius.circular(20),
-                            memCacheWidth: 420,
-                          ),
                         ),
                       ),
                     ),
@@ -634,10 +608,10 @@ class _PillTabBarDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
 
   @override
-  double get minExtent => 66;
+  double get minExtent => 48;
 
   @override
-  double get maxExtent => 66;
+  double get maxExtent => 48;
 
   @override
   Widget build(
@@ -645,7 +619,7 @@ class _PillTabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return ColoredBox(color: backgroundColor, child: child);
+    return Material(color: backgroundColor, child: child);
   }
 
   @override

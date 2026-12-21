@@ -69,7 +69,6 @@ class TextReaderSettingsSheet extends ConsumerWidget {
                       ChoiceChip(
                         label: Text(readerTheme.label),
                         selected: settings.theme == readerTheme,
-                        showCheckmark: false,
                         onSelected: (_) => notifier.setTheme(readerTheme),
                       ),
                   ],
@@ -89,7 +88,6 @@ class TextReaderSettingsSheet extends ConsumerWidget {
                       ChoiceChip(
                         label: Text(direction.label),
                         selected: settings.direction == direction,
-                        showCheckmark: false,
                         onSelected: (_) => notifier.setDirection(direction),
                       ),
                   ],
@@ -135,7 +133,6 @@ class TextReaderSettingsSheet extends ConsumerWidget {
                       ChoiceChip(
                         label: Text(alignment.label),
                         selected: settings.textAlign == alignment,
-                        showCheckmark: false,
                         onSelected: (_) => notifier.setTextAlign(alignment),
                       ),
                   ],

@@ -117,22 +117,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final double topInset = MediaQuery.paddingOf(context).top;
 
     return RefreshIndicator(
-      color: scheme.primary,
-      backgroundColor: scheme.surfaceContainerHigh,
       edgeOffset: topInset,
-      displacement: 32,
       onRefresh: () => _refresh(activeFilter),
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
+        physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverAppBar(
-            floating: true,
-            snap: true,
-            titleSpacing: 16,
-            toolbarHeight: 64,
+            pinned: true,
             title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -143,22 +135,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    widget.domain.catalogAttribution,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
+                const SizedBox(width: 8),
+                Text(
+                  widget.domain.catalogAttribution,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -205,7 +186,6 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                 height: 48,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 4,
@@ -218,7 +198,6 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                     return ChoiceChip(
                       label: Text(filter.label),
                       selected: selected,
-                      showCheckmark: false,
                       onSelected: (_) {
                         if (selected) {
                           return;
@@ -415,29 +394,31 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 20,
-                    color: scheme.primary,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      response.notice!.trim(),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurface,
+            child: Card.filled(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 20,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        response.notice!.trim(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurface,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

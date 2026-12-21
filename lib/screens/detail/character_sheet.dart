@@ -9,6 +9,7 @@ Future<void> showCharacterSheet(BuildContext context, CharacterRole character) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    showDragHandle: true,
     builder: (context) => CharacterSheet(character: character),
   );
 }

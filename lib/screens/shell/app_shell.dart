@@ -48,8 +48,8 @@ class _AppShellState extends State<AppShell> {
     setState(() => _selectedIndex = index);
     _pageController.animateToPage(
       index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
+      duration: Durations.medium2,
+      curve: Easing.emphasizedDecelerate,
     );
   }
 
@@ -75,15 +75,23 @@ class _AppShellState extends State<AppShell> {
         controller: _pageController,
         physics: const NeverScrollableScrollPhysics(),
         children: [
-          for (final MediaDomain domain in MediaDomain.values)
+          for (int i = 0; i < MediaDomain.values.length; i++)
             _KeepAlivePage(
-              child: BrowseScreen(
-                domain: domain,
-                onOpenSources: _openSources,
-                onOpenSettings: _openSettings,
+              child: HeroMode(
+                enabled: _selectedIndex == i,
+                child: BrowseScreen(
+                  domain: MediaDomain.values[i],
+                  onOpenSources: _openSources,
+                  onOpenSettings: _openSettings,
+                ),
               ),
             ),
-          const _KeepAlivePage(child: LibraryScreen()),
+          _KeepAlivePage(
+            child: HeroMode(
+              enabled: _selectedIndex == MediaDomain.values.length,
+              child: const LibraryScreen(),
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(

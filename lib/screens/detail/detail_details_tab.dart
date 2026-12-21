@@ -71,8 +71,8 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                   Text('Synopsis', style: text.titleMedium),
                   const SizedBox(height: 10),
                   AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
+                    duration: Durations.short4,
+                    curve: Easing.emphasizedDecelerate,
                     alignment: Alignment.topLeft,
                     child: Text(
                       cleanedSynopsis,
@@ -96,10 +96,6 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                             _synopsisExpanded = !_synopsisExpanded;
                           });
                         },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          visualDensity: VisualDensity.compact,
-                        ),
                         child: Text(
                           _synopsisExpanded ? 'Show less' : 'Show more',
                         ),
@@ -190,20 +186,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
               runSpacing: 8,
               children: [
                 for (final String genre in detail.genres)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      genre,
-                      style: text.labelLarge?.copyWith(color: scheme.onSurface),
-                    ),
-                  ),
+                  Chip(label: Text(genre)),
               ],
             ),
           ),
@@ -218,7 +201,6 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                 if (hasSpoilers)
                   FilterChip(
                     selected: _showSpoilers,
-                    showCheckmark: false,
                     label: Text(
                       _showSpoilers ? 'Hide spoilers' : 'Show spoilers',
                     ),
@@ -269,7 +251,6 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
             height: 230,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: detail.characters.length,
               separatorBuilder: (context, index) => const SizedBox(width: 12),
@@ -299,7 +280,6 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
             height: 174,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: detail.staff.length,
               separatorBuilder: (context, index) => const SizedBox(width: 12),
@@ -320,7 +300,6 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
             height: 244,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: detail.relations.length,
               separatorBuilder: (context, index) => const SizedBox(width: 12),
@@ -403,6 +382,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
     return showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
+      showDragHandle: true,
       builder: (context) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
@@ -443,38 +423,15 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                   runSpacing: 8,
                   children: [
                     if (tag.category != null && tag.category!.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          tag.category!,
-                          style: text.labelMedium?.copyWith(
-                            color: scheme.onSecondaryContainer,
-                          ),
-                        ),
-                      ),
+                      Chip(label: Text(tag.category!)),
                     if (tag.isSpoiler)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
+                      Chip(
+                        label: const Text('Spoiler'),
+                        backgroundColor: scheme.errorContainer,
+                        labelStyle: text.labelMedium?.copyWith(
+                          color: scheme.onErrorContainer,
                         ),
-                        decoration: BoxDecoration(
-                          color: scheme.errorContainer,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'Spoiler',
-                          style: text.labelMedium?.copyWith(
-                            color: scheme.onErrorContainer,
-                          ),
-                        ),
+                        side: BorderSide.none,
                       ),
                   ],
                 ),
@@ -647,14 +604,9 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: child,
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(padding: const EdgeInsets.all(18), child: child),
     );
   }
 }
@@ -671,51 +623,51 @@ class _NextAiringCard extends StatelessWidget {
     final TextTheme text = theme.textTheme;
     final String countdown = AppFormatters.countdown(info.airingAt);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(14),
+    return Card(
+      color: scheme.primaryContainer,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.schedule_rounded,
+                color: scheme.onPrimaryContainer,
+              ),
             ),
-            child: Icon(
-              Icons.schedule_rounded,
-              color: scheme.onPrimaryContainer,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  countdown == 'Aired'
-                      ? 'Episode ${info.episode} aired'
-                      : 'Episode ${info.episode} airs in $countdown',
-                  style: text.titleSmall?.copyWith(
-                    color: scheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    countdown == 'Aired'
+                        ? 'Episode ${info.episode} aired'
+                        : 'Episode ${info.episode} airs in $countdown',
+                    style: text.titleSmall?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  AppFormatters.date(info.airingAt),
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onPrimaryContainer.withValues(alpha: 0.8),
+                  const SizedBox(height: 2),
+                  Text(
+                    AppFormatters.date(info.airingAt),
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onPrimaryContainer.withValues(alpha: 0.8),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -767,7 +719,6 @@ class _StatsStrip extends StatelessWidget {
       height: 76,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: items.length,
         separatorBuilder: (context, index) => const SizedBox(width: 10),
@@ -796,36 +747,34 @@ class _StatPill extends StatelessWidget {
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
 
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 104),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+      child: Card.filled(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: 17, color: scheme.primary),
-                const SizedBox(width: 4),
-              ],
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 17, color: scheme.primary),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(value, style: text.titleMedium),
+                ],
+              ),
+              const SizedBox(height: 2),
               Text(
-                value,
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                sublabel != null ? '$label · $sublabel' : label,
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            sublabel != null ? '$label · $sublabel' : label,
-            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -902,7 +851,7 @@ class _TagChip extends StatelessWidget {
 
     return Material(
       color: background,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(8),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -953,40 +902,34 @@ class _LanguagePickerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-
-    return PopupMenuButton<String>(
-      initialValue: selected,
-      onSelected: onSelected,
-      itemBuilder: (context) => [
+    return MenuAnchor(
+      menuChildren: [
         for (final String language in languages)
-          PopupMenuItem<String>(value: language, child: Text(language)),
+          MenuItemButton(
+            onPressed: () => onSelected(language),
+            child: Text(language),
+          ),
       ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              selected,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.onSurface,
+      builder:
+          (BuildContext context, MenuController controller, Widget? child) {
+            return OutlinedButton(
+              onPressed: () {
+                if (controller.isOpen) {
+                  controller.close();
+                } else {
+                  controller.open();
+                }
+              },
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(selected),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.expand_more_rounded, size: 18),
+                ],
               ),
-            ),
-            const SizedBox(width: 4),
-            Icon(
-              Icons.expand_more_rounded,
-              size: 16,
-              color: scheme.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
+            );
+          },
     );
   }
 }
@@ -1013,80 +956,88 @@ class _CharacterCard extends StatelessWidget {
 
     return SizedBox(
       width: 126,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                MediaImage(
-                  url: character.imageUrl,
-                  width: 126,
-                  height: 150,
-                  borderRadius: BorderRadius.circular(18),
-                  memCacheWidth: 320,
-                ),
-                if (roleLabel.isNotEmpty)
-                  Positioned(
-                    left: 8,
-                    bottom: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withValues(alpha: 0.88),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        roleLabel,
-                        style: text.labelSmall?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w600,
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  MediaImage(
+                    url: character.imageUrl,
+                    width: 126,
+                    height: 150,
+                    borderRadius: BorderRadius.circular(12),
+                    memCacheWidth: 320,
+                  ),
+                  if (roleLabel.isNotEmpty)
+                    Positioned(
+                      left: 8,
+                      bottom: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.surface.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          roleLabel,
+                          style: text.labelSmall?.copyWith(
+                            color: scheme.onSurface,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              character.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: text.labelLarge?.copyWith(height: 1.2),
-            ),
-            if (voiceActor != null) ...[
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  MediaImage(
-                    url: voiceActor!.imageUrl,
-                    width: 18,
-                    height: 18,
-                    borderRadius: BorderRadius.circular(9),
-                    memCacheWidth: 64,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      voiceActor!.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
                 ],
               ),
+              const SizedBox(height: 8),
+              Text(
+                character.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelLarge?.copyWith(height: 1.2),
+              ),
+              if (voiceActor != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    MediaImage(
+                      url: voiceActor!.imageUrl,
+                      width: 18,
+                      height: 18,
+                      borderRadius: BorderRadius.circular(9),
+                      memCacheWidth: 64,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        voiceActor!.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onTap,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1156,56 +1107,65 @@ class _RelationCard extends StatelessWidget {
 
     return SizedBox(
       width: 126,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                MediaImage(
-                  url: relation.summary.coverUrl,
-                  width: 126,
-                  height: 178,
-                  borderRadius: BorderRadius.circular(20),
-                  memCacheWidth: 320,
-                ),
-                if (label.isNotEmpty)
-                  Positioned(
-                    left: 8,
-                    top: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.secondaryContainer.withValues(
-                          alpha: 0.94,
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  MediaImage(
+                    url: relation.summary.coverUrl,
+                    width: 126,
+                    height: 178,
+                    borderRadius: BorderRadius.circular(12),
+                    memCacheWidth: 320,
+                  ),
+                  if (label.isNotEmpty)
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
                         ),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        label,
-                        style: text.labelSmall?.copyWith(
-                          color: scheme.onSecondaryContainer,
-                          fontWeight: FontWeight.w700,
+                        decoration: BoxDecoration(
+                          color: scheme.secondaryContainer.withValues(
+                            alpha: 0.94,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          label,
+                          style: text.labelSmall?.copyWith(
+                            color: scheme.onSecondaryContainer,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                relation.summary.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelLarge?.copyWith(height: 1.22),
+              ),
+            ],
+          ),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onTap,
+                child: const SizedBox.expand(),
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              relation.summary.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: text.labelLarge?.copyWith(height: 1.22),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

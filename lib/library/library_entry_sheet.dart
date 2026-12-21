@@ -24,6 +24,7 @@ Future<LibrarySheetResult?> showLibraryEntrySheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    showDragHandle: true,
     builder: (BuildContext sheetContext) {
       final Size size = MediaQuery.sizeOf(sheetContext);
       final double keyboardInset = MediaQuery.viewInsetsOf(sheetContext).bottom;
