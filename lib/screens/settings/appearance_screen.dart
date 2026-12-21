@@ -69,6 +69,25 @@ class AppearanceScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              const Divider(indent: 70, endIndent: 16),
+              SettingsRow(
+                icon: Icons.contrast_rounded,
+                title: 'AMOLED dark mode',
+                subtitle: 'Use pure black surfaces in dark theme',
+                trailing: Switch(
+                  value: settings.useAmoledDark,
+                  onChanged: (value) {
+                    ref
+                        .read(themeSettingsProvider.notifier)
+                        .setAmoledDark(value);
+                  },
+                ),
+                onTap: () {
+                  ref
+                      .read(themeSettingsProvider.notifier)
+                      .setAmoledDark(!settings.useAmoledDark);
+                },
+              ),
             ],
           ),
           const SizedBox(height: TsuzuriSpacing.xxl),

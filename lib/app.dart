@@ -26,13 +26,16 @@ class TsuzuriApp extends ConsumerWidget {
                 brightness: Brightness.light,
                 dynamicSchemeVariant: themeSettings.paletteVariant,
               );
-        final ColorScheme darkScheme = useDynamic && darkDynamic != null
+        final ColorScheme darkBase = useDynamic && darkDynamic != null
             ? darkDynamic.harmonized()
             : ColorScheme.fromSeed(
                 seedColor: themeSettings.seedColor,
                 brightness: Brightness.dark,
                 dynamicSchemeVariant: themeSettings.paletteVariant,
               );
+        final ColorScheme darkScheme = themeSettings.useAmoledDark
+            ? AppTheme.amoledScheme(darkBase)
+            : darkBase;
 
         return MaterialApp(
           title: AppConfig.appName,

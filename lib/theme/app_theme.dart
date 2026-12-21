@@ -26,6 +26,7 @@ class ThemeSettings {
     this.useCustomColor = false,
     this.customColor = TsuzuriPaletteSwatch.defaultColor,
     this.paletteVariant = DynamicSchemeVariant.tonalSpot,
+    this.useAmoledDark = false,
   });
 
   final ThemeMode mode;
@@ -34,6 +35,7 @@ class ThemeSettings {
   final bool useCustomColor;
   final Color customColor;
   final DynamicSchemeVariant paletteVariant;
+  final bool useAmoledDark;
 
   Color get seedColor => useCustomColor ? customColor : paletteColor.color;
 
@@ -44,6 +46,7 @@ class ThemeSettings {
     bool? useCustomColor,
     Color? customColor,
     DynamicSchemeVariant? paletteVariant,
+    bool? useAmoledDark,
   }) {
     return ThemeSettings(
       mode: mode ?? this.mode,
@@ -52,6 +55,7 @@ class ThemeSettings {
       useCustomColor: useCustomColor ?? this.useCustomColor,
       customColor: customColor ?? this.customColor,
       paletteVariant: paletteVariant ?? this.paletteVariant,
+      useAmoledDark: useAmoledDark ?? this.useAmoledDark,
     );
   }
 }
@@ -63,6 +67,7 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
   static const String _keyUseCustomColor = 'theme_use_custom_color';
   static const String _keyCustomColor = 'theme_custom_color';
   static const String _keyPaletteVariant = 'theme_palette_variant';
+  static const String _keyAmoledDark = 'theme_amoled_dark';
 
   @override
   ThemeSettings build() {
@@ -84,6 +89,7 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
             TsuzuriPaletteSwatch.defaultColor.toARGB32(),
       ),
       paletteVariant: _variantFromName(prefs.getString(_keyPaletteVariant)),
+      useAmoledDark: prefs.getBool(_keyAmoledDark) ?? false,
     );
   }
 
@@ -119,6 +125,12 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
     await prefs.setString(_keyPaletteVariant, variant.name);
   }
 
+  Future<void> setAmoledDark(bool enabled) async {
+    state = state.copyWith(useAmoledDark: enabled);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyAmoledDark, enabled);
+  }
+
   ThemeMode _modeFromName(String? value) {
     for (final ThemeMode mode in ThemeMode.values) {
       if (mode.name == value) {
@@ -145,6 +157,27 @@ final themeSettingsProvider =
 
 abstract final class AppTheme {
   static const String fontFamily = 'GoogleSansFlex';
+
+  static ColorScheme amoledScheme(ColorScheme scheme) {
+    if (scheme.brightness != Brightness.dark) {
+      return scheme;
+    }
+    Color step(double alpha) => Color.alphaBlend(
+      TsuzuriColors.onMedia.withValues(alpha: alpha),
+      TsuzuriColors.canvas,
+    );
+    return scheme.copyWith(
+      surface: TsuzuriColors.canvas,
+      surfaceDim: TsuzuriColors.canvas,
+      surfaceBright: step(0.18),
+      surfaceContainerLowest: TsuzuriColors.canvas,
+      surfaceContainerLow: step(0.04),
+      surfaceContainer: step(0.06),
+      surfaceContainerHigh: step(0.09),
+      surfaceContainerHighest: step(0.12),
+      surfaceTint: TsuzuriColors.canvas,
+    );
+  }
 
   static ThemeData build(ColorScheme scheme) {
     final TextTheme baseText = ThemeData(
