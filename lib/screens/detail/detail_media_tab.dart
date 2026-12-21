@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
+import '../../players/image/image_reader_screen.dart';
 import '../../players/video/sample_streams.dart';
 import '../../players/video/video_player_screen.dart';
 import '../../widgets/media_image.dart';
@@ -27,6 +28,7 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
     final MediaDetail detail = widget.detail;
     final MediaDomain domain = detail.summary.domain;
     final bool isVideo = domain.medium == MediaMedium.video;
+    final bool isImage = domain.medium == MediaMedium.image;
     final List<int> seasons = _collectSeasons(detail.episodes);
     final int? activeSeason =
         _selectedSeason != null && seasons.contains(_selectedSeason)
@@ -46,7 +48,13 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
           onSwitch: () => _showExtensionPicker(context, domain),
           onTestPlayer: isVideo
               ? () => _openTestPlayer(context, title: detail.summary.title)
+              : isImage
+              ? () => _openTestReader(context, title: detail.summary.title)
               : null,
+          testLabel: isImage ? 'Open test reader' : 'Open test player',
+          testIcon: isImage
+              ? Icons.menu_book_rounded
+              : Icons.play_arrow_rounded,
         ),
         const SizedBox(height: 20),
         if (detail.episodes.isNotEmpty) ...[
@@ -208,6 +216,15 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
     );
   }
 
+  void _openTestReader(BuildContext context, {required String title}) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ImageReaderScreen(title: title, chapterLabel: 'Chapter 1'),
+      ),
+    );
+  }
+
   Future<void> _showExtensionPicker(BuildContext context, MediaDomain domain) {
     return showModalBottomSheet<void>(
       context: context,
@@ -245,11 +262,15 @@ class _SourceSelectorCard extends StatelessWidget {
     required this.domain,
     required this.onSwitch,
     this.onTestPlayer,
+    this.testLabel = 'Open test player',
+    this.testIcon = Icons.play_arrow_rounded,
   });
 
   final MediaDomain domain;
   final VoidCallback onSwitch;
   final VoidCallback? onTestPlayer;
+  final String testLabel;
+  final IconData testIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -305,8 +326,8 @@ class _SourceSelectorCard extends StatelessWidget {
               width: double.infinity,
               child: FilledButton.tonalIcon(
                 onPressed: onTestPlayer,
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Open test player'),
+                icon: Icon(testIcon),
+                label: Text(testLabel),
               ),
             ),
           ],

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsuzuri/core/enums.dart';
 import 'package:tsuzuri/core/formatters.dart';
 import 'package:tsuzuri/core/html_text.dart';
+import 'package:tsuzuri/players/image/image_page_model.dart';
 import 'package:tsuzuri/players/video/anime4k.dart';
 
 void main() {
@@ -70,6 +71,33 @@ void main() {
           );
         }
       }
+    });
+  });
+
+  group('ImagePageModel', () {
+    test('sorts filenames with natural numeric ordering', () {
+      final List<String> names = [
+        '10.png',
+        '2.png',
+        '1.png',
+        'ch2_11.jpg',
+        'ch2_3.jpg',
+      ];
+      names.sort(compareNaturalNames);
+      expect(names, ['1.png', '2.png', '10.png', 'ch2_3.jpg', 'ch2_11.jpg']);
+    });
+
+    test('keeps wide spreads single when pairing double pages', () {
+      final List<ReaderSpread> spreads = buildSpreads(
+        pageCount: 5,
+        doublePage: true,
+        aspectRatios: const {0: 0.67, 1: 0.67, 2: 1.5, 3: 0.67, 4: 0.67},
+      );
+      expect(spreads.map((spread) => spread.pageIndices).toList(), [
+        [0, 1],
+        [2],
+        [3, 4],
+      ]);
     });
   });
 }

@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config.dart';
+import '../../players/image/image_reader_screen.dart';
+import '../../players/image/image_reader_settings.dart';
 import '../../players/video/player_settings.dart';
 import '../../players/video/sample_streams.dart';
 import '../../players/video/video_player_screen.dart';
@@ -17,6 +19,9 @@ class SettingsScreen extends ConsumerWidget {
     final TextTheme text = theme.textTheme;
     final ThemeSettings themeSettings = ref.watch(themeSettingsProvider);
     final PlayerSettings playerSettings = ref.watch(playerSettingsProvider);
+    final ImageReaderSettings readerSettings = ref.watch(
+      imageReaderSettingsProvider,
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -140,10 +145,23 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               const Divider(indent: 68, endIndent: 16),
-              const _InfoTile(
-                icon: Icons.menu_book_outlined,
-                title: 'Manga reader',
-                subtitle: 'Not configured yet',
+              InkWell(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ImageReaderScreen(
+                        title: 'Test reader',
+                        chapterLabel: 'Chapter 1',
+                      ),
+                    ),
+                  );
+                },
+                child: _InfoTile(
+                  icon: Icons.menu_book_outlined,
+                  title: 'Manga reader',
+                  subtitle:
+                      '${readerSettings.layoutMode.label} · ${readerSettings.direction.label}',
+                ),
               ),
               const Divider(indent: 68, endIndent: 16),
               const _InfoTile(

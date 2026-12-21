@@ -1,0 +1,1256 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../../widgets/expressive_loader.dart';
+import '../../widgets/state_views.dart';
+import 'image_page_model.dart';
+import 'image_reader_panels.dart';
+import 'image_reader_settings.dart';
+
+class ImageReaderScreen extends ConsumerStatefulWidget {
+  const ImageReaderScreen({
+    super.key,
+    required this.title,
+    required this.chapterLabel,
+    this.sources = const [],
+    this.initialSourceIndex = 0,
+  });
+
+  final String title;
+  final String chapterLabel;
+  final List<ReaderChapterSource> sources;
+  final int initialSourceIndex;
+
+  @override
+  ConsumerState<ImageReaderScreen> createState() => _ImageReaderScreenState();
+}
+
+class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
+  late List<ReaderChapterSource> _sources;
+  late int _activeSourceIndex;
+  bool _loadingSamples = false;
+  String? _sampleError;
+  bool _chromeVisible = true;
+  int _currentPageIndex = 0;
+  bool _isZoomed = false;
+  int _zoomResetToken = 0;
+  int _lastSyncedSpreadCount = -1;
+  bool _lastSyncedDoublePage = false;
+
+  final Map<int, double> _aspectRatios = {};
+  final Map<int, int> _retryTokens = {};
+  final Map<int, GlobalKey> _continuousKeys = {};
+  final Set<String> _precachedKeys = {};
+  final Set<int> _probingAspectIndices = {};
+
+  PageController _pageController = PageController();
+  final ScrollController _scrollController = ScrollController();
+
+  List<MangaPageSource> get _pages {
+    if (_sources.isEmpty) {
+      return const [];
+    }
+    final int safeIndex = _activeSourceIndex.clamp(0, _sources.length - 1);
+    return _sources[safeIndex].pages;
+  }
+
+  String get _activeChapterLabel {
+    if (_sources.isEmpty) {
+      return widget.chapterLabel;
+    }
+    final int safeIndex = _activeSourceIndex.clamp(0, _sources.length - 1);
+    final String sourceLabel = _sources[safeIndex].label.trim();
+    if (sourceLabel.isEmpty) {
+      return widget.chapterLabel;
+    }
+    return sourceLabel;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sources = List<ReaderChapterSource>.from(widget.sources);
+    _activeSourceIndex = _sources.isEmpty
+        ? 0
+        : widget.initialSourceIndex.clamp(0, _sources.length - 1);
+    _seedKnownAspectRatios();
+
+    final ImageReaderSettings initialSettings = ref.read(
+      imageReaderSettingsProvider,
+    );
+    WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
+
+    if (_sources.isEmpty) {
+      _loadSamplePages();
+    }
+  }
+
+  @override
+  void dispose() {
+    WakelockPlus.disable();
+    _pageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSamplePages() async {
+    setState(() {
+      _loadingSamples = true;
+      _sampleError = null;
+    });
+    try {
+      final List<MangaPageSource> samplePages =
+          await generateSampleMangaPages();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sources = [
+          ReaderChapterSource(
+            label: widget.chapterLabel,
+            description: 'Offline sample pages',
+            pages: samplePages,
+          ),
+        ];
+        _activeSourceIndex = 0;
+        _currentPageIndex = 0;
+        _loadingSamples = false;
+        _resetSourceCaches();
+        _seedKnownAspectRatios();
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loadingSamples = false;
+        _sampleError = 'Could not generate sample pages: $error';
+      });
+    }
+  }
+
+  void _resetSourceCaches() {
+    _aspectRatios.clear();
+    _retryTokens.clear();
+    _continuousKeys.clear();
+    _precachedKeys.clear();
+    _probingAspectIndices.clear();
+    _isZoomed = false;
+    _zoomResetToken += 1;
+    _lastSyncedSpreadCount = -1;
+  }
+
+  void _seedKnownAspectRatios() {
+    final List<MangaPageSource> pages = _pages;
+    for (int i = 0; i < pages.length; i++) {
+      final double? ratio = pages[i].aspectRatio;
+      if (ratio != null && ratio > 0) {
+        _aspectRatios[i] = ratio;
+      }
+    }
+  }
+
+  void _selectSource(int index) {
+    if (index < 0 || index >= _sources.length) {
+      return;
+    }
+    setState(() {
+      _activeSourceIndex = index;
+      _currentPageIndex = 0;
+      _resetSourceCaches();
+      _seedKnownAspectRatios();
+      _pageController.dispose();
+      _pageController = PageController(initialPage: 0);
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  void _addSource(ReaderChapterSource source) {
+    setState(() {
+      _sources = [source, ..._sources];
+      _activeSourceIndex = 0;
+      _currentPageIndex = 0;
+      _resetSourceCaches();
+      _seedKnownAspectRatios();
+      _pageController.dispose();
+      _pageController = PageController(initialPage: 0);
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  void _toggleChrome() {
+    setState(() {
+      _chromeVisible = !_chromeVisible;
+    });
+  }
+
+  int _spreadIndexForPage(List<ReaderSpread> spreads, int pageIndex) {
+    for (int i = 0; i < spreads.length; i++) {
+      if (spreads[i].pageIndices.contains(pageIndex)) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
+  void _syncPageControllerForSpreads(
+    List<ReaderSpread> spreads,
+    bool doublePageActive,
+  ) {
+    if (spreads.isEmpty) {
+      return;
+    }
+    if (_lastSyncedSpreadCount == spreads.length &&
+        _lastSyncedDoublePage == doublePageActive) {
+      return;
+    }
+    _lastSyncedSpreadCount = spreads.length;
+    _lastSyncedDoublePage = doublePageActive;
+    final int targetSpread = _spreadIndexForPage(spreads, _currentPageIndex);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) {
+        return;
+      }
+      final int currentPage = _pageController.page?.round() ?? 0;
+      if (currentPage != targetSpread) {
+        _pageController.jumpToPage(targetSpread);
+      }
+    });
+  }
+
+  void _jumpToPage(
+    int pageIndex,
+    ImageReaderSettings settings,
+    List<ReaderSpread> spreads,
+    Size viewportSize,
+  ) {
+    final List<MangaPageSource> pages = _pages;
+    if (pages.isEmpty) {
+      return;
+    }
+    final int clamped = pageIndex.clamp(0, pages.length - 1);
+    setState(() {
+      _currentPageIndex = clamped;
+      _isZoomed = false;
+      _zoomResetToken += 1;
+    });
+
+    if (settings.layoutMode == ReaderLayoutMode.paged) {
+      final int targetSpread = _spreadIndexForPage(spreads, clamped);
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(targetSpread);
+      }
+      return;
+    }
+
+    if (!_scrollController.hasClients) {
+      return;
+    }
+    double offset = 0;
+    for (int i = 0; i < clamped; i++) {
+      offset += _estimateContinuousExtent(i, settings, viewportSize);
+      offset += settings.pageGap;
+    }
+    final double maxExtent = _scrollController.position.maxScrollExtent;
+    _scrollController.jumpTo(offset.clamp(0.0, maxExtent));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final BuildContext? targetContext =
+          _continuousKeys[clamped]?.currentContext;
+      if (targetContext != null) {
+        Scrollable.ensureVisible(
+          targetContext,
+          alignment: 0,
+          duration: Duration.zero,
+        );
+      }
+    });
+  }
+
+  double _estimateContinuousExtent(
+    int index,
+    ImageReaderSettings settings,
+    Size viewportSize,
+  ) {
+    final double ratio = _aspectRatios[index] ?? (2 / 3);
+    if (settings.direction.isHorizontal) {
+      if (settings.fitMode == ReaderFitMode.fitHeight) {
+        return viewportSize.height * ratio;
+      }
+      return viewportSize.width;
+    }
+    if (settings.fitMode == ReaderFitMode.fitHeight) {
+      return viewportSize.height;
+    }
+    return viewportSize.width / ratio;
+  }
+
+  void _updateCurrentPageFromContinuousScroll(
+    BuildContext viewportContext,
+    ImageReaderSettings settings,
+  ) {
+    final RenderBox? viewportBox =
+        viewportContext.findRenderObject() as RenderBox?;
+    if (viewportBox == null || !viewportBox.hasSize) {
+      return;
+    }
+    final bool isHorizontal = settings.direction.isHorizontal;
+    final double viewportMid = isHorizontal
+        ? viewportBox.size.width / 2
+        : viewportBox.size.height / 2;
+
+    int? bestIndex;
+    double bestDistance = double.infinity;
+
+    for (final MapEntry<int, GlobalKey> entry in _continuousKeys.entries) {
+      final BuildContext? itemContext = entry.value.currentContext;
+      if (itemContext == null) {
+        continue;
+      }
+      final RenderBox? itemBox = itemContext.findRenderObject() as RenderBox?;
+      if (itemBox == null || !itemBox.hasSize || !itemBox.attached) {
+        continue;
+      }
+      final Offset topLeft = itemBox.localToGlobal(
+        Offset.zero,
+        ancestor: viewportBox,
+      );
+      final double start = isHorizontal ? topLeft.dx : topLeft.dy;
+      final double end =
+          start + (isHorizontal ? itemBox.size.width : itemBox.size.height);
+
+      if (start <= viewportMid && end >= viewportMid) {
+        bestIndex = entry.key;
+        break;
+      }
+      final double center = (start + end) / 2;
+      final double distance = (center - viewportMid).abs();
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = entry.key;
+      }
+    }
+
+    if (bestIndex != null && bestIndex != _currentPageIndex && mounted) {
+      setState(() {
+        _currentPageIndex = bestIndex!;
+      });
+    }
+  }
+
+  int _computeCacheWidth(double viewportWidth) {
+    final double dpr = MediaQuery.devicePixelRatioOf(context);
+    return (viewportWidth * dpr).round().clamp(400, 2400);
+  }
+
+  ImageProvider<Object> _providerForPage(
+    MangaPageSource page,
+    int cacheWidth, {
+    int retryToken = 0,
+  }) {
+    final ImageProvider<Object> base = switch (page.kind) {
+      MangaPageKind.network => CachedNetworkImageProvider(
+        page.uri,
+        headers: page.headers,
+        cacheKey: retryToken == 0 ? null : '${page.id}_retry_$retryToken',
+      ),
+      MangaPageKind.file => FileImage(File(page.uri)),
+      MangaPageKind.memory => MemoryImage(page.bytes!),
+    };
+    return ResizeImage(base, width: cacheWidth);
+  }
+
+  void _recordAspectRatio(int pageIndex, double width, double height) {
+    if (width <= 0 || height <= 0) {
+      return;
+    }
+    final double ratio = width / height;
+    final double? existing = _aspectRatios[pageIndex];
+    if (existing != null && (existing - ratio).abs() < 0.01) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final double? latest = _aspectRatios[pageIndex];
+      if (latest != null && (latest - ratio).abs() < 0.01) {
+        return;
+      }
+      setState(() {
+        _aspectRatios[pageIndex] = ratio;
+      });
+    });
+  }
+
+  void _probeAspectRatioIfNeeded(
+    int pageIndex,
+    MangaPageSource page,
+    int cacheWidth,
+  ) {
+    if (_aspectRatios.containsKey(pageIndex) ||
+        _probingAspectIndices.contains(pageIndex)) {
+      return;
+    }
+    _probingAspectIndices.add(pageIndex);
+    final int retryToken = _retryTokens[pageIndex] ?? 0;
+    final ImageProvider<Object> provider = _providerForPage(
+      page,
+      cacheWidth,
+      retryToken: retryToken,
+    );
+    final ImageStream stream = provider.resolve(
+      createLocalImageConfiguration(context),
+    );
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool synchronousCall) {
+        stream.removeListener(listener);
+        _recordAspectRatio(
+          pageIndex,
+          info.image.width.toDouble(),
+          info.image.height.toDouble(),
+        );
+      },
+      onError: (Object error, StackTrace? stackTrace) {
+        stream.removeListener(listener);
+        _probingAspectIndices.remove(pageIndex);
+      },
+    );
+    stream.addListener(listener);
+  }
+
+  void _precacheNearby(
+    int anchorIndex,
+    ImageReaderSettings settings,
+    int cacheWidth,
+  ) {
+    final List<MangaPageSource> pages = _pages;
+    if (pages.isEmpty) {
+      return;
+    }
+    final int start = math.max(0, anchorIndex - 1);
+    final int end = math.min(
+      pages.length - 1,
+      anchorIndex + settings.preloadCount,
+    );
+    for (int i = start; i <= end; i++) {
+      final MangaPageSource page = pages[i];
+      final int retryToken = _retryTokens[i] ?? 0;
+      final String key = '${page.id}_${cacheWidth}_$retryToken';
+      if (!_precachedKeys.add(key)) {
+        continue;
+      }
+      final ImageProvider<Object> provider = _providerForPage(
+        page,
+        cacheWidth,
+        retryToken: retryToken,
+      );
+      precacheImage(provider, context, onError: (_, _) {});
+      if (i <= anchorIndex + 2) {
+        _probeAspectRatioIfNeeded(i, page, cacheWidth);
+      }
+    }
+  }
+
+  Widget _buildPageImage(
+    int pageIndex,
+    MangaPageSource page, {
+    required BoxFit fit,
+    required Alignment alignment,
+    required int cacheWidth,
+  }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final int retryToken = _retryTokens[pageIndex] ?? 0;
+
+    if (page.kind == MangaPageKind.network) {
+      return CachedNetworkImage(
+        key: ValueKey('${page.id}_$retryToken'),
+        imageUrl: page.uri,
+        httpHeaders: page.headers,
+        cacheKey: retryToken == 0 ? null : '${page.id}_retry_$retryToken',
+        memCacheWidth: cacheWidth,
+        fit: fit,
+        alignment: alignment,
+        imageBuilder: (BuildContext context, ImageProvider<Object> provider) {
+          _probeAspectRatioIfNeeded(pageIndex, page, cacheWidth);
+          return Image(image: provider, fit: fit, alignment: alignment);
+        },
+        placeholder: (BuildContext context, String url) => Center(
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: scheme.primary,
+            ),
+          ),
+        ),
+        errorWidget: (BuildContext context, String url, Object error) =>
+            _PageErrorView(
+              pageNumber: pageIndex + 1,
+              onRetry: () {
+                setState(() {
+                  _retryTokens[pageIndex] = retryToken + 1;
+                  _probingAspectIndices.remove(pageIndex);
+                });
+              },
+            ),
+      );
+    }
+
+    final ImageProvider<Object> provider = _providerForPage(
+      page,
+      cacheWidth,
+      retryToken: retryToken,
+    );
+
+    return Image(
+      key: ValueKey('${page.id}_$retryToken'),
+      image: provider,
+      fit: fit,
+      alignment: alignment,
+      gaplessPlayback: true,
+      frameBuilder:
+          (
+            BuildContext context,
+            Widget child,
+            int? frame,
+            bool wasSynchronouslyLoaded,
+          ) {
+            if (frame != null || wasSynchronouslyLoaded) {
+              _probeAspectRatioIfNeeded(pageIndex, page, cacheWidth);
+              return child;
+            }
+            return Center(
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: scheme.primary,
+                ),
+              ),
+            );
+          },
+      errorBuilder:
+          (BuildContext context, Object error, StackTrace? stackTrace) =>
+              _PageErrorView(
+                pageNumber: pageIndex + 1,
+                onRetry: () {
+                  setState(() {
+                    _retryTokens[pageIndex] = retryToken + 1;
+                    _probingAspectIndices.remove(pageIndex);
+                  });
+                },
+              ),
+    );
+  }
+
+  Widget _buildSpreadWidget(
+    ReaderSpread spread,
+    ImageReaderSettings settings,
+    int cacheWidth,
+  ) {
+    final List<MangaPageSource> pages = _pages;
+    final BoxFit fit = settings.fitMode.boxFit;
+
+    if (!spread.isDouble) {
+      final int pageIndex = spread.pageIndices.first;
+      return SizedBox.expand(
+        child: _buildPageImage(
+          pageIndex,
+          pages[pageIndex],
+          fit: fit,
+          alignment: Alignment.center,
+          cacheWidth: cacheWidth,
+        ),
+      );
+    }
+
+    final bool isRtl = settings.direction == ReaderDirection.rtl;
+    final int leftIndex = isRtl ? spread.pageIndices[1] : spread.pageIndices[0];
+    final int rightIndex = isRtl
+        ? spread.pageIndices[0]
+        : spread.pageIndices[1];
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: _buildPageImage(
+            leftIndex,
+            pages[leftIndex],
+            fit: fit,
+            alignment: Alignment.centerRight,
+            cacheWidth: cacheWidth,
+          ),
+        ),
+        Expanded(
+          child: _buildPageImage(
+            rightIndex,
+            pages[rightIndex],
+            fit: fit,
+            alignment: Alignment.centerLeft,
+            cacheWidth: cacheWidth,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPagedReader(
+    ImageReaderSettings settings,
+    List<ReaderSpread> spreads,
+    bool doublePageActive,
+    int cacheWidth,
+  ) {
+    _syncPageControllerForSpreads(spreads, doublePageActive);
+
+    return PageView.builder(
+      controller: _pageController,
+      scrollDirection: settings.direction.axis,
+      reverse: settings.direction.isReversed,
+      physics: _isZoomed
+          ? const NeverScrollableScrollPhysics()
+          : const PageScrollPhysics(),
+      itemCount: spreads.length,
+      onPageChanged: (int spreadIndex) {
+        if (spreadIndex < 0 || spreadIndex >= spreads.length) {
+          return;
+        }
+        final int firstPage = spreads[spreadIndex].pageIndices.first;
+        setState(() {
+          _currentPageIndex = firstPage;
+          _isZoomed = false;
+          _zoomResetToken += 1;
+        });
+      },
+      itemBuilder: (BuildContext context, int spreadIndex) {
+        final ReaderSpread spread = spreads[spreadIndex];
+        return _ZoomableViewport(
+          resetToken: _zoomResetToken,
+          onTap: _toggleChrome,
+          onZoomChanged: (bool zoomed) {
+            if (zoomed != _isZoomed && mounted) {
+              setState(() => _isZoomed = zoomed);
+            }
+          },
+          child: _buildSpreadWidget(spread, settings, cacheWidth),
+        );
+      },
+    );
+  }
+
+  Widget _buildContinuousReader(
+    ImageReaderSettings settings,
+    Size viewportSize,
+    int cacheWidth,
+  ) {
+    final List<MangaPageSource> pages = _pages;
+    final bool isHorizontal = settings.direction.isHorizontal;
+    final double gap = settings.pageGap;
+
+    return LayoutBuilder(
+      builder: (BuildContext viewportContext, BoxConstraints constraints) {
+        return _ZoomableViewport(
+          resetToken: _zoomResetToken,
+          onTap: _toggleChrome,
+          onZoomChanged: (bool zoomed) {
+            if (zoomed != _isZoomed && mounted) {
+              setState(() => _isZoomed = zoomed);
+            }
+          },
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (ScrollNotification notification) {
+              if (notification is ScrollUpdateNotification ||
+                  notification is ScrollEndNotification) {
+                _updateCurrentPageFromContinuousScroll(
+                  viewportContext,
+                  settings,
+                );
+              }
+              return false;
+            },
+            child: ListView.builder(
+              controller: _scrollController,
+              scrollDirection: settings.direction.axis,
+              reverse: settings.direction.isReversed,
+              physics: _isZoomed
+                  ? const NeverScrollableScrollPhysics()
+                  : const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: pages.length,
+              itemBuilder: (BuildContext context, int index) {
+                final GlobalKey itemKey = _continuousKeys.putIfAbsent(
+                  index,
+                  () => GlobalKey(),
+                );
+                final double ratio = _aspectRatios[index] ?? (2 / 3);
+                final Widget imageWidget = _buildPageImage(
+                  index,
+                  pages[index],
+                  fit: settings.fitMode.boxFit,
+                  alignment: Alignment.center,
+                  cacheWidth: cacheWidth,
+                );
+
+                Widget sizedItem;
+                if (isHorizontal) {
+                  sizedItem = settings.fitMode == ReaderFitMode.fitHeight
+                      ? SizedBox(
+                          height: viewportSize.height,
+                          child: AspectRatio(
+                            aspectRatio: ratio,
+                            child: imageWidget,
+                          ),
+                        )
+                      : SizedBox(
+                          width: viewportSize.width,
+                          height: viewportSize.height,
+                          child: imageWidget,
+                        );
+                } else {
+                  sizedItem = settings.fitMode == ReaderFitMode.fitHeight
+                      ? SizedBox(
+                          width: viewportSize.width,
+                          height: viewportSize.height,
+                          child: imageWidget,
+                        )
+                      : SizedBox(
+                          width: viewportSize.width,
+                          child: AspectRatio(
+                            aspectRatio: ratio,
+                            child: imageWidget,
+                          ),
+                        );
+                }
+
+                return Padding(
+                  key: itemKey,
+                  padding: EdgeInsets.only(
+                    right: isHorizontal && index < pages.length - 1 ? gap : 0,
+                    bottom: !isHorizontal && index < pages.length - 1 ? gap : 0,
+                  ),
+                  child: sizedItem,
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFloatingHeader(ColorScheme scheme, TextTheme text) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: IgnorePointer(
+            ignoring: !_chromeVisible,
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              offset: _chromeVisible ? Offset.zero : const Offset(0, -1.2),
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity: _chromeVisible ? 1 : 0,
+                child: Material(
+                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(24),
+                  elevation: 3,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: scheme.outlineVariant.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                widget.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                _activeChapterLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Source',
+                          onPressed: () => showImageReaderSourceSheet(
+                            context,
+                            sources: _sources,
+                            activeIndex: _activeSourceIndex,
+                            onSelectSource: _selectSource,
+                            onAddSource: _addSource,
+                          ),
+                          icon: const Icon(Icons.layers_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Settings',
+                          onPressed: () =>
+                              showImageReaderSettingsSheet(context),
+                          icon: const Icon(Icons.tune_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFloatingFooter(
+    ColorScheme scheme,
+    TextTheme text,
+    ImageReaderSettings settings,
+    List<ReaderSpread> spreads,
+    Size viewportSize,
+  ) {
+    final int pageCount = _pages.length;
+    final int safeCurrent = pageCount == 0
+        ? 0
+        : _currentPageIndex.clamp(0, pageCount - 1);
+    final double maxSlider = math.max(1, pageCount - 1).toDouble();
+    final bool sliderEnabled = pageCount > 1;
+    final bool isRtl = settings.direction == ReaderDirection.rtl;
+
+    Widget slider = Slider(
+      value: sliderEnabled ? safeCurrent.toDouble().clamp(0, maxSlider) : 0,
+      min: 0,
+      max: maxSlider,
+      divisions: sliderEnabled ? pageCount - 1 : null,
+      onChanged: sliderEnabled
+          ? (double value) {
+              _jumpToPage(value.round(), settings, spreads, viewportSize);
+            }
+          : null,
+    );
+
+    if (isRtl) {
+      slider = Directionality(textDirection: TextDirection.rtl, child: slider);
+    }
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: IgnorePointer(
+            ignoring: !_chromeVisible,
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity: _chromeVisible ? 1 : 0,
+                child: Material(
+                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(28),
+                  elevation: 3,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: scheme.outlineVariant.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(12, 4, 18, 4),
+                    child: Row(
+                      children: [
+                        Expanded(child: slider),
+                        const SizedBox(width: 6),
+                        Text(
+                          pageCount == 0
+                              ? '0/0'
+                              : '${safeCurrent + 1}/$pageCount',
+                          style: text.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCounterPill(ColorScheme scheme, TextTheme text) {
+    final int pageCount = _pages.length;
+    final int safeCurrent = _currentPageIndex.clamp(0, pageCount - 1);
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: SafeArea(
+        top: false,
+        child: IgnorePointer(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Center(
+              child: Material(
+                color: scheme.surfaceContainerHigh.withValues(alpha: 0.88),
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Text(
+                    '${safeCurrent + 1}/$pageCount',
+                    style: text.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<bool>(
+      imageReaderSettingsProvider.select((settings) => settings.keepScreenOn),
+      (bool? previous, bool next) {
+        WakelockPlus.toggle(enable: next);
+      },
+    );
+
+    final ImageReaderSettings settings = ref.watch(imageReaderSettingsProvider);
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    final List<MangaPageSource> pages = _pages;
+    final bool showPill =
+        !_chromeVisible && settings.showPageCounter && pages.isNotEmpty;
+
+    return Scaffold(
+      backgroundColor: settings.background.resolve(scheme),
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final Size viewportSize = Size(
+            constraints.maxWidth,
+            constraints.maxHeight,
+          );
+          final bool doublePageActive =
+              settings.doublePage &&
+              settings.direction.isHorizontal &&
+              constraints.maxWidth >= 600 &&
+              constraints.maxWidth > constraints.maxHeight;
+          final List<ReaderSpread> spreads = buildSpreads(
+            pageCount: pages.length,
+            doublePage: doublePageActive,
+            aspectRatios: _aspectRatios,
+          );
+          final int cacheWidth = _computeCacheWidth(
+            doublePageActive ? constraints.maxWidth / 2 : constraints.maxWidth,
+          );
+
+          if (!_loadingSamples && pages.isNotEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                _precacheNearby(_currentPageIndex, settings, cacheWidth);
+              }
+            });
+          }
+
+          Widget body;
+          if (_loadingSamples) {
+            body = const Center(child: ExpressiveLoader(contained: true));
+          } else if (_sampleError != null) {
+            body = ErrorStateView(
+              message: _sampleError!,
+              onRetry: _loadSamplePages,
+            );
+          } else if (pages.isEmpty) {
+            body = GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggleChrome,
+              child: EmptyStateView(
+                icon: Icons.menu_book_rounded,
+                title: 'No pages',
+                subtitle:
+                    'Choose a CBZ archive or image files to start reading',
+                actionLabel: 'Open source',
+                onAction: () => showImageReaderSourceSheet(
+                  context,
+                  sources: _sources,
+                  activeIndex: _activeSourceIndex,
+                  onSelectSource: _selectSource,
+                  onAddSource: _addSource,
+                ),
+              ),
+            );
+          } else if (settings.layoutMode == ReaderLayoutMode.paged) {
+            body = _buildPagedReader(
+              settings,
+              spreads,
+              doublePageActive,
+              cacheWidth,
+            );
+          } else {
+            body = _buildContinuousReader(settings, viewportSize, cacheWidth);
+          }
+
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              body,
+              if (showPill) _buildCounterPill(scheme, text),
+              _buildFloatingHeader(scheme, text),
+              if (pages.isNotEmpty)
+                _buildFloatingFooter(
+                  scheme,
+                  text,
+                  settings,
+                  spreads,
+                  viewportSize,
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ZoomableViewport extends StatefulWidget {
+  const _ZoomableViewport({
+    required this.resetToken,
+    required this.onTap,
+    required this.onZoomChanged,
+    required this.child,
+  });
+
+  final int resetToken;
+  final VoidCallback onTap;
+  final ValueChanged<bool> onZoomChanged;
+  final Widget child;
+
+  @override
+  State<_ZoomableViewport> createState() => _ZoomableViewportState();
+}
+
+class _ZoomableViewportState extends State<_ZoomableViewport>
+    with SingleTickerProviderStateMixin {
+  final TransformationController _controller = TransformationController();
+  late final AnimationController _animationController;
+  Animation<Matrix4>? _animation;
+  TapDownDetails? _doubleTapDetails;
+  bool _reportedZoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 220),
+        )..addListener(() {
+          if (_animation != null) {
+            _controller.value = _animation!.value;
+          }
+        });
+    _controller.addListener(_handleTransformChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ZoomableViewport oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.resetToken != widget.resetToken) {
+      _animationController.stop();
+      _reportedZoomed = false;
+      _controller.removeListener(_handleTransformChange);
+      _controller.value = Matrix4.identity();
+      _controller.addListener(_handleTransformChange);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_handleTransformChange);
+    _controller.dispose();
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  void _handleTransformChange() {
+    final double scale = _controller.value.getMaxScaleOnAxis();
+    _reportZoom(scale > 1.05);
+  }
+
+  void _reportZoom(bool zoomed) {
+    if (_reportedZoomed == zoomed) {
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _reportedZoomed = zoomed;
+      });
+    } else {
+      _reportedZoomed = zoomed;
+    }
+    widget.onZoomChanged(zoomed);
+  }
+
+  void _animateTo(Matrix4 target) {
+    _animation = Matrix4Tween(begin: _controller.value, end: target).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic),
+    );
+    _animationController
+      ..reset()
+      ..forward();
+  }
+
+  void _handleDoubleTap() {
+    final double scale = _controller.value.getMaxScaleOnAxis();
+    if (scale > 1.05) {
+      _animateTo(Matrix4.identity());
+      return;
+    }
+    final RenderBox? box = context.findRenderObject() as RenderBox?;
+    final Size size = box?.size ?? Size.zero;
+    final Offset tapPosition =
+        _doubleTapDetails?.localPosition ?? size.center(Offset.zero);
+    const double targetScale = 2.0;
+
+    final double rawX = -tapPosition.dx * (targetScale - 1);
+    final double rawY = -tapPosition.dy * (targetScale - 1);
+    final double minX = size.width * (1 - targetScale);
+    final double minY = size.height * (1 - targetScale);
+    final double clampedX = size.width > 0 ? rawX.clamp(minX, 0.0) : rawX;
+    final double clampedY = size.height > 0 ? rawY.clamp(minY, 0.0) : rawY;
+
+    final Matrix4 target = Matrix4.identity()
+      ..translateByDouble(clampedX, clampedY, 0, 1)
+      ..scaleByDouble(targetScale, targetScale, 1, 1);
+    _animateTo(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: widget.onTap,
+      onDoubleTapDown: (TapDownDetails details) {
+        _doubleTapDetails = details;
+      },
+      onDoubleTap: _handleDoubleTap,
+      child: InteractiveViewer(
+        transformationController: _controller,
+        minScale: 1.0,
+        maxScale: 4.0,
+        panEnabled: _reportedZoomed,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _PageErrorView extends StatelessWidget {
+  const _PageErrorView({required this.pageNumber, required this.onRetry});
+
+  final int pageNumber;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.broken_image_rounded,
+              size: 40,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Could not load page $pageNumber',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.tonal(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
+  }
+}
