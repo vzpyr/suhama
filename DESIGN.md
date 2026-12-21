@@ -161,6 +161,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Dialogs: radius `xxl`, background `surfaceContainerHigh`.
 - Snackbars: floating, radius `lg`, `inverseSurface`/`onInverseSurface`.
 - Search/segmented/chips: `pill` or `md`, no default M3 chrome.
+- Chip selection state switches immediately with no select/enable animation, so the previous tag never lingers dark after a filter change.
 
 ### Players and readers
 - Video player canvas is `TsuzuriColors.canvas`; media controls use `TsuzuriColors.onMedia` and alpha variants from token bases only.

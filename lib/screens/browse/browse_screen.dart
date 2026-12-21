@@ -167,6 +167,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                       label: Text(filter.label),
                       selected: selected,
                       showCheckmark: false,
+                      chipAnimationStyle: TsuzuriMotion.instant,
                       onSelected: (_) {
                         if (selected) {
                           return;

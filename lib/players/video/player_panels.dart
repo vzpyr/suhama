@@ -505,6 +505,7 @@ class PlayerSubtitlePanel extends StatelessWidget {
                   label: Text(preset.label),
                   selected: settings.subtitleColor == preset,
                   showCheckmark: false,
+                  chipAnimationStyle: TsuzuriMotion.instant,
                   onSelected: (_) => onColorChanged(preset),
                 ),
             ],

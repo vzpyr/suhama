@@ -142,6 +142,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     label: Text(label),
                     selected: selected,
                     showCheckmark: false,
+                    chipAnimationStyle: TsuzuriMotion.instant,
                     onSelected: (_) {
                       if (selected) {
                         return;

@@ -215,6 +215,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   label: const Text('All seasons'),
                   selected: activeSeason == null,
                   showCheckmark: false,
+                  chipAnimationStyle: TsuzuriMotion.instant,
                   onSelected: (_) {
                     setState(() {
                       _selectedSeason = null;
@@ -229,6 +230,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                     label: Text('Season $season'),
                     selected: activeSeason == season,
                     showCheckmark: false,
+                    chipAnimationStyle: TsuzuriMotion.instant,
                     onSelected: (_) {
                       setState(() {
                         _selectedSeason = season;

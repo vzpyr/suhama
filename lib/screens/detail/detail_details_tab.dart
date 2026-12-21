@@ -220,6 +220,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                   FilterChip(
                     selected: _showSpoilers,
                     showCheckmark: false,
+                    chipAnimationStyle: TsuzuriMotion.instant,
                     label: Text(
                       _showSpoilers ? 'Hide spoilers' : 'Show spoilers',
                     ),

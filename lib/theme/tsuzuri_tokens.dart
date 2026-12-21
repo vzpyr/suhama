@@ -66,6 +66,12 @@ abstract final class TsuzuriMotion {
   static const Curve enter = Curves.easeOutCubic;
   static const Curve exit = Curves.easeInCubic;
   static const Curve press = Curves.easeOutBack;
+  static final ChipAnimationStyle instant = ChipAnimationStyle(
+    selectAnimation: AnimationStyle.noAnimation,
+    enableAnimation: AnimationStyle.noAnimation,
+    avatarDrawerAnimation: AnimationStyle.noAnimation,
+    deleteDrawerAnimation: AnimationStyle.noAnimation,
+  );
 }
 
 abstract final class TsuzuriColors {
