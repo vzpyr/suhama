@@ -87,13 +87,9 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final ThemeSettings settings = ref.watch(themeSettingsProvider);
-    final AsyncValue<List<BunnyFontInfo>> fontsAsync = ref.watch(
-      bunnyFontsProvider,
-    );
     final bool isDefaultSelected = settings.fontId.isEmpty;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Font')),
@@ -142,100 +138,243 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: TsuzuriSpacing.xxl),
-                  const SettingsSectionHeader(title: 'Bunny Fonts'),
+                  if (settings.fontId.isNotEmpty) ...[
+                    const SizedBox(height: TsuzuriSpacing.xxl),
+                    const SettingsSectionHeader(title: 'Current'),
+                    _FontPreviewTile(
+                      key: ValueKey<String>('current_${settings.fontId}'),
+                      font: BunnyFontInfo(
+                        id: settings.fontId,
+                        name: settings.fontName,
+                        category: '',
+                      ),
+                      selected: true,
+                      loading: _loadingFontId == settings.fontId,
+                      onTap: () {},
+                    ),
+                  ],
+                  if (_query.isNotEmpty) ...[
+                    const SizedBox(height: TsuzuriSpacing.xxl),
+                    const SettingsSectionHeader(title: 'Results'),
+                  ],
                 ],
               ),
             ),
           ),
-          fontsAsync.when(
-            loading: () => const SliverFillRemaining(
-              hasScrollBody: false,
-              child: LoadingStateView(message: 'Loading fonts'),
+          if (_query.isNotEmpty)
+            _FontResultsSliver(
+              query: _query,
+              selectedFontId: settings.fontId,
+              loadingFontId: _loadingFontId,
+              onSelect: _selectFont,
             ),
-            error: (Object error, StackTrace stackTrace) => SliverFillRemaining(
-              hasScrollBody: false,
-              child: ErrorStateView(
-                message: 'Could not load fonts: $error',
-                onRetry: () => ref.invalidate(bunnyFontsProvider),
-              ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TsuzuriSpacing.xxxl),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FontResultsSliver extends ConsumerWidget {
+  const _FontResultsSliver({
+    required this.query,
+    required this.selectedFontId,
+    required this.loadingFontId,
+    required this.onSelect,
+  });
+
+  final String query;
+  final String selectedFontId;
+  final String? loadingFontId;
+  final ValueChanged<BunnyFontInfo> onSelect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AsyncValue<List<BunnyFontInfo>> fontsAsync = ref.watch(
+      bunnyFontsProvider,
+    );
+    return fontsAsync.when(
+      loading: () => const SliverFillRemaining(
+        hasScrollBody: false,
+        child: LoadingStateView(message: 'Loading fonts'),
+      ),
+      error: (Object error, StackTrace stackTrace) => SliverFillRemaining(
+        hasScrollBody: false,
+        child: ErrorStateView(
+          message: 'Could not load fonts: $error',
+          onRetry: () => ref.invalidate(bunnyFontsProvider),
+        ),
+      ),
+      data: (List<BunnyFontInfo> fonts) {
+        final List<BunnyFontInfo> filtered = fonts
+            .where(
+              (BunnyFontInfo font) =>
+                  font.name.toLowerCase().contains(query) ||
+                  font.id.toLowerCase().contains(query),
+            )
+            .toList(growable: false);
+        if (filtered.isEmpty) {
+          return const SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyStateView(
+              icon: Icons.search_off_rounded,
+              title: 'No fonts found',
+              subtitle: 'Try another search',
             ),
-            data: (List<BunnyFontInfo> fonts) {
-              final List<BunnyFontInfo> filtered = _query.isEmpty
-                  ? fonts
-                  : fonts
-                        .where(
-                          (BunnyFontInfo font) =>
-                              font.name.toLowerCase().contains(_query) ||
-                              font.id.toLowerCase().contains(_query),
-                        )
-                        .toList(growable: false);
-              if (filtered.isEmpty) {
-                return const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: EmptyStateView(
-                    icon: Icons.search_off_rounded,
-                    title: 'No fonts found',
-                    subtitle: 'Try another search',
-                  ),
-                );
-              }
-              return SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  TsuzuriSpacing.lg,
-                  0,
-                  TsuzuriSpacing.lg,
-                  TsuzuriSpacing.xxxl,
+          );
+        }
+        return SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            TsuzuriSpacing.lg,
+            0,
+            TsuzuriSpacing.lg,
+            TsuzuriSpacing.xxxl,
+          ),
+          sliver: SliverList.builder(
+            itemCount: filtered.length,
+            itemBuilder: (BuildContext context, int index) {
+              final BunnyFontInfo font = filtered[index];
+              return Padding(
+                padding: EdgeInsets.only(
+                  bottom: index == filtered.length - 1 ? 0 : TsuzuriSpacing.sm,
                 ),
-                sliver: SliverList.builder(
-                  itemCount: filtered.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    final BunnyFontInfo font = filtered[index];
-                    final bool selected = settings.fontId == font.id;
-                    final bool loading = _loadingFontId == font.id;
-                    final String category = font.category.trim().isEmpty
-                        ? ''
-                        : AppFormatters.sentenceCase(
-                            font.category.replaceAll('-', ' '),
-                          );
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        bottom: index == filtered.length - 1
-                            ? 0
-                            : TsuzuriSpacing.sm,
-                      ),
-                      child: Material(
-                        color: scheme.surfaceContainerLow,
-                        borderRadius: TsuzuriRadii.xl,
-                        clipBehavior: Clip.antiAlias,
-                        child: SettingsRow(
-                          icon: Icons.font_download_outlined,
-                          title: font.name,
-                          subtitle: category.isEmpty ? null : category,
-                          trailing: loading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                  ),
-                                )
-                              : selected
-                              ? Icon(Icons.check_rounded, color: scheme.primary)
-                              : null,
-                          onTap: _loadingFontId != null
-                              ? null
-                              : () => _selectFont(font),
-                        ),
-                      ),
-                    );
-                  },
+                child: _FontPreviewTile(
+                  key: ValueKey<String>(font.id),
+                  font: font,
+                  selected: selectedFontId == font.id,
+                  loading: loadingFontId == font.id,
+                  onTap: loadingFontId != null ? null : () => onSelect(font),
                 ),
               );
             },
           ),
-        ],
-      ),
+        );
+      },
+    );
+  }
+}
+
+class _FontPreviewTile extends ConsumerStatefulWidget {
+  const _FontPreviewTile({
+    super.key,
+    required this.font,
+    required this.selected,
+    required this.loading,
+    required this.onTap,
+  });
+
+  final BunnyFontInfo font;
+  final bool selected;
+  final bool loading;
+  final VoidCallback? onTap;
+
+  @override
+  ConsumerState<_FontPreviewTile> createState() => _FontPreviewTileState();
+}
+
+class _FontPreviewTileState extends ConsumerState<_FontPreviewTile> {
+  late final Future<void> _previewFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _previewFuture = ref
+        .read(customFontServiceProvider)
+        .loadPreview(widget.font.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _previewFuture,
+      builder: (BuildContext context, AsyncSnapshot<void> snapshot) {
+        final ThemeData base = Theme.of(context);
+        final bool ready =
+            snapshot.connectionState == ConnectionState.done &&
+            !snapshot.hasError;
+        final ThemeData effective = ready
+            ? base.copyWith(
+                textTheme: base.textTheme.apply(
+                  fontFamily: bunnyPreviewFamilyKey(widget.font.id),
+                ),
+              )
+            : base;
+        final TextTheme text = effective.textTheme;
+        final ColorScheme scheme = effective.colorScheme;
+        final String category = widget.font.category.trim().isEmpty
+            ? ''
+            : AppFormatters.sentenceCase(
+                widget.font.category.replaceAll('-', ' '),
+              );
+        return Theme(
+          data: effective,
+          child: Material(
+            color: scheme.surfaceContainerLow,
+            borderRadius: TsuzuriRadii.xl,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: widget.onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  TsuzuriSpacing.lg,
+                  TsuzuriSpacing.md,
+                  TsuzuriSpacing.lg,
+                  TsuzuriSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.font.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: TsuzuriSpacing.xs),
+                          Text(
+                            'The quick brown fox jumps over the lazy dog',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyMedium,
+                          ),
+                          if (category.isNotEmpty) ...[
+                            const SizedBox(height: TsuzuriSpacing.xs),
+                            Text(
+                              category,
+                              style: text.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (widget.loading) ...[
+                      const SizedBox(width: TsuzuriSpacing.md),
+                      const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      ),
+                    ] else if (widget.selected) ...[
+                      const SizedBox(width: TsuzuriSpacing.md),
+                      Icon(Icons.check_rounded, color: scheme.primary),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

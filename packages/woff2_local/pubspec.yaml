@@ -1,0 +1,10 @@
+name: woff2
+description: Local WOFF/WOFF2 decoder fork using pure Dart Brotli.
+version: 0.1.1
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  brotli: ^1.1.0

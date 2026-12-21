@@ -103,7 +103,7 @@ Interaction recipe:
 
 ### 2.4 Typography
 
-- Default family: bundled `GoogleSansFlex` (`assets/fonts/GoogleSansFlex.ttf`). Users may pick a Bunny Fonts family from `FontPickerScreen`; selected fonts are fetched from `https://fonts.bunny.net`, WOFF2-decoded through the `woff2` package, cached as `.ttf` under the app support directory, and loaded with `FontLoader`. Keep all text on `Theme.of(context).textTheme` roles so `AppTheme.build(fontFamily: ...)` applies the chosen family globally. Never add another bundled font family.
+- Default family: bundled `GoogleSansFlex` (`assets/fonts/GoogleSansFlex.ttf`). Users may pick a Bunny Fonts family from `FontPickerScreen`; the screen shows the built-in font and current selection, and only runs a search-backed list after a query. Visible result rows load their regular weight lazily for an in-font preview, while selecting a font loads/caches full weights as `.ttf` and registers them with `FontLoader`. WOFF2 decoding uses the local `packages/woff2_local` fork backed by pure-Dart Brotli so Android works. Keep all text on `Theme.of(context).textTheme` roles so `AppTheme.build(fontFamily: ...)` applies the chosen family globally. Never add another bundled font family.
 - All Flutter text uses `Theme.of(context).textTheme` roles. `AppTheme.build` owns the tuned text theme (weights, tracking, line heights, display/hero sizes).
 - `copyWith` on a text role may adjust color and emphasis weight/line height for a specific component; it must never introduce a new `fontSize` literal.
 

@@ -13,6 +13,9 @@ const String bunnyFontsBase = 'https://fonts.bunny.net';
 
 String bunnyFontFamilyKey(String id) => 'Bunny_${id.replaceAll('-', '_')}';
 
+String bunnyPreviewFamilyKey(String id) =>
+    'BunnyPreview_${id.replaceAll('-', '_')}';
+
 class BunnyFontInfo {
   const BunnyFontInfo({
     required this.id,
@@ -30,6 +33,9 @@ class CustomFontService {
 
   final Dio _dio;
   final Set<String> _loadedFamilies = {};
+  final Set<String> _loadedPreviewFamilies = {};
+  final Map<String, Future<void>> _previewFutures = {};
+  Future<void> _previewQueue = Future<void>.value();
 
   Future<List<BunnyFontInfo>> fetchFontList() async {
     final Response<dynamic> response = await _dio.get<dynamic>(
@@ -70,59 +76,89 @@ class CustomFontService {
     return fonts;
   }
 
+  Future<void> loadPreview(String id) {
+    final String familyKey = bunnyPreviewFamilyKey(id);
+    if (_loadedPreviewFamilies.contains(familyKey)) {
+      return Future<void>.value();
+    }
+    return _previewFutures.putIfAbsent(id, () {
+      final Future<void> task = _previewQueue.then((_) => _loadPreviewNow(id));
+      _previewQueue = task.catchError((_) {});
+      return task;
+    });
+  }
+
+  Future<void> _loadPreviewNow(String id) async {
+    final String familyKey = bunnyPreviewFamilyKey(id);
+    if (_loadedPreviewFamilies.contains(familyKey)) {
+      return;
+    }
+    final Directory directory = await _fontDirectory(id);
+    final Map<int, Uint8List> cached = await _readCachedFontMap(directory);
+    Uint8List? regular = cached[400];
+    if (regular == null) {
+      final Map<int, CssFontFaceRule> rules = await _fetchRules(id, '400');
+      final CssFontFaceRule? rule = rules[400];
+      if (rule == null) {
+        throw const AppNetworkException('Font files not found');
+      }
+      regular = await _downloadRule(rule);
+      await _writeCachedFont(directory, 400, regular);
+    }
+    await _register(familyKey, [regular]);
+    _loadedPreviewFamilies.add(familyKey);
+  }
+
   Future<void> loadFont(String id) async {
     final String familyKey = bunnyFontFamilyKey(id);
     if (_loadedFamilies.contains(familyKey)) {
       return;
     }
     final Directory directory = await _fontDirectory(id);
-    final List<Uint8List> cached = await _readCachedFonts(directory);
-    final List<Uint8List> fonts = cached.isNotEmpty
-        ? cached
-        : await _downloadFont(id, directory);
-    final FontLoader loader = FontLoader(familyKey);
-    for (final Uint8List bytes in fonts) {
-      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    final Map<int, Uint8List> cached = await _readCachedFontMap(directory);
+    final bool ready = await _isReady(directory);
+    final List<Uint8List> fonts;
+    if (ready && cached.isNotEmpty) {
+      fonts = cached.values.toList(growable: false);
+    } else {
+      Map<int, Uint8List> result;
+      try {
+        final Map<int, CssFontFaceRule> rules = await _fetchRules(
+          id,
+          '400,500,600,700',
+        );
+        result = {};
+        for (final MapEntry<int, CssFontFaceRule> entry in rules.entries) {
+          final Uint8List bytes =
+              cached[entry.key] ?? await _downloadRule(entry.value);
+          if (cached[entry.key] == null) {
+            await _writeCachedFont(directory, entry.key, bytes);
+          }
+          result[entry.key] = bytes;
+        }
+        await _writeReady(directory);
+      } catch (_) {
+        if (cached.isEmpty) {
+          rethrow;
+        }
+        result = cached;
+      }
+      fonts = result.values.toList(growable: false);
     }
-    await loader.load();
+    if (fonts.isEmpty) {
+      throw const AppNetworkException('Font files not found');
+    }
+    await _register(familyKey, fonts);
     _loadedFamilies.add(familyKey);
   }
 
-  Future<Directory> _fontDirectory(String id) async {
-    final Directory support = await getApplicationSupportDirectory();
-    return Directory(
-      '${support.path}${Platform.pathSeparator}fonts${Platform.pathSeparator}$id',
-    );
-  }
-
-  Future<List<Uint8List>> _readCachedFonts(Directory directory) async {
-    if (!await directory.exists()) {
-      return const [];
-    }
-    final List<File> files = await directory
-        .list()
-        .where((FileSystemEntity entity) => entity is File)
-        .where((FileSystemEntity entity) => entity.path.endsWith('.ttf'))
-        .cast<File>()
-        .toList();
-    if (files.isEmpty) {
-      return const [];
-    }
-    files.sort((File a, File b) => a.path.compareTo(b.path));
-    final List<Uint8List> fonts = [];
-    for (final File file in files) {
-      final Uint8List bytes = await file.readAsBytes();
-      if (bytes.isNotEmpty) {
-        fonts.add(bytes);
-      }
-    }
-    return fonts;
-  }
-
-  Future<List<Uint8List>> _downloadFont(String id, Directory directory) async {
+  Future<Map<int, CssFontFaceRule>> _fetchRules(
+    String id,
+    String weights,
+  ) async {
     final Response<String> cssResponse = await _dio.get<String>(
       '$bunnyFontsBase/css',
-      queryParameters: {'family': '$id:400,500,600,700'},
+      queryParameters: {'family': '$id:$weights'},
       options: Options(responseType: ResponseType.plain),
     );
     final List<CssFontFaceRule> rules = extractFontFaceRules(
@@ -141,44 +177,107 @@ class CustomFontService {
     final List<CssFontFaceRule> selected = latinRules.isNotEmpty
         ? latinRules
         : woff2Rules;
-    final Map<String, CssFontFaceRule> byWeight = {};
+    final Map<int, CssFontFaceRule> byWeight = {};
     for (final CssFontFaceRule rule in selected) {
-      byWeight.putIfAbsent(rule.fontWeight, () => rule);
+      final int? weight = int.tryParse(rule.fontWeight);
+      if (weight == null) {
+        continue;
+      }
+      byWeight.putIfAbsent(weight, () => rule);
     }
     if (byWeight.isEmpty) {
       throw const AppNetworkException('Font files not found');
     }
-    await directory.create(recursive: true);
-    final List<Uint8List> fonts = [];
-    for (final MapEntry<String, CssFontFaceRule> entry in byWeight.entries) {
-      final String? url = entry.value.src;
-      if (url == null || url.isEmpty) {
+    return byWeight;
+  }
+
+  Future<Uint8List> _downloadRule(CssFontFaceRule rule) async {
+    final String? url = rule.src;
+    if (url == null || url.isEmpty) {
+      throw const AppNetworkException('Font file was empty');
+    }
+    final Response<List<int>> response = await _dio.get<List<int>>(
+      url,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final Uint8List raw = Uint8List.fromList(response.data ?? const []);
+    if (raw.isEmpty) {
+      throw const AppNetworkException('Font file was empty');
+    }
+    final (WoffDecodeResult result, Uint8List? sfnt) = decodeFontIfWoff(raw);
+    final Uint8List? bytes = switch (result) {
+      WoffDecodeResult.ok => sfnt,
+      WoffDecodeResult.notWoff => raw,
+      WoffDecodeResult.woff2Unsupported || WoffDecodeResult.malformed => null,
+    };
+    if (bytes == null) {
+      throw const AppNetworkException('Font file could not be decoded');
+    }
+    return bytes;
+  }
+
+  Future<void> _register(String familyKey, List<Uint8List> fonts) async {
+    final FontLoader loader = FontLoader(familyKey);
+    for (final Uint8List bytes in fonts) {
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  }
+
+  Future<Directory> _fontDirectory(String id) async {
+    final Directory support = await getApplicationSupportDirectory();
+    return Directory(
+      '${support.path}${Platform.pathSeparator}fonts${Platform.pathSeparator}$id',
+    );
+  }
+
+  File _readyFile(Directory directory) =>
+      File('${directory.path}${Platform.pathSeparator}ready');
+
+  Future<bool> _isReady(Directory directory) async {
+    return _readyFile(directory).exists();
+  }
+
+  Future<void> _writeReady(Directory directory) async {
+    await _readyFile(directory).writeAsString('', flush: true);
+  }
+
+  Future<Map<int, Uint8List>> _readCachedFontMap(Directory directory) async {
+    if (!await directory.exists()) {
+      return const {};
+    }
+    final RegExp namePattern = RegExp(r'font_(\d+)\.ttf$');
+    final Map<int, Uint8List> fonts = {};
+    await for (final FileSystemEntity entity in directory.list()) {
+      if (entity is! File) {
         continue;
       }
-      final Response<List<int>> response = await _dio.get<List<int>>(
-        url,
-        options: Options(responseType: ResponseType.bytes),
-      );
-      final Uint8List raw = Uint8List.fromList(response.data ?? const []);
-      if (raw.isEmpty) {
-        throw const AppNetworkException('Font file was empty');
+      final RegExpMatch? match = namePattern.firstMatch(entity.path);
+      if (match == null) {
+        continue;
       }
-      final (WoffDecodeResult result, Uint8List? sfnt) = decodeFontIfWoff(raw);
-      final Uint8List? bytes = switch (result) {
-        WoffDecodeResult.ok => sfnt,
-        WoffDecodeResult.notWoff => raw,
-        WoffDecodeResult.woff2Unsupported || WoffDecodeResult.malformed => null,
-      };
-      if (bytes == null) {
-        throw const AppNetworkException('Font file could not be decoded');
+      final int? weight = int.tryParse(match.group(1) ?? '');
+      if (weight == null) {
+        continue;
       }
-      final File file = File(
-        '${directory.path}${Platform.pathSeparator}font_${entry.key}.ttf',
-      );
-      await file.writeAsBytes(bytes, flush: true);
-      fonts.add(bytes);
+      final Uint8List bytes = await entity.readAsBytes();
+      if (bytes.isNotEmpty) {
+        fonts[weight] = bytes;
+      }
     }
     return fonts;
+  }
+
+  Future<void> _writeCachedFont(
+    Directory directory,
+    int weight,
+    Uint8List bytes,
+  ) async {
+    await directory.create(recursive: true);
+    final File file = File(
+      '${directory.path}${Platform.pathSeparator}font_$weight.ttf',
+    );
+    await file.writeAsBytes(bytes, flush: true);
   }
 }
 
