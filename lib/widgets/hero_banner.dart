@@ -28,7 +28,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
   @override
   void initState() {
     super.initState();
-    _controller = PageController(viewportFraction: 0.92);
+    _controller = PageController();
   }
 
   @override
@@ -49,33 +49,34 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
 
     return Column(
       children: [
-        SizedBox(
-          height: TsuzuriSizes.heroHeight,
-          child: PageView.builder(
-            controller: _controller,
-            physics: const BouncingScrollPhysics(),
-            itemCount: featured.length,
-            onPageChanged: (index) {
-              setState(() => _currentIndex = index);
-            },
-            itemBuilder: (context, index) {
-              final MediaSummary item = featured[index];
-              return AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) {
-                  double delta = 0;
-                  if (_controller.position.haveDimensions) {
-                    final double page =
-                        _controller.page ?? _controller.initialPage.toDouble();
-                    delta = (page - index).abs().clamp(0, 1);
-                  } else {
-                    delta = index == safeIndex ? 0 : 1;
-                  }
-                  final double scale = 1 - (delta * 0.055);
-                  return Transform.scale(scale: scale, child: child);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: TsuzuriSpacing.lg),
+          child: SizedBox(
+            height: TsuzuriSizes.heroHeight,
+            child: PageView.builder(
+              controller: _controller,
+              physics: const BouncingScrollPhysics(),
+              itemCount: featured.length,
+              onPageChanged: (index) {
+                setState(() => _currentIndex = index);
+              },
+              itemBuilder: (context, index) {
+                final MediaSummary item = featured[index];
+                return AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, child) {
+                    double delta = 0;
+                    if (_controller.position.haveDimensions) {
+                      final double page =
+                          _controller.page ??
+                          _controller.initialPage.toDouble();
+                      delta = (page - index).abs().clamp(0, 1);
+                    } else {
+                      delta = index == safeIndex ? 0 : 1;
+                    }
+                    final double scale = 1 - (delta * 0.055);
+                    return Transform.scale(scale: scale, child: child);
+                  },
                   child: _HeroBannerCard(
                     item: item,
                     onTap: () {
@@ -83,9 +84,9 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
                       widget.onItemTap(item);
                     },
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
         if (featured.length > 1) ...[
