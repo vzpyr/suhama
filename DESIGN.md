@@ -124,6 +124,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 ## 3. Component recipes
 
 ### Chrome and navigation
+- All five tab screens use `TsuzuriTabHeader` (`lib/widgets/tsuzuri_tab_header.dart`): a floating/snapping `SliverAppBar` with `Tsuzuri` text at left and the `Sources` and `Settings` icon buttons at right. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
 - Shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
 - Selected indicator: `TsuzuriSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `TsuzuriMotion.nav` + `enter`.
 - Tab icon swaps with `AnimatedSwitcher` using `label` + `enter`/`exit`.

@@ -14,6 +14,7 @@ import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/tsuzuri_search_field.dart';
+import '../../widgets/tsuzuri_tab_header.dart';
 import '../detail/detail_screen.dart';
 import '../../theme/tsuzuri_tokens.dart';
 
@@ -105,8 +106,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final CatalogProvider provider = ref.watch(
       catalogProviderFor(widget.domain),
     );
@@ -130,54 +130,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           parent: BouncingScrollPhysics(),
         ),
         slivers: [
-          SliverAppBar(
-            floating: true,
-            snap: true,
-            titleSpacing: 16,
-            toolbarHeight: 64,
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    widget.domain.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh,
-                    borderRadius: TsuzuriRadii.pill,
-                  ),
-                  child: Text(
-                    widget.domain.catalogAttribution,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Sources',
-                onPressed: widget.onOpenSources,
-                icon: const Icon(Icons.extension_outlined),
-              ),
-              IconButton(
-                tooltip: 'Settings',
-                onPressed: widget.onOpenSettings,
-                icon: const Icon(Icons.settings_outlined),
-              ),
-              const SizedBox(width: 4),
-            ],
+          TsuzuriTabHeader(
+            onOpenSources: widget.onOpenSources,
+            onOpenSettings: widget.onOpenSettings,
           ),
           SliverToBoxAdapter(
             child: Padding(

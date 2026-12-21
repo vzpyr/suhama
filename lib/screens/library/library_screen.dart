@@ -12,11 +12,19 @@ import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/tsuzuri_tab_header.dart';
 import '../../theme/tsuzuri_tokens.dart';
 import '../detail/detail_screen.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
-  const LibraryScreen({super.key});
+  const LibraryScreen({
+    super.key,
+    required this.onOpenSources,
+    required this.onOpenSettings,
+  });
+
+  final VoidCallback onOpenSources;
+  final VoidCallback onOpenSettings;
 
   @override
   ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
@@ -67,12 +75,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           parent: BouncingScrollPhysics(),
         ),
         slivers: [
-          const SliverAppBar(
-            floating: true,
-            snap: true,
-            titleSpacing: 16,
-            toolbarHeight: 64,
-            title: Text('Library'),
+          TsuzuriTabHeader(
+            onOpenSources: widget.onOpenSources,
+            onOpenSettings: widget.onOpenSettings,
           ),
           SliverToBoxAdapter(
             child: Padding(

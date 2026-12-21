@@ -32,6 +32,7 @@ abstract final class TsuzuriSpacing {
 
 abstract final class TsuzuriSizes {
   static const double searchHeight = 56;
+  static const double headerHeight = 64;
   static const double iconTiny = 12;
   static const double iconSmall = 18;
   static const double icon = 22;

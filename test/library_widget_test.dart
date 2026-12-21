@@ -12,6 +12,8 @@ import 'package:tsuzuri/library/library_storage.dart';
 import 'package:tsuzuri/screens/detail/detail_screen.dart';
 import 'package:tsuzuri/screens/library/library_screen.dart';
 
+void _noop() {}
+
 LibraryEntry _entry({
   String catalogId = '21',
   String title = 'Saved anime',
@@ -88,7 +90,11 @@ void main() {
           overrides: [
             libraryStorageProvider.overrideWith((ref) async => storage),
           ],
-          child: _app(const Scaffold(body: LibraryScreen())),
+          child: _app(
+            const Scaffold(
+              body: LibraryScreen(onOpenSources: _noop, onOpenSettings: _noop),
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -147,7 +153,11 @@ void main() {
           overrides: [
             libraryStorageProvider.overrideWith((ref) async => storage),
           ],
-          child: _app(const Scaffold(body: LibraryScreen())),
+          child: _app(
+            const Scaffold(
+              body: LibraryScreen(onOpenSources: _noop, onOpenSettings: _noop),
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -220,7 +230,11 @@ void main() {
             (ref, args) async => const MediaDetail(summary: _summary),
           ),
         ],
-        child: _app(const Scaffold(body: LibraryScreen())),
+        child: _app(
+          const Scaffold(
+            body: LibraryScreen(onOpenSources: _noop, onOpenSettings: _noop),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();

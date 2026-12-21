@@ -98,7 +98,12 @@ class _AppShellState extends State<AppShell> {
                 onOpenSettings: _openSettings,
               ),
             ),
-          const _KeepAlivePage(child: LibraryScreen()),
+          _KeepAlivePage(
+            child: LibraryScreen(
+              onOpenSources: _openSources,
+              onOpenSettings: _openSettings,
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: _AnimatedBottomNavBar(
