@@ -149,6 +149,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Segmented controls full width inside the group with matching token padding.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
 - Main `SettingsScreen` has an `Appearance` section with a `Theme and color` row that pushes `AppearanceScreen`; theme mode, dynamic color, palette color, custom color, and palette style live on `AppearanceScreen`.
+- Player/reader demo rows live on `PlayerReaderTestScreen` behind a `Testing` → `Player and reader tests` row in `SettingsScreen`; labels explicitly say `Test ...` because they use sample content.
 - Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled and visibly locked while dynamic color is on.
 
 ### Detail
