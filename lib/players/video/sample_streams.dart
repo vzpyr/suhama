@@ -15,9 +15,9 @@ abstract final class SampleStreams {
       quality: '1080p',
     ),
     StreamOption(
-      label: 'Sintel · MP4',
-      url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
-      hoster: 'Blender demo',
+      label: 'Sintel trailer · MP4',
+      url: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+      hoster: 'W3C demo',
       quality: '720p',
     ),
   ];
