@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/enums.dart';
 import '../core/formatters.dart';
 import '../core/models.dart';
+import '../theme/tsuzuri_tokens.dart';
 import 'media_image.dart';
 
 class HeroBannerCarousel extends StatefulWidget {
@@ -49,7 +50,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
     return Column(
       children: [
         SizedBox(
-          height: 360,
+          height: TsuzuriSizes.heroHeight,
           child: PageView.builder(
             controller: _controller,
             physics: const BouncingScrollPhysics(),
@@ -94,8 +95,8 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
             children: List<Widget>.generate(featured.length, (index) {
               final bool active = index == safeIndex;
               return AnimatedContainer(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
+                duration: TsuzuriMotion.medium,
+                curve: TsuzuriMotion.enter,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 width: active ? 24 : 7,
                 height: 7,
@@ -123,7 +124,6 @@ class _HeroBannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final TextTheme textTheme = theme.textTheme;
     final String scoreText = AppFormatters.scoreOutOfTen(item.score);
     final String? rawFormat = item.format;
@@ -135,113 +135,105 @@ class _HeroBannerCard extends StatelessWidget {
         ? Icons.play_arrow_rounded
         : Icons.menu_book_rounded;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            MediaImage(
-              url: item.bannerUrl ?? item.coverUrl,
-              fit: BoxFit.cover,
-              memCacheWidth: 1200,
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: [0, 0.34, 0.68, 1],
-                  colors: [
-                    Color(0x28080A0E),
-                    Color(0x14080A0E),
-                    Color(0xB3080A0E),
-                    Color(0xF0080A0E),
-                  ],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 20,
-              right: 20,
-              bottom: 20,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      if (formatLabel.isNotEmpty) _MetaPill(label: formatLabel),
-                      if (item.year != null && item.year! > 0)
-                        _MetaPill(label: '${item.year}'),
-                      if (scoreText.isNotEmpty)
-                        _MetaPill(
-                          label: scoreText,
-                          icon: Icons.star_rounded,
-                          iconColor: const Color(0xFFFFCA28),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.headlineSmall?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      height: 1.12,
-                    ),
-                  ),
-                  if (overview.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      overview,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.84),
-                        height: 1.38,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      FilledButton.icon(
-                        onPressed: onTap,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: scheme.primary,
-                          foregroundColor: scheme.onPrimary,
-                          minimumSize: const Size(0, 42),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 10,
-                          ),
-                        ),
-                        icon: Icon(actionIcon, size: 20),
-                        label: Text(item.domain.actionLabel),
-                      ),
-                      if (item.genres.isNotEmpty) ...[
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: _MetaPill(
-                            label: AppFormatters.sentenceCase(
-                              item.genres.first,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+    return ClipRRect(
+      borderRadius: TsuzuriRadii.hero,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          MediaImage(
+            url: item.bannerUrl ?? item.coverUrl,
+            fit: BoxFit.cover,
+            memCacheWidth: 1200,
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, 0.34, 0.68, 1],
+                colors: [
+                  TsuzuriColors.scrim.withValues(alpha: 0.16),
+                  TsuzuriColors.scrim.withValues(alpha: 0.08),
+                  TsuzuriColors.scrim.withValues(alpha: 0.70),
+                  TsuzuriColors.scrim.withValues(alpha: 0.94),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(onTap: onTap, child: const SizedBox.expand()),
+            ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 20,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (formatLabel.isNotEmpty) _MetaPill(label: formatLabel),
+                    if (item.year != null && item.year! > 0)
+                      _MetaPill(label: '${item.year}'),
+                    if (scoreText.isNotEmpty)
+                      _MetaPill(
+                        label: scoreText,
+                        icon: Icons.star_rounded,
+                        iconColor: TsuzuriColors.rating,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.headlineSmall?.copyWith(
+                    color: TsuzuriColors.onMedia,
+                    fontWeight: FontWeight.w800,
+                    height: 1.12,
+                  ),
+                ),
+                if (overview.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    overview,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: TsuzuriColors.onMedia.withValues(alpha: 0.84),
+                      height: 1.38,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    FilledButton.icon(
+                      onPressed: onTap,
+                      icon: Icon(actionIcon),
+                      label: Text(item.domain.actionLabel),
+                    ),
+                    if (item.genres.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: _MetaPill(
+                          label: AppFormatters.sentenceCase(item.genres.first),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -259,15 +251,17 @@ class _MetaPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+        color: TsuzuriColors.onMedia.withValues(alpha: 0.16),
+        borderRadius: TsuzuriRadii.pill,
+        border: Border.all(
+          color: TsuzuriColors.onMedia.withValues(alpha: 0.14),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: iconColor ?? Colors.white),
+            Icon(icon, size: 13, color: iconColor ?? TsuzuriColors.onMedia),
             const SizedBox(width: 4),
           ],
           Flexible(
@@ -275,8 +269,10 @@ class _MetaPill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: TsuzuriColors.onMedia,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

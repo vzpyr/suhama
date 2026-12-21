@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/enums.dart';
+import '../../theme/tsuzuri_tokens.dart';
 import '../browse/browse_screen.dart';
 import '../library/library_screen.dart';
 import '../settings/settings_screen.dart';
@@ -48,8 +49,8 @@ class _AppShellState extends State<AppShell> {
     setState(() => _selectedIndex = index);
     _pageController.animateToPage(
       index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
+      duration: TsuzuriMotion.slide,
+      curve: TsuzuriMotion.enter,
     );
   }
 
@@ -165,21 +166,21 @@ class _AnimatedBottomNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 74,
+          height: TsuzuriSizes.navHeight,
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final double itemWidth =
                   constraints.maxWidth / destinations.length;
-              const double pillWidth = 64;
-              const double pillHeight = 32;
+              const double pillWidth = TsuzuriSizes.navPillWidth;
+              const double pillHeight = TsuzuriSizes.navPillHeight;
               final double pillLeft =
                   safeIndex * itemWidth + (itemWidth - pillWidth) / 2;
 
               return Stack(
                 children: [
                   AnimatedPositioned(
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutCubic,
+                    duration: TsuzuriMotion.nav,
+                    curve: TsuzuriMotion.enter,
                     left: pillLeft,
                     top: 11,
                     width: pillWidth,
@@ -187,7 +188,7 @@ class _AnimatedBottomNavBar extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: scheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: TsuzuriRadii.pill,
                       ),
                     ),
                   ),
@@ -199,62 +200,63 @@ class _AnimatedBottomNavBar extends StatelessWidget {
                             button: true,
                             selected: i == safeIndex,
                             label: destinations[i].label,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => onSelected(i),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  SizedBox(
-                                    width: pillWidth,
-                                    height: pillHeight,
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(
-                                        milliseconds: 200,
-                                      ),
-                                      switchInCurve: Curves.easeOutCubic,
-                                      switchOutCurve: Curves.easeInCubic,
-                                      child: Icon(
-                                        i == safeIndex
-                                            ? destinations[i].selectedIcon
-                                            : destinations[i].icon,
-                                        key: ValueKey<bool>(i == safeIndex),
-                                        size: 24,
-                                        color: i == safeIndex
-                                            ? scheme.onSecondaryContainer
-                                            : scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  AnimatedDefaultTextStyle(
-                                    duration: const Duration(milliseconds: 200),
-                                    curve: Curves.easeOutCubic,
-                                    style:
-                                        text.labelMedium?.copyWith(
-                                          fontWeight: i == safeIndex
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                borderRadius: TsuzuriRadii.nav,
+                                onTap: () => onSelected(i),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      width: pillWidth,
+                                      height: pillHeight,
+                                      child: AnimatedSwitcher(
+                                        duration: TsuzuriMotion.label,
+                                        switchInCurve: TsuzuriMotion.enter,
+                                        switchOutCurve: TsuzuriMotion.exit,
+                                        child: Icon(
+                                          i == safeIndex
+                                              ? destinations[i].selectedIcon
+                                              : destinations[i].icon,
+                                          key: ValueKey<bool>(i == safeIndex),
+                                          size: TsuzuriSizes.navIcon,
                                           color: i == safeIndex
-                                              ? scheme.onSurface
-                                              : scheme.onSurfaceVariant,
-                                        ) ??
-                                        TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: i == safeIndex
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                          color: i == safeIndex
-                                              ? scheme.onSurface
+                                              ? scheme.onSecondaryContainer
                                               : scheme.onSurfaceVariant,
                                         ),
-                                    child: Text(
-                                      destinations[i].label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: TsuzuriSpacing.xs),
+                                    AnimatedDefaultTextStyle(
+                                      duration: TsuzuriMotion.label,
+                                      curve: TsuzuriMotion.enter,
+                                      style:
+                                          text.labelMedium?.copyWith(
+                                            fontWeight: i == safeIndex
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: i == safeIndex
+                                                ? scheme.onSurface
+                                                : scheme.onSurfaceVariant,
+                                          ) ??
+                                          TextStyle(
+                                            fontSize: TsuzuriSizes.navLabel,
+                                            fontWeight: i == safeIndex
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: i == safeIndex
+                                                ? scheme.onSurface
+                                                : scheme.onSurfaceVariant,
+                                          ),
+                                      child: Text(
+                                        destinations[i].label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

@@ -10,6 +10,7 @@ import '../../players/video/player_settings.dart';
 import '../../players/video/sample_streams.dart';
 import '../../players/video/video_player_screen.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/tsuzuri_tokens.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -18,7 +19,6 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final TextTheme text = theme.textTheme;
     final ThemeSettings themeSettings = ref.watch(themeSettingsProvider);
     final PlayerSettings playerSettings = ref.watch(playerSettingsProvider);
     final ImageReaderSettings readerSettings = ref.watch(
@@ -31,105 +31,92 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(
+          TsuzuriSpacing.lg,
+          TsuzuriSpacing.sm,
+          TsuzuriSpacing.lg,
+          TsuzuriSpacing.xxxl,
+        ),
         children: [
           const _SectionHeader(title: 'Appearance'),
           _SettingsGroup(
             children: [
-              SwitchListTile(
-                value: themeSettings.useDynamicColor,
-                onChanged: (value) {
+              _SettingsRow(
+                icon: Icons.palette_outlined,
+                badgeBackground: scheme.primaryContainer,
+                badgeForeground: scheme.onPrimaryContainer,
+                title: 'Dynamic color',
+                subtitle: 'Use wallpaper colors when supported',
+                trailing: Switch(
+                  value: themeSettings.useDynamicColor,
+                  onChanged: (value) {
+                    ref
+                        .read(themeSettingsProvider.notifier)
+                        .setDynamicColor(value);
+                  },
+                ),
+                onTap: () {
                   ref
                       .read(themeSettingsProvider.notifier)
-                      .setDynamicColor(value);
+                      .setDynamicColor(!themeSettings.useDynamicColor);
                 },
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 6,
-                ),
-                secondary: _LeadingIconBadge(
-                  icon: Icons.palette_outlined,
-                  background: scheme.primaryContainer,
-                  foreground: scheme.onPrimaryContainer,
-                ),
-                title: Text('Dynamic color', style: text.titleMedium),
-                subtitle: Text(
-                  'Use wallpaper colors when supported',
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
               ),
-              const Divider(indent: 68, endIndent: 16),
+              const Divider(indent: 70, endIndent: 16),
+              _SettingsRow(
+                icon: Icons.brightness_6_outlined,
+                badgeBackground: scheme.secondaryContainer,
+                badgeForeground: scheme.onSecondaryContainer,
+                title: 'Theme',
+                subtitle: 'Choose how Tsuzuri appears',
+              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        _LeadingIconBadge(
-                          icon: Icons.brightness_6_outlined,
-                          background: scheme.secondaryContainer,
-                          foreground: scheme.onSecondaryContainer,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Theme', style: text.titleMedium),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Choose how Tsuzuri appears',
-                                style: text.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<ThemeMode>(
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment<ThemeMode>(
-                            value: ThemeMode.system,
-                            label: Text('System'),
-                          ),
-                          ButtonSegment<ThemeMode>(
-                            value: ThemeMode.light,
-                            label: Text('Light'),
-                          ),
-                          ButtonSegment<ThemeMode>(
-                            value: ThemeMode.dark,
-                            label: Text('Dark'),
-                          ),
-                        ],
-                        selected: {themeSettings.mode},
-                        onSelectionChanged: (selection) {
-                          if (selection.isNotEmpty) {
-                            ref
-                                .read(themeSettingsProvider.notifier)
-                                .setMode(selection.first);
-                          }
-                        },
+                padding: const EdgeInsets.fromLTRB(
+                  TsuzuriSpacing.lg,
+                  0,
+                  TsuzuriSpacing.lg,
+                  TsuzuriSpacing.lg,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.system,
+                        label: Text('System'),
                       ),
-                    ),
-                  ],
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                      ),
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.dark,
+                        label: Text('Dark'),
+                      ),
+                    ],
+                    selected: {themeSettings.mode},
+                    onSelectionChanged: (selection) {
+                      if (selection.isNotEmpty) {
+                        ref
+                            .read(themeSettingsProvider.notifier)
+                            .setMode(selection.first);
+                      }
+                    },
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: TsuzuriSpacing.xxl),
           const _SectionHeader(title: 'Player and reader'),
           _SettingsGroup(
             children: [
-              InkWell(
+              _SettingsRow(
+                icon: Icons.play_circle_outline_rounded,
+                title: 'Video player',
+                subtitle:
+                    '${playerSettings.fitMode.label} · Anime4K ${playerSettings.anime4k.label}',
+                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -142,15 +129,14 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   );
                 },
-                child: _InfoTile(
-                  icon: Icons.play_circle_outline_rounded,
-                  title: 'Video player',
-                  subtitle:
-                      '${playerSettings.fitMode.label} · Anime4K ${playerSettings.anime4k.label}',
-                ),
               ),
-              const Divider(indent: 68, endIndent: 16),
-              InkWell(
+              const Divider(indent: 70, endIndent: 16),
+              _SettingsRow(
+                icon: Icons.menu_book_outlined,
+                title: 'Manga reader',
+                subtitle:
+                    '${readerSettings.layoutMode.label} · ${readerSettings.direction.label}',
+                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -161,15 +147,14 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   );
                 },
-                child: _InfoTile(
-                  icon: Icons.menu_book_outlined,
-                  title: 'Manga reader',
-                  subtitle:
-                      '${readerSettings.layoutMode.label} · ${readerSettings.direction.label}',
-                ),
               ),
-              const Divider(indent: 68, endIndent: 16),
-              InkWell(
+              const Divider(indent: 70, endIndent: 16),
+              _SettingsRow(
+                icon: Icons.article_outlined,
+                title: 'Novel reader',
+                subtitle:
+                    '${textReaderSettings.layoutMode.label} · ${textReaderSettings.direction.label}',
+                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -180,26 +165,20 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   );
                 },
-                child: _InfoTile(
-                  icon: Icons.article_outlined,
-                  title: 'Novel reader',
-                  subtitle:
-                      '${textReaderSettings.layoutMode.label} · ${textReaderSettings.direction.label}',
-                ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: TsuzuriSpacing.xxl),
           const _SectionHeader(title: 'About'),
-          _SettingsGroup(
-            children: const [
-              _InfoTile(
+          const _SettingsGroup(
+            children: [
+              _SettingsRow(
                 icon: Icons.info_outline_rounded,
                 title: AppConfig.appName,
                 subtitle: 'Version ${AppConfig.appVersion}',
               ),
-              Divider(indent: 68, endIndent: 16),
-              _InfoTile(
+              Divider(indent: 70, endIndent: 16),
+              _SettingsRow(
                 icon: Icons.explore_outlined,
                 title: 'Catalog providers',
                 subtitle: 'AniList and Simkl',
@@ -221,7 +200,12 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+      padding: const EdgeInsets.fromLTRB(
+        TsuzuriSpacing.sm,
+        0,
+        TsuzuriSpacing.sm,
+        10,
+      ),
       child: Text(
         title,
         style: theme.textTheme.labelLarge?.copyWith(
@@ -240,14 +224,86 @@ class _SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-      ),
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: TsuzuriRadii.card,
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
     );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.badgeBackground,
+    this.badgeForeground,
+    this.trailing,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Color? badgeBackground;
+  final Color? badgeForeground;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    final Widget content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TsuzuriSpacing.lg,
+        vertical: TsuzuriSizes.rowVerticalPadding,
+      ),
+      child: Row(
+        children: [
+          _LeadingIconBadge(
+            icon: icon,
+            background: badgeBackground ?? scheme.surfaceContainerHigh,
+            foreground: badgeForeground ?? scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: TsuzuriSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: text.titleMedium),
+                if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: TsuzuriSpacing.md),
+            IconTheme(
+              data: IconThemeData(
+                color: scheme.onSurfaceVariant,
+                size: TsuzuriSizes.icon,
+              ),
+              child: trailing!,
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) {
+      return content;
+    }
+    return InkWell(onTap: onTap, child: content);
   }
 }
 
@@ -265,61 +321,13 @@ class _LeadingIconBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 40,
-      height: 40,
+      width: TsuzuriSizes.badge,
+      height: TsuzuriSizes.badge,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: TsuzuriRadii.badge,
       ),
-      child: Icon(icon, size: 22, color: foreground),
-    );
-  }
-}
-
-class _InfoTile extends StatelessWidget {
-  const _InfoTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final TextTheme text = theme.textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          _LeadingIconBadge(
-            icon: icon,
-            background: scheme.surfaceContainerHigh,
-            foreground: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: text.titleMedium),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: Icon(icon, size: TsuzuriSizes.icon, color: foreground),
     );
   }
 }

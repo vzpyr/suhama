@@ -12,6 +12,7 @@ import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
+import '../../theme/tsuzuri_tokens.dart';
 import '../detail/detail_screen.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
@@ -431,57 +432,60 @@ class _ViewModeSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Stack(
-        children: [
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            left: LibraryViewMode.values.indexOf(selected) * 38.0,
-            top: 0,
-            width: 38,
-            height: 34,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(11),
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      borderRadius: TsuzuriRadii.chip,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Stack(
+          children: [
+            AnimatedPositioned(
+              duration: TsuzuriMotion.medium,
+              curve: TsuzuriMotion.enter,
+              left:
+                  LibraryViewMode.values.indexOf(selected) *
+                  TsuzuriSizes.switcherSegmentWidth,
+              top: 0,
+              width: TsuzuriSizes.switcherSegmentWidth,
+              height: TsuzuriSizes.switcherSegmentHeight,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer,
+                  borderRadius: TsuzuriRadii.switcher,
+                ),
               ),
             ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final LibraryViewMode mode in LibraryViewMode.values)
-                Tooltip(
-                  message: mode.tooltip,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      if (mode != selected) {
-                        onChanged(mode);
-                      }
-                    },
-                    child: SizedBox(
-                      width: 38,
-                      height: 34,
-                      child: Icon(
-                        _iconFor(mode),
-                        size: 19,
-                        color: mode == selected
-                            ? scheme.onSecondaryContainer
-                            : scheme.onSurfaceVariant,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final LibraryViewMode mode in LibraryViewMode.values)
+                  Tooltip(
+                    message: mode.tooltip,
+                    child: InkWell(
+                      borderRadius: TsuzuriRadii.switcher,
+                      onTap: () {
+                        if (mode != selected) {
+                          onChanged(mode);
+                        }
+                      },
+                      child: SizedBox(
+                        width: TsuzuriSizes.switcherSegmentWidth,
+                        height: TsuzuriSizes.switcherSegmentHeight,
+                        child: Icon(
+                          _iconFor(mode),
+                          size: TsuzuriSizes.switcherIcon,
+                          color: mode == selected
+                              ? scheme.onSecondaryContainer
+                              : scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

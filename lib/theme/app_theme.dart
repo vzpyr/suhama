@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import 'tsuzuri_tokens.dart';
 
 class ThemeSettings {
   const ThemeSettings({
@@ -39,14 +40,15 @@ final themeSettingsProvider =
 
 abstract final class AppTheme {
   static const Color fallbackSeed = Color(0xFF5B61F6);
+  static const String fontFamily = 'GoogleSansFlex';
 
   static ThemeData build(ColorScheme scheme) {
     final TextTheme baseText = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       brightness: scheme.brightness,
-    ).textTheme;
-    final TextTheme flexText = GoogleFonts.googleSansFlexTextTheme(baseText);
+    ).textTheme.apply(fontFamily: fontFamily);
+    final TextTheme flexText = baseText;
     final TextTheme tunedText = flexText
         .copyWith(
           displaySmall: flexText.displaySmall?.copyWith(
@@ -138,14 +140,14 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.card),
         clipBehavior: Clip.antiAlias,
       ),
       chipTheme: ChipThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
         selectedColor: scheme.secondaryContainer,
         side: BorderSide.none,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.chip),
         labelStyle: tunedText.labelLarge?.copyWith(color: scheme.onSurface),
         secondaryLabelStyle: tunedText.labelLarge?.copyWith(
           color: scheme.onSecondaryContainer,
@@ -195,14 +197,12 @@ abstract final class AppTheme {
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.sheet),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.dialog),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -210,7 +210,7 @@ abstract final class AppTheme {
         contentTextStyle: tunedText.bodyMedium?.copyWith(
           color: scheme.onInverseSurface,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.snack),
       ),
       tabBarTheme: TabBarThemeData(
         dividerColor: Colors.transparent,
@@ -221,7 +221,7 @@ abstract final class AppTheme {
         indicatorSize: TabBarIndicatorSize.tab,
       ),
       listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.media),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       ),
       dividerTheme: DividerThemeData(

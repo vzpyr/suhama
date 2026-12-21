@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/enums.dart';
 import '../core/formatters.dart';
 import '../core/models.dart';
+import '../theme/tsuzuri_tokens.dart';
 import 'media_image.dart';
 
 class MediaCard extends StatefulWidget {
@@ -84,12 +85,16 @@ class _MediaCardState extends State<MediaCard> {
     );
 
     final Widget poster = ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: TsuzuriRadii.poster,
       child: Stack(
         fit: StackFit.expand,
         children: [
           widget.enableHero
-              ? Hero(tag: widget.item.heroTag, child: imageWidget)
+              ? Hero(
+                  tag: widget.item.heroTag,
+                  transitionOnUserGestures: true,
+                  child: imageWidget,
+                )
               : imageWidget,
           if (bottomBadge.isNotEmpty)
             Positioned(
@@ -104,7 +109,7 @@ class _MediaCardState extends State<MediaCard> {
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
-                      Colors.black.withValues(alpha: 0.65),
+                      TsuzuriColors.scrim.withValues(alpha: 0.65),
                     ],
                   ),
                 ),
@@ -118,7 +123,7 @@ class _MediaCardState extends State<MediaCard> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: TsuzuriRadii.rankBadge,
                 ),
                 child: Text(
                   '#${widget.rank}',
@@ -137,8 +142,8 @@ class _MediaCardState extends State<MediaCard> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.64),
-                  borderRadius: BorderRadius.circular(999),
+                  color: TsuzuriColors.scrim.withValues(alpha: 0.64),
+                  borderRadius: TsuzuriRadii.pill,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -146,13 +151,13 @@ class _MediaCardState extends State<MediaCard> {
                     const Icon(
                       Icons.star_rounded,
                       size: 12,
-                      color: Color(0xFFFFCA28),
+                      color: TsuzuriColors.rating,
                     ),
                     const SizedBox(width: 2),
                     Text(
                       scoreText,
                       style: textTheme.labelSmall?.copyWith(
-                        color: Colors.white,
+                        color: TsuzuriColors.onMedia,
                         fontWeight: FontWeight.w700,
                         height: 1.15,
                       ),
@@ -168,13 +173,13 @@ class _MediaCardState extends State<MediaCard> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.56),
-                  borderRadius: BorderRadius.circular(8),
+                  color: TsuzuriColors.scrim.withValues(alpha: 0.56),
+                  borderRadius: TsuzuriRadii.micro,
                 ),
                 child: Text(
                   bottomBadge,
                   style: textTheme.labelSmall?.copyWith(
-                    color: Colors.white,
+                    color: TsuzuriColors.onMedia,
                     fontWeight: FontWeight.w600,
                     height: 1.15,
                   ),
@@ -187,61 +192,66 @@ class _MediaCardState extends State<MediaCard> {
 
     return SizedBox(
       width: widget.width,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _setPressed(true),
-        onTapUp: (_) => _setPressed(false),
-        onTapCancel: () => _setPressed(false),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          widget.onTap();
-        },
-        child: AnimatedScale(
-          scale: _pressed ? 0.96 : 1,
-          duration: const Duration(milliseconds: 160),
-          curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AspectRatio(
-                aspectRatio: widget.aspectRatio,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.25),
+      child: Stack(
+        children: [
+          AnimatedScale(
+            scale: _pressed ? 0.96 : 1,
+            duration: TsuzuriMotion.fast,
+            curve: _pressed ? TsuzuriMotion.enter : TsuzuriMotion.press,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AspectRatio(
+                  aspectRatio: widget.aspectRatio,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: TsuzuriRadii.poster,
+                      border: Border.all(
+                        color: scheme.outlineVariant.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: poster,
+                  ),
+                ),
+                const SizedBox(height: TsuzuriSpacing.sm),
+                Text(
+                  widget.item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleSmall?.copyWith(height: 1.2),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  child: poster,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                widget.item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.titleSmall?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                  height: 1.2,
-                ),
-              ),
-              if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: TsuzuriRadii.poster,
+              child: InkWell(
+                borderRadius: TsuzuriRadii.poster,
+                onHighlightChanged: _setPressed,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  widget.onTap();
+                },
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

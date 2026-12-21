@@ -13,6 +13,7 @@ import '../../widgets/hero_banner.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/tsuzuri_search_field.dart';
 import '../detail/detail_screen.dart';
 
 class BrowseScreen extends ConsumerStatefulWidget {
@@ -180,22 +181,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: SearchBar(
+              child: TsuzuriSearchField(
                 controller: _searchController,
                 focusNode: _searchFocusNode,
                 hintText: widget.domain.searchHint,
-                textInputAction: TextInputAction.search,
-                leading: const Icon(Icons.search_rounded),
                 onChanged: _onQueryChanged,
                 onSubmitted: _onQuerySubmitted,
-                trailing: [
-                  if (_searchController.text.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: _clearSearch,
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                ],
+                onClear: _clearSearch,
               ),
             ),
           ),

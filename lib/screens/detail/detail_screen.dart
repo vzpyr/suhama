@@ -12,6 +12,7 @@ import '../../library/library_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
+import '../../theme/tsuzuri_tokens.dart';
 import 'detail_details_tab.dart';
 import 'detail_media_tab.dart';
 
@@ -409,32 +410,48 @@ class _HeroBannerHeader extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   label: 'View cover',
-                  child: GestureDetector(
-                    key: const ValueKey('detail_cover'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _showCoverSheet(context, summary),
-                    child: Hero(
-                      tag: summary.heroTag,
-                      child: Container(
-                        width: 112,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: scheme.shadow.withValues(alpha: 0.28),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
+                  child: SizedBox(
+                    width: 112,
+                    child: AspectRatio(
+                      aspectRatio: 0.68,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Hero(
+                            tag: summary.heroTag,
+                            transitionOnUserGestures: true,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: TsuzuriRadii.poster,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: scheme.shadow.withValues(
+                                      alpha: 0.28,
+                                    ),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: MediaImage(
+                                url: summary.coverUrl,
+                                borderRadius: TsuzuriRadii.poster,
+                                memCacheWidth: 420,
+                              ),
                             ),
-                          ],
-                        ),
-                        child: AspectRatio(
-                          aspectRatio: 0.68,
-                          child: MediaImage(
-                            url: summary.coverUrl,
-                            borderRadius: BorderRadius.circular(20),
-                            memCacheWidth: 420,
                           ),
-                        ),
+                          Material(
+                            type: MaterialType.transparency,
+                            clipBehavior: Clip.antiAlias,
+                            borderRadius: TsuzuriRadii.poster,
+                            child: InkWell(
+                              key: const ValueKey('detail_cover'),
+                              borderRadius: TsuzuriRadii.poster,
+                              onTap: () => _showCoverSheet(context, summary),
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
