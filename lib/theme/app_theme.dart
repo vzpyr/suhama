@@ -323,6 +323,7 @@ abstract final class AppTheme {
         labelStyle: tunedText.labelLarge?.copyWith(fontWeight: FontWeight.w700),
         unselectedLabelStyle: tunedText.labelLarge,
         indicatorSize: TabBarIndicatorSize.tab,
+        splashBorderRadius: TsuzuriRadii.pill,
       ),
       listTileTheme: ListTileThemeData(
         shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.lg),
