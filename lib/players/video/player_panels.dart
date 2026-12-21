@@ -106,9 +106,6 @@ class PlayerSettingsPanel extends StatelessWidget {
   final ValueChanged<int> onDoubleTapSeekChanged;
   final VoidCallback onClose;
 
-  static const List<double> _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-  static const List<int> _seekOptions = [5, 10, 15, 30];
-
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
@@ -145,42 +142,65 @@ class PlayerSettingsPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Text(
-            'Playback speed',
-            style: text.labelLarge?.copyWith(color: scheme.primary),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: [
-              for (final double speed in _speeds)
-                ChoiceChip(
-                  label: Text(_formatSpeed(speed)),
-                  selected: (settings.playbackSpeed - speed).abs() < 0.01,
-                  showCheckmark: false,
-                  onSelected: (_) => onSpeedChanged(speed),
+              Expanded(
+                child: Text(
+                  'Playback speed',
+                  style: text.labelLarge?.copyWith(color: scheme.primary),
                 ),
+              ),
+              if ((settings.playbackSpeed - 1.0).abs() >= 0.01)
+                TextButton(
+                  onPressed: () => onSpeedChanged(1.0),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: const Text('Reset'),
+                ),
+              Text(
+                _formatSpeed(settings.playbackSpeed),
+                style: text.labelLarge?.copyWith(color: Colors.white),
+              ),
             ],
           ),
-          const SizedBox(height: 20),
-          Text(
-            'Double-tap seek',
-            style: text.labelLarge?.copyWith(color: scheme.primary),
+          Slider(
+            value: settings.playbackSpeed.clamp(0.25, 3.0),
+            min: 0.25,
+            max: 3.0,
+            divisions: 11,
+            label: _formatSpeed(settings.playbackSpeed),
+            onChanged: (value) {
+              final double snapped = (value * 4).round() / 4;
+              onSpeedChanged(snapped);
+            },
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          const SizedBox(height: 12),
+          Row(
             children: [
-              for (final int seconds in _seekOptions)
-                ChoiceChip(
-                  label: Text('$seconds s'),
-                  selected: settings.doubleTapSeekSeconds == seconds,
-                  showCheckmark: false,
-                  onSelected: (_) => onDoubleTapSeekChanged(seconds),
+              Expanded(
+                child: Text(
+                  'Double-tap seek',
+                  style: text.labelLarge?.copyWith(color: scheme.primary),
                 ),
+              ),
+              Text(
+                '${settings.doubleTapSeekSeconds} s',
+                style: text.labelLarge?.copyWith(color: Colors.white),
+              ),
             ],
+          ),
+          Slider(
+            value: settings.doubleTapSeekSeconds.toDouble().clamp(5.0, 60.0),
+            min: 5,
+            max: 60,
+            divisions: 11,
+            label: '${settings.doubleTapSeekSeconds} s',
+            onChanged: (value) {
+              final int snapped = ((value / 5).round() * 5).clamp(5, 60);
+              onDoubleTapSeekChanged(snapped);
+            },
           ),
           const SizedBox(height: 22),
           Row(

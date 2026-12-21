@@ -148,7 +148,12 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _subscriptions.add(
       _player.stream.position.listen((position) {
         if (!mounted || _isSeeking) return;
-        setState(() => _position = position);
+        setState(() {
+          _position = position;
+          if (_isPlaying && _errorMessage != null) {
+            _errorMessage = null;
+          }
+        });
       }),
     );
     _subscriptions.add(
@@ -178,9 +183,20 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _subscriptions.add(
       _player.stream.error.listen((error) {
         if (!mounted || error.trim().isEmpty) return;
+        if (_isNonFatalPlayerError(error)) return;
         setState(() => _errorMessage = error);
       }),
     );
+  }
+
+  bool _isNonFatalPlayerError(String error) {
+    final String lower = error.toLowerCase();
+    return lower.contains('ffurl_read') ||
+        lower.contains('tcp:') ||
+        lower.contains('tls:') ||
+        lower.contains('0xdfb9b0bb') ||
+        lower.contains('reconnect') ||
+        lower.contains('broken pipe');
   }
 
   Future<void> _bootPlayback() async {
@@ -528,9 +544,21 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                     ),
                   ),
                 ),
+                if (!_isLocked)
+                  IgnorePointer(
+                    child: AnimatedOpacity(
+                      opacity: _controlsVisible ? 1 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: ColoredBox(
+                        color: Colors.black.withValues(alpha: 0.42),
+                      ),
+                    ),
+                  ),
                 GestureDetector(
-                  behavior: HitTestBehavior.translucent,
+                  behavior: HitTestBehavior.opaque,
                   onTap: _isLocked ? _toggleLockHint : _toggleControls,
+                  onDoubleTap: () {},
                   onDoubleTapDown: (details) =>
                       _handleDoubleTap(details, constraints.maxWidth),
                   onVerticalDragStart: (details) =>
@@ -600,7 +628,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                       child: _buildControlsOverlay(
                         context,
                         scheme: scheme,
-                        settings: settings,
                         hasMultipleAudio: realAudioTracks.length > 1,
                       ),
                     ),
@@ -622,7 +649,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   Widget _buildControlsOverlay(
     BuildContext context, {
     required ColorScheme scheme,
-    required PlayerSettings settings,
     required bool hasMultipleAudio,
   }) {
     final double maxMs = _duration.inMilliseconds.toDouble();
@@ -636,224 +662,207 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         ? _currentEpisode.subtitle!
         : 'Episode ${_currentEpisode.number}';
 
-    return DecoratedBox(
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.42)),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Back',
-                    color: Colors.white,
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: () => Navigator.of(context).maybePop(),
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Back',
+                  color: Colors.white,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(color: Colors.white),
+                      ),
+                      Text(
+                        epSubtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: Colors.white70),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(color: Colors.white),
-                        ),
-                        Text(
-                          epSubtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: Colors.white70),
-                        ),
-                      ],
-                    ),
-                  ),
+                ),
+                IconButton(
+                  tooltip: 'Lock controls',
+                  color: Colors.white,
+                  icon: const Icon(Icons.lock_outline_rounded),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    _hideTimer?.cancel();
+                    setState(() {
+                      _isLocked = true;
+                      _activePanel = _ActivePanel.none;
+                    });
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Source',
+                  color: Colors.white,
+                  icon: const Icon(Icons.dns_outlined),
+                  onPressed: () => _openPanel(_ActivePanel.source),
+                ),
+                IconButton(
+                  tooltip: 'Subtitles',
+                  color: Colors.white,
+                  icon: const Icon(Icons.subtitles_outlined),
+                  onPressed: () => _openPanel(_ActivePanel.subtitles),
+                ),
+                if (hasMultipleAudio)
                   IconButton(
-                    tooltip: 'Lock controls',
+                    tooltip: 'Audio',
                     color: Colors.white,
-                    icon: const Icon(Icons.lock_outline_rounded),
-                    onPressed: () {
+                    icon: const Icon(Icons.audiotrack_outlined),
+                    onPressed: () => _openPanel(_ActivePanel.audio),
+                  ),
+                IconButton(
+                  tooltip: 'Settings',
+                  color: Colors.white,
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => _openPanel(_ActivePanel.settings),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (_hasPreviousEpisode)
+                  IconButton(
+                    tooltip: 'Previous episode',
+                    iconSize: 34,
+                    color: Colors.white,
+                    onPressed: () => _switchEpisode(_episodeIndex - 1),
+                    icon: const Icon(Icons.skip_previous_rounded),
+                  ),
+                const SizedBox(width: 24),
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () async {
                       HapticFeedback.selectionClick();
-                      _hideTimer?.cancel();
-                      setState(() {
-                        _isLocked = true;
-                        _activePanel = _ActivePanel.none;
-                      });
+                      await _player.playOrPause();
+                      _scheduleAutoHide();
                     },
-                  ),
-                  IconButton(
-                    tooltip: 'Source',
-                    color: Colors.white,
-                    icon: const Icon(Icons.dns_outlined),
-                    onPressed: () => _openPanel(_ActivePanel.source),
-                  ),
-                  IconButton(
-                    tooltip: 'Subtitles',
-                    color: Colors.white,
-                    icon: const Icon(Icons.subtitles_outlined),
-                    onPressed: () => _openPanel(_ActivePanel.subtitles),
-                  ),
-                  if (hasMultipleAudio)
-                    IconButton(
-                      tooltip: 'Audio',
-                      color: Colors.white,
-                      icon: const Icon(Icons.audiotrack_outlined),
-                      onPressed: () => _openPanel(_ActivePanel.audio),
-                    ),
-                  IconButton(
-                    tooltip: 'Settings',
-                    color: Colors.white,
-                    icon: const Icon(Icons.settings_outlined),
-                    onPressed: () => _openPanel(_ActivePanel.settings),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (_hasPreviousEpisode)
-                    IconButton(
-                      tooltip: 'Previous episode',
-                      iconSize: 34,
-                      color: Colors.white,
-                      onPressed: () => _switchEpisode(_episodeIndex - 1),
-                      icon: const Icon(Icons.skip_previous_rounded),
-                    ),
-                  const SizedBox(width: 24),
-                  Material(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () async {
-                        HapticFeedback.selectionClick();
-                        await _player.playOrPause();
-                        _scheduleAutoHide();
-                      },
-                      child: SizedBox(
-                        width: 72,
-                        height: 72,
-                        child: Icon(
-                          _isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          size: 42,
-                          color: Colors.white,
-                        ),
+                    child: SizedBox(
+                      width: 72,
+                      height: 72,
+                      child: Icon(
+                        _isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 42,
+                        color: Colors.white,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 24),
-                  if (_hasNextEpisode)
-                    IconButton(
-                      tooltip: 'Next episode',
-                      iconSize: 34,
-                      color: Colors.white,
-                      onPressed: () => _switchEpisode(_episodeIndex + 1),
-                      icon: const Icon(Icons.skip_next_rounded),
-                    ),
+                ),
+                const SizedBox(width: 24),
+                if (_hasNextEpisode)
+                  IconButton(
+                    tooltip: 'Next episode',
+                    iconSize: 34,
+                    color: Colors.white,
+                    onPressed: () => _switchEpisode(_episodeIndex + 1),
+                    icon: const Icon(Icons.skip_next_rounded),
+                  ),
+              ],
+            ),
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        _formatDuration(
+                          Duration(milliseconds: currentMs.round()),
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      Expanded(
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            activeTrackColor: scheme.primary,
+                            inactiveTrackColor: Colors.white24,
+                            secondaryActiveTrackColor: Colors.white54,
+                            thumbColor: scheme.primary,
+                            overlayColor: scheme.primary.withValues(
+                              alpha: 0.24,
+                            ),
+                            trackHeight: 4,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 7,
+                            ),
+                          ),
+                          child: Slider(
+                            value: maxMs > 0 ? currentMs.clamp(0, maxMs) : 0,
+                            secondaryTrackValue: maxMs > 0
+                                ? bufferFraction * maxMs
+                                : 0,
+                            min: 0,
+                            max: maxMs > 0 ? maxMs : 1,
+                            onChangeStart: (value) {
+                              _hideTimer?.cancel();
+                              setState(() {
+                                _isSeeking = true;
+                                _seekDraftMs = value;
+                              });
+                            },
+                            onChanged: (value) {
+                              setState(() => _seekDraftMs = value);
+                            },
+                            onChangeEnd: (value) async {
+                              final Duration target = Duration(
+                                milliseconds: value.round(),
+                              );
+                              await _player.seek(target);
+                              if (!mounted) return;
+                              setState(() {
+                                _isSeeking = false;
+                                _position = target;
+                              });
+                              _scheduleAutoHide();
+                            },
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _formatDuration(_duration),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          _formatDuration(
-                            Duration(milliseconds: currentMs.round()),
-                          ),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              activeTrackColor: scheme.primary,
-                              inactiveTrackColor: Colors.white24,
-                              secondaryActiveTrackColor: Colors.white54,
-                              thumbColor: scheme.primary,
-                              overlayColor: scheme.primary.withValues(
-                                alpha: 0.24,
-                              ),
-                              trackHeight: 4,
-                              thumbShape: const RoundSliderThumbShape(
-                                enabledThumbRadius: 7,
-                              ),
-                            ),
-                            child: Slider(
-                              value: maxMs > 0 ? currentMs.clamp(0, maxMs) : 0,
-                              secondaryTrackValue: maxMs > 0
-                                  ? bufferFraction * maxMs
-                                  : 0,
-                              min: 0,
-                              max: maxMs > 0 ? maxMs : 1,
-                              onChangeStart: (value) {
-                                _hideTimer?.cancel();
-                                setState(() {
-                                  _isSeeking = true;
-                                  _seekDraftMs = value;
-                                });
-                              },
-                              onChanged: (value) {
-                                setState(() => _seekDraftMs = value);
-                              },
-                              onChangeEnd: (value) async {
-                                final Duration target = Duration(
-                                  milliseconds: value.round(),
-                                );
-                                await _player.seek(target);
-                                if (!mounted) return;
-                                setState(() {
-                                  _isSeeking = false;
-                                  _position = target;
-                                });
-                                _scheduleAutoHide();
-                              },
-                            ),
-                          ),
-                        ),
-                        Text(
-                          _formatDuration(_duration),
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        IconButton(
-                          tooltip: 'Change fit mode',
-                          color: Colors.white,
-                          iconSize: 22,
-                          icon: Icon(settings.fitMode.icon),
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            ref
-                                .read(playerSettingsProvider.notifier)
-                                .setFitMode(settings.fitMode.next);
-                            _scheduleAutoHide();
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
