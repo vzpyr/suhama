@@ -327,6 +327,29 @@ void main() {
     },
   );
 
+  testWidgets('tapping detail cover opens a cover sheet', (
+    WidgetTester tester,
+  ) async {
+    _setPhoneSize(tester);
+    final _MemoryLibraryStorage storage = _MemoryLibraryStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryStorageProvider.overrideWith((ref) async => storage),
+          mediaDetailProvider.overrideWith(
+            (ref, args) async => const MediaDetail(summary: _summary),
+          ),
+        ],
+        child: _app(const DetailScreen(summary: _summary)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('detail_cover')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byTooltip('View cover'), findsWidgets);
+  });
+
   testWidgets('movie sheet hides disallowed fields and statuses', (
     WidgetTester tester,
   ) async {

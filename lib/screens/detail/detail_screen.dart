@@ -323,6 +323,42 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
   }
 }
 
+Future<void> _showCoverSheet(BuildContext context, MediaSummary summary) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (BuildContext sheetContext) {
+      final Size size = MediaQuery.sizeOf(sheetContext);
+      final double maxWidth = size.width - 48;
+      final double maxHeight = size.height * 0.78;
+      double width = maxWidth;
+      double height = width / 0.68;
+      if (height > maxHeight) {
+        height = maxHeight;
+        width = height * 0.68;
+      }
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Center(
+          heightFactor: 1,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: MediaImage(
+              url: summary.coverUrl,
+              fit: BoxFit.cover,
+              memCacheWidth: 1080,
+              borderRadius: BorderRadius.circular(24),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _HeroBannerHeader extends StatelessWidget {
   const _HeroBannerHeader({required this.summary, required this.detail});
 
@@ -368,26 +404,38 @@ class _HeroBannerHeader extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Hero(
-                tag: summary.heroTag,
-                child: Container(
-                  width: 112,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: scheme.shadow.withValues(alpha: 0.28),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
+              Tooltip(
+                message: 'View cover',
+                child: Semantics(
+                  button: true,
+                  label: 'View cover',
+                  child: GestureDetector(
+                    key: const ValueKey('detail_cover'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _showCoverSheet(context, summary),
+                    child: Hero(
+                      tag: summary.heroTag,
+                      child: Container(
+                        width: 112,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: scheme.shadow.withValues(alpha: 0.28),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: AspectRatio(
+                          aspectRatio: 0.68,
+                          child: MediaImage(
+                            url: summary.coverUrl,
+                            borderRadius: BorderRadius.circular(20),
+                            memCacheWidth: 420,
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  child: AspectRatio(
-                    aspectRatio: 0.68,
-                    child: MediaImage(
-                      url: summary.coverUrl,
-                      borderRadius: BorderRadius.circular(20),
-                      memCacheWidth: 420,
                     ),
                   ),
                 ),
