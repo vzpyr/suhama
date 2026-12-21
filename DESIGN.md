@@ -158,6 +158,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 
 ### Players and readers
 - Video player canvas is `TsuzuriColors.canvas`; media controls use `TsuzuriColors.onMedia` and alpha variants from token bases only.
+- Buffering loader is centered inside `SafeArea` and the center play/pause button is hidden while buffering; never show both in the same spot.
 - Floating player panels: radius `xxl`, background `TsuzuriPlayerColors.panelScrim`, border `onMedia` 10% alpha, panel surface tokens for nested dark content.
 - Subtitles use `TsuzuriPlayerColors.subtitleWhite/Yellow/Cyan`; subtitle font scaling stays inline in `video_player_screen.dart` because it is rendering geometry.
 - Text reader palettes use only `TsuzuriReaderColors` and `ColorScheme.surface/onSurface` for `auto`.

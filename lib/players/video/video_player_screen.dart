@@ -585,8 +585,10 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                 ),
                 if (_isBuffering && _errorMessage == null)
                   const IgnorePointer(
-                    child: Center(
-                      child: ExpressiveLoader(contained: true, size: 44),
+                    child: SafeArea(
+                      child: Center(
+                        child: ExpressiveLoader(contained: true, size: 44),
+                      ),
                     ),
                   ),
                 if (_seekFeedbackSeconds > 0)
@@ -769,29 +771,32 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                     icon: const Icon(Icons.skip_previous_rounded),
                   ),
                 const SizedBox(width: 24),
-                Material(
-                  color: TsuzuriColors.onMedia.withValues(alpha: 0.18),
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () async {
-                      HapticFeedback.selectionClick();
-                      await _player.playOrPause();
-                      _scheduleAutoHide();
-                    },
-                    child: SizedBox(
-                      width: 72,
-                      height: 72,
-                      child: Icon(
-                        _isPlaying
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        size: 42,
-                        color: TsuzuriColors.onMedia,
+                if (_isBuffering)
+                  const SizedBox(width: 72, height: 72)
+                else
+                  Material(
+                    color: TsuzuriColors.onMedia.withValues(alpha: 0.18),
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () async {
+                        HapticFeedback.selectionClick();
+                        await _player.playOrPause();
+                        _scheduleAutoHide();
+                      },
+                      child: SizedBox(
+                        width: 72,
+                        height: 72,
+                        child: Icon(
+                          _isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 42,
+                          color: TsuzuriColors.onMedia,
+                        ),
                       ),
                     ),
                   ),
-                ),
                 const SizedBox(width: 24),
                 if (_hasNextEpisode)
                   IconButton(
