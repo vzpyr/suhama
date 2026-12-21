@@ -176,7 +176,7 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
                   child: EmptyStateView(
                     icon: Icons.search_off_rounded,
                     title: 'No fonts found',
-                    subtitle: 'Try another search.',
+                    subtitle: 'Try another search',
                   ),
                 );
               }

@@ -212,7 +212,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
         const EmptyStateView(
           icon: Icons.history_rounded,
           title: 'No history yet',
-          subtitle: 'Titles you open appear here.',
+          subtitle: 'Titles you open appear here',
         ),
       );
     }
@@ -221,7 +221,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
         EmptyStateView(
           icon: Icons.history_rounded,
           title: 'No opened titles',
-          subtitle: 'Nothing opened in ${domain!.label} yet.',
+          subtitle: 'Nothing opened in ${domain!.label} yet',
         ),
       );
     }
@@ -274,12 +274,12 @@ class _HistoryTile extends StatelessWidget {
         '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
     final int deltaDays = today.difference(day).inDays;
     if (deltaDays == 0) {
-      return 'Today · $time';
+      return 'Today, $time';
     }
     if (deltaDays == 1) {
-      return 'Yesterday · $time';
+      return 'Yesterday, $time';
     }
-    return '${AppFormatters.date(local)} · $time';
+    return '${AppFormatters.date(local)}, $time';
   }
 
   @override

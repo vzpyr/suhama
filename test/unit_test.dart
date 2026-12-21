@@ -34,7 +34,7 @@ void main() {
     });
 
     test('humanizes enum values following sentence case', () {
-      expect(AppFormatters.humanizeEnum('TV'), 'TV');
+      expect(AppFormatters.humanizeEnum('TV'), 'TV shows');
       expect(AppFormatters.humanizeEnum('TV_SHORT'), 'TV short');
       expect(AppFormatters.humanizeEnum('ONE_SHOT'), 'One-shot');
       expect(AppFormatters.humanizeEnum('RELEASING'), 'Ongoing');

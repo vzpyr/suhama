@@ -103,10 +103,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Saved titles appear here'), findsOneWidget);
-      expect(
-        find.text('Add titles from their details screen.'),
-        findsOneWidget,
-      );
+      expect(find.text('Add titles from their details screen'), findsOneWidget);
 
       await storage.upsert(
         _entry(
@@ -185,7 +182,7 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'Dropped'));
       await tester.pumpAndSettle();
       expect(find.text('No matching titles'), findsOneWidget);
-      expect(find.text('Try another status filter.'), findsOneWidget);
+      expect(find.text('Try another status filter'), findsOneWidget);
 
       await tester.drag(find.byType(ListView).first, const Offset(800, 0));
       await tester.pumpAndSettle();
@@ -196,7 +193,7 @@ void main() {
       expect(find.text('Watching'), findsWidgets);
       expect(find.text('Plan to watch'), findsWidgets);
 
-      await tester.tap(find.widgetWithText(Tab, 'TV & Movies'));
+      await tester.tap(find.widgetWithText(Tab, 'TV and movies'));
       await tester.pumpAndSettle();
       expect(find.text('Saved show'), findsOneWidget);
       expect(find.text('Watching anime'), findsNothing);

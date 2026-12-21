@@ -244,7 +244,7 @@ class _DomainExtensionsTab extends StatelessWidget {
         child: EmptyStateView(
           icon: icon,
           title: domain.emptyExtensionsMessage,
-          subtitle: 'Import a JavaScript extension file to attach it here.',
+          subtitle: 'Import a JavaScript extension file to attach it here',
           actionLabel: 'Import extension',
           onAction: onImport,
         ),

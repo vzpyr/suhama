@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config.dart';
+import '../../theme/app_theme.dart';
 import '../../theme/tsuzuri_tokens.dart';
-import 'appearance_screen.dart';
+import 'color_and_theme_screen.dart';
+import 'font_picker_screen.dart';
 import 'settings_widgets.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -12,6 +14,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final ThemeSettings settings = ref.watch(themeSettingsProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -30,13 +33,27 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.palette_outlined,
                 badgeBackground: scheme.primaryContainer,
                 badgeForeground: scheme.onPrimaryContainer,
-                title: 'Theme and color',
-                subtitle: 'Theme, dynamic color, and palette',
+                title: 'Color and theme',
+                subtitle: 'Theme mode, dynamic color, and palette',
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => const AppearanceScreen(),
+                      builder: (_) => const ColorAndThemeScreen(),
+                    ),
+                  );
+                },
+              ),
+              const Divider(indent: 70, endIndent: 16),
+              SettingsRow(
+                icon: Icons.font_download_outlined,
+                title: 'Font',
+                subtitle: settings.fontName,
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FontPickerScreen(),
                     ),
                   );
                 },

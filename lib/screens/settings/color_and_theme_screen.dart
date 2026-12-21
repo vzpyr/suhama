@@ -3,11 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/tsuzuri_tokens.dart';
-import 'font_picker_screen.dart';
 import 'settings_widgets.dart';
 
-class AppearanceScreen extends ConsumerWidget {
-  const AppearanceScreen({super.key});
+class ColorAndThemeScreen extends ConsumerWidget {
+  const ColorAndThemeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -17,7 +16,7 @@ class AppearanceScreen extends ConsumerWidget {
     final bool dynamicColor = settings.useDynamicColor;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Appearance')),
+      appBar: AppBar(title: const Text('Color and theme')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           TsuzuriSpacing.lg,
@@ -26,86 +25,6 @@ class AppearanceScreen extends ConsumerWidget {
           TsuzuriSpacing.xxxl,
         ),
         children: [
-          const SettingsSectionHeader(title: 'Theme'),
-          SettingsGroup(
-            children: [
-              const SettingsRow(
-                icon: Icons.brightness_6_outlined,
-                title: 'Theme',
-                subtitle: 'Choose how Tsuzuri appears',
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  TsuzuriSpacing.lg,
-                  0,
-                  TsuzuriSpacing.lg,
-                  TsuzuriSpacing.lg,
-                ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<ThemeMode>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment<ThemeMode>(
-                        value: ThemeMode.system,
-                        label: Text('System'),
-                      ),
-                      ButtonSegment<ThemeMode>(
-                        value: ThemeMode.light,
-                        label: Text('Light'),
-                      ),
-                      ButtonSegment<ThemeMode>(
-                        value: ThemeMode.dark,
-                        label: Text('Dark'),
-                      ),
-                    ],
-                    selected: {settings.mode},
-                    onSelectionChanged: (selection) {
-                      if (selection.isNotEmpty) {
-                        ref
-                            .read(themeSettingsProvider.notifier)
-                            .setMode(selection.first);
-                      }
-                    },
-                  ),
-                ),
-              ),
-              const Divider(indent: 70, endIndent: 16),
-              SettingsRow(
-                icon: Icons.contrast_rounded,
-                title: 'AMOLED dark mode',
-                subtitle: 'Use pure black surfaces in dark theme',
-                trailing: Switch(
-                  value: settings.useAmoledDark,
-                  onChanged: (value) {
-                    ref
-                        .read(themeSettingsProvider.notifier)
-                        .setAmoledDark(value);
-                  },
-                ),
-                onTap: () {
-                  ref
-                      .read(themeSettingsProvider.notifier)
-                      .setAmoledDark(!settings.useAmoledDark);
-                },
-              ),
-              const Divider(indent: 70, endIndent: 16),
-              SettingsRow(
-                icon: Icons.font_download_outlined,
-                title: 'Font',
-                subtitle: settings.fontName,
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const FontPickerScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: TsuzuriSpacing.xxl),
           const SettingsSectionHeader(title: 'Color'),
           SettingsGroup(
             children: [
@@ -211,6 +130,72 @@ class AppearanceScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SettingsSectionHeader(title: 'Theme'),
+          SettingsGroup(
+            children: [
+              const SettingsRow(
+                icon: Icons.brightness_6_outlined,
+                title: 'Theme',
+                subtitle: 'Choose how Tsuzuri appears',
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  TsuzuriSpacing.lg,
+                  0,
+                  TsuzuriSpacing.lg,
+                  TsuzuriSpacing.lg,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.system,
+                        label: Text('System'),
+                      ),
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                      ),
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.dark,
+                        label: Text('Dark'),
+                      ),
+                    ],
+                    selected: {settings.mode},
+                    onSelectionChanged: (selection) {
+                      if (selection.isNotEmpty) {
+                        ref
+                            .read(themeSettingsProvider.notifier)
+                            .setMode(selection.first);
+                      }
+                    },
+                  ),
+                ),
+              ),
+              const Divider(indent: 70, endIndent: 16),
+              SettingsRow(
+                icon: Icons.contrast_rounded,
+                title: 'AMOLED dark mode',
+                subtitle: 'Use pure black surfaces in dark theme',
+                trailing: Switch(
+                  value: settings.useAmoledDark,
+                  onChanged: (value) {
+                    ref
+                        .read(themeSettingsProvider.notifier)
+                        .setAmoledDark(value);
+                  },
+                ),
+                onTap: () {
+                  ref
+                      .read(themeSettingsProvider.notifier)
+                      .setAmoledDark(!settings.useAmoledDark);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: TsuzuriSpacing.xxl),
         ],
       ),
     );

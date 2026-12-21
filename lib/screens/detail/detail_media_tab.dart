@@ -153,7 +153,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               title: domain.medium == MediaMedium.video
                   ? 'No episodes loaded'
                   : 'No chapters loaded',
-              subtitle: 'Choose another extension to load content.',
+              subtitle: 'Choose another extension to load content',
               actionLabel: 'Manage sources',
               onAction: () => _openSources(context),
             ),
@@ -184,7 +184,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   ? 'No episodes loaded'
                   : 'No chapters loaded',
               subtitle:
-                  'Select an extension above to load ${domain.unitPlural.toLowerCase()} for this title.',
+                  'Select an extension above to load ${domain.unitPlural.toLowerCase()} for this title',
               actionLabel: 'Manage sources',
               onAction: () => _openSources(context),
             ),
@@ -728,7 +728,7 @@ class _SourceSelectorCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'No extensions installed for ${domain.label}.',
+                    'No extensions installed for ${domain.label}',
                     style: text.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -834,7 +834,7 @@ class _ReadyToPlayCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Select an extension above to load streams for this movie.',
+            'Select an extension above to load streams for this movie',
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),

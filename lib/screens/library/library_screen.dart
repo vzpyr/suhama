@@ -304,7 +304,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         const EmptyStateView(
           icon: Icons.bookmark_border_rounded,
           title: 'Saved titles appear here',
-          subtitle: 'Add titles from their details screen.',
+          subtitle: 'Add titles from their details screen',
         ),
       );
     }
@@ -319,7 +319,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         const EmptyStateView(
           icon: Icons.filter_alt_outlined,
           title: 'No matching titles',
-          subtitle: 'Try another status filter.',
+          subtitle: 'Try another status filter',
         ),
       );
     }

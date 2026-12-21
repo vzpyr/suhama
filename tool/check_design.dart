@@ -18,6 +18,7 @@ final RegExp rawDuration = RegExp(
 );
 final RegExp rawTextStyle = RegExp(r'(?<![.\w])TextStyle\(');
 final RegExp rawFontSize = RegExp(r'fontSize:\s*\d');
+final RegExp stringLiteral = RegExp(r'''(['"])((?:\\.|(?!\1).)*)\1''');
 
 void main() {
   final Directory root = Directory.current;
@@ -42,6 +43,13 @@ void main() {
         path.startsWith('lib/players/') ||
         path.startsWith('lib/library/') ||
         path.startsWith('lib/theme/app_theme.dart');
+    final bool isStringChecked =
+        path.startsWith('lib/screens/') ||
+        path.startsWith('lib/widgets/') ||
+        path.startsWith('lib/library/') ||
+        path.startsWith('lib/players/') ||
+        path.startsWith('lib/theme/app_theme.dart') ||
+        path == 'lib/core/enums.dart';
     final List<String> lines = file.readAsLinesSync();
     for (int index = 0; index < lines.length; index++) {
       final String line = lines[index];
@@ -49,6 +57,27 @@ void main() {
       final int number = index + 1;
       void flag(String rule) {
         violations.add('$path:$number: $rule: $trimmed');
+      }
+
+      if (isStringChecked &&
+          !trimmed.startsWith('//') &&
+          !line.contains('RegExp') &&
+          !line.contains('replaceAll')) {
+        for (final RegExpMatch match in stringLiteral.allMatches(line)) {
+          final String literal = (match.group(2) ?? '').replaceAll(
+            RegExp(r'\$\{[^}]*\}'),
+            '',
+          );
+          if (literal.contains(' & ')) {
+            flag('ampersand in UI string');
+          }
+          if (literal.contains('!')) {
+            flag('exclamation mark in UI string');
+          }
+          if (literal.contains('...') || literal.contains('…')) {
+            flag('ellipsis in UI string');
+          }
+        }
       }
 
       if (rawColor.hasMatch(line)) {

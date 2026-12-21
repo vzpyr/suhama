@@ -6,7 +6,7 @@ enum MediaDomain {
 
   String get label => switch (this) {
     MediaDomain.anime => 'Anime',
-    MediaDomain.tv => 'TV & Movies',
+    MediaDomain.tv => 'TV and movies',
     MediaDomain.manga => 'Manga',
     MediaDomain.novels => 'Novels',
   };

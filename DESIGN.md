@@ -150,11 +150,11 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Dividers: indent 70, end indent 16, standard `Divider`.
 - Segmented controls full width inside the group with matching token padding.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
-- Main `SettingsScreen` has an `Appearance` section with a `Theme and color` row that pushes `AppearanceScreen`; theme mode, AMOLED dark mode, font, dynamic color, palette color, custom color, and palette style live on `AppearanceScreen`; the `Font` row opens `FontPickerScreen`.
+- Main `SettingsScreen` has an `Appearance` section with `Color and theme` (pushes `ColorAndThemeScreen`) and `Font` (pushes `FontPickerScreen`) rows; theme mode, AMOLED dark mode, dynamic color, palette color, custom color, and palette style live on `ColorAndThemeScreen`.
 - Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled and visibly locked while dynamic color is on.
 
 ### History
-- The header `History` button pushes `HistoryScreen`. It has pill tabs `All`, `Anime`, `TV & Movies`, `Manga`, and `Novels`, shows unique opened titles newest first with opened timestamps, and has a confirmed clear-all action.
+- The header `History` button pushes `HistoryScreen`. It has pill tabs `All`, `Anime`, `TV and movies`, `Manga`, and `Novels`, shows unique opened titles newest first with opened timestamps, and has a confirmed clear-all action.
 
 ### Detail
 - Detail cover lives in a `Hero` (gesture transitions enabled) with radius `lg`, shadow, and an ink overlay to open the cover sheet.
@@ -185,4 +185,4 @@ Before finishing any UI change:
 2. `flutter analyze`
 3. `dart tool/check_design.dart`
 
-`tool/check_design.dart` fails on raw colors, raw radii, raw curves, animation Duration literals, raw widget `TextStyle`, and raw `fontSize` literals in widget code, with only the documented rendering exceptions. No comments policy still applies (`AGENTS.md`).
+`tool/check_design.dart` fails on raw colors, raw radii, raw curves, animation Duration literals, raw widget `TextStyle`, raw `fontSize` literals in widget code, and forbidden UI string characters (` & `, `!`, ellipses) in string-checked UI files, with only the documented rendering exceptions. All user-facing copy must follow `STRINGS.md` (sentence case, spelled-out `and`, no exclamation marks or ellipses, punctuation rules, tooltip rules). No comments policy still applies (`AGENTS.md`).

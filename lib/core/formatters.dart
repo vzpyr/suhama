@@ -111,7 +111,7 @@ abstract final class AppFormatters {
       return '';
     }
     final String withProper = switch (cleaned) {
-      'tv' => 'TV',
+      'tv' || 'tv show' || 'tv series' || 'tv shows' => 'TV shows',
       'tv short' => 'TV short',
       'ova' => 'OVA',
       'ona' => 'ONA',
