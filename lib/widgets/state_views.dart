@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'expressive_loader.dart';
+import '../theme/tsuzuri_tokens.dart';
 
 class LoadingStateView extends StatelessWidget {
   const LoadingStateView({super.key, this.message});
@@ -64,7 +65,7 @@ class ErrorStateView extends StatelessWidget {
               height: 72,
               decoration: BoxDecoration(
                 color: scheme.errorContainer,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: TsuzuriRadii.xl,
               ),
               alignment: Alignment.center,
               child: Icon(
@@ -136,7 +137,7 @@ class EmptyStateView extends StatelessWidget {
               height: 76,
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: TsuzuriRadii.xxl,
               ),
               alignment: Alignment.center,
               child: Icon(icon, size: 34, color: scheme.primary),

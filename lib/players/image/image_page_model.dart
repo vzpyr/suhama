@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:archive/archive.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../theme/tsuzuri_tokens.dart';
+
 enum MangaPageKind { network, file, memory }
 
 class MangaPageSource {
@@ -285,12 +287,12 @@ Future<Uint8List> _renderSamplePage({
   final double h = height.toDouble();
 
   final ui.Color paper = pageNumber.isEven
-      ? const ui.Color(0xFFF4F1EA)
-      : const ui.Color(0xFFFAF8F3);
-  const ui.Color ink = ui.Color(0xFF141418);
-  const ui.Color inkMuted = ui.Color(0xFF4F515B);
-  const ui.Color toneLight = ui.Color(0xFFE3DFD6);
-  const ui.Color toneDark = ui.Color(0xFF23242B);
+      ? TsuzuriReaderColors.paperWarm
+      : TsuzuriReaderColors.paper;
+  const ui.Color ink = TsuzuriReaderColors.pageInk;
+  const ui.Color inkMuted = TsuzuriReaderColors.pageInkMuted;
+  const ui.Color toneLight = TsuzuriReaderColors.toneLight;
+  const ui.Color toneDark = TsuzuriReaderColors.toneDark;
 
   canvas.drawRect(ui.Rect.fromLTWH(0, 0, w, h), ui.Paint()..color = paper);
 
@@ -335,14 +337,18 @@ Future<Uint8List> _renderSamplePage({
       _drawSpeedLines(
         canvas,
         panel,
-        darkPanel ? const ui.Color(0x28FFFFFF) : const ui.Color(0x20141418),
+        darkPanel
+            ? TsuzuriReaderColors.speedLight
+            : TsuzuriReaderColors.speedDark,
         seed: pageNumber * 17 + p * 7,
       );
     } else {
       _drawHalftoneGrid(
         canvas,
         panel,
-        darkPanel ? const ui.Color(0x22FFFFFF) : const ui.Color(0x1E141418),
+        darkPanel
+            ? TsuzuriReaderColors.halftoneLight
+            : TsuzuriReaderColors.halftoneDark,
         spacing: 22,
       );
     }
@@ -351,7 +357,9 @@ Future<Uint8List> _renderSamplePage({
       _drawAccentDiagonal(
         canvas,
         panel,
-        darkPanel ? const ui.Color(0x36FFFFFF) : const ui.Color(0x18141418),
+        darkPanel
+            ? TsuzuriReaderColors.accentLight
+            : TsuzuriReaderColors.accentDark,
       );
     }
 
@@ -369,7 +377,7 @@ Future<Uint8List> _renderSamplePage({
         )
         ..pushStyle(
           ui.TextStyle(
-            color: const ui.Color(0xD8141418),
+            color: TsuzuriReaderColors.watermark,
             fontSize: isSpread ? 280 : 220,
             letterSpacing: -8,
           ),
@@ -387,11 +395,11 @@ Future<Uint8List> _renderSamplePage({
     height: badgeHeight,
   );
   canvas.drawRRect(
-    ui.RRect.fromRectAndRadius(badgeRect, const ui.Radius.circular(28)),
-    ui.Paint()..color = const ui.Color(0xECFAF8F3),
+    ui.RRect.fromRectAndRadius(badgeRect, TsuzuriRadii.rXxl),
+    ui.Paint()..color = TsuzuriReaderColors.badgeFill,
   );
   canvas.drawRRect(
-    ui.RRect.fromRectAndRadius(badgeRect, const ui.Radius.circular(28)),
+    ui.RRect.fromRectAndRadius(badgeRect, TsuzuriRadii.rXxl),
     ui.Paint()
       ..color = ink
       ..style = ui.PaintingStyle.stroke

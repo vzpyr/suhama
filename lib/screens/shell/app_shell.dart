@@ -203,7 +203,7 @@ class _AnimatedBottomNavBar extends StatelessWidget {
                             child: Material(
                               type: MaterialType.transparency,
                               child: InkWell(
-                                borderRadius: TsuzuriRadii.nav,
+                                borderRadius: TsuzuriRadii.xl,
                                 onTap: () => onSelected(i),
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -231,24 +231,14 @@ class _AnimatedBottomNavBar extends StatelessWidget {
                                     AnimatedDefaultTextStyle(
                                       duration: TsuzuriMotion.label,
                                       curve: TsuzuriMotion.enter,
-                                      style:
-                                          text.labelMedium?.copyWith(
-                                            fontWeight: i == safeIndex
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: i == safeIndex
-                                                ? scheme.onSurface
-                                                : scheme.onSurfaceVariant,
-                                          ) ??
-                                          TextStyle(
-                                            fontSize: TsuzuriSizes.navLabel,
-                                            fontWeight: i == safeIndex
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: i == safeIndex
-                                                ? scheme.onSurface
-                                                : scheme.onSurfaceVariant,
-                                          ),
+                                      style: text.labelMedium!.copyWith(
+                                        fontWeight: i == safeIndex
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: i == safeIndex
+                                            ? scheme.onSurface
+                                            : scheme.onSurfaceVariant,
+                                      ),
                                       child: Text(
                                         destinations[i].label,
                                         maxLines: 1,

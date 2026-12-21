@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'text_page_model.dart';
 import 'text_reader_settings.dart';
+import '../../theme/tsuzuri_tokens.dart';
 
 Future<void> showTextReaderSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -368,7 +369,7 @@ class _ReaderModalShell extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Material(
         color: scheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: TsuzuriRadii.sheet,
         clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -381,7 +382,7 @@ class _ReaderModalShell extends StatelessWidget {
                 height: 4,
                 decoration: BoxDecoration(
                   color: scheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: TsuzuriRadii.pill,
                 ),
               ),
             ),
@@ -424,7 +425,7 @@ class _SettingsGroup extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: TsuzuriRadii.lg,
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -460,7 +461,7 @@ class _SourceOptionTile extends StatelessWidget {
       color: selected
           ? scheme.secondaryContainer
           : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: TsuzuriRadii.md,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

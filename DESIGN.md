@@ -1,0 +1,171 @@
+# Tsuzuri Design System & Agent Contract
+
+This specification is the authoritative design ruleset for every screen, sheet, widget, and player in Tsuzuri. Any engineer or AI agent must be able to read these rules and produce the same visual and motion result without inventing local styling. Where this document and an existing call site disagree, the call site is wrong.
+
+## 1. Identity
+
+Tsuzuri is a custom Flutter design language. It is not Material 3 Expressive mimicry, not stock Flutter defaults, and not a native/Kotlin rewrite. Material widgets are used as primitives under Tsuzuri styling.
+
+The look is:
+- rounded, soft, and dark-scrimmed on media surfaces
+- driven by harmonized dynamic color (`dynamic_color` + `ColorScheme`)
+- set in Google Sans Flex, bundled offline
+- springy in interaction feedback and fluid in screen transitions
+- ripple-based on every tappable surface
+- shared-element animated between posters and detail view
+
+Single sources of truth:
+- Tokens: `lib/theme/tsuzuri_tokens.dart`
+- Theme assembly and typography roles: `lib/theme/app_theme.dart`
+- Enforcement: `dart tool/check_design.dart`
+
+## 2. Hard rules
+
+### 2.1 Color
+
+Colors come only from:
+- `Theme.of(context).colorScheme` for all normal surfaces, content, containers, outlines, errors, and interactive states
+- `TsuzuriColors` for app-level media/scrim chrome: `seed`, `scrim`, `canvas`, `onMedia`, `rating`
+- `TsuzuriPlayerColors` for video player panels and subtitles
+- `TsuzuriReaderColors` for text reader and manga reader palettes
+- `TsuzuriColors.seed` is the fallback dynamic-color seed
+
+MUST:
+- Use `ColorScheme` roles before reaching for a fixed token.
+- Use `TsuzuriColors.scrim` / `TsuzuriColors.canvas` / `TsuzuriColors.onMedia` with `.withValues(alpha: ...)` for media overlays and gradient scrims.
+- Use `TsuzuriPlayerColors` and `TsuzuriReaderColors` inside player/reader code only.
+
+FORBIDDEN outside `lib/theme/tsuzuri_tokens.dart`:
+- `Color(0x...)` or `ui.Color(0x...)`
+- `Colors.white`, `Colors.black`, `Colors.white70`, `Colors.white60`, `Colors.white54`, `Colors.white38`, `Colors.white24`, `Colors.black87`, or any `Colors.*` except `Colors.transparent`
+- adding a new raw palette constant anywhere outside the tokens file
+
+`Colors.transparent` is permitted only for neutral elevation/tint/divider/shadow clearing.
+
+### 2.2 Shape and radii
+
+Only `TsuzuriRadii` values are legal: `xs` (8), `sm` (12), `md` (16), `lg` (20), `xl` (24), `xxl` (28), `pill` (999), and `sheet` (top 28). Painters use `TsuzuriRadii.rXs` through `rPill`.
+
+FORBIDDEN outside `lib/theme/tsuzuri_tokens.dart`:
+- `BorderRadius.circular(...)`
+- `Radius.circular(...)`
+- `ui.Radius.circular(...)`
+- arbitrary rounded-rect radii
+
+Recipe:
+| Surface | Radius |
+| --- | --- |
+| Poster / media card / list tile / image frame | `lg` (20) |
+| Standard card / large container / video HUD | `xl` (24) |
+| Hero banner / dialog / floating player panel | `xxl` (28) |
+| Bottom sheet | `sheet` |
+| Search field / pill / badge / nav pill / chips | `pill` |
+| Segmented/compact badge | `sm` or `md` |
+| Tiny inset badge / 8px inset | `xs` |
+
+### 2.3 Motion
+
+Only `TsuzuriMotion` durations and curves are legal for UI animation.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `fast` | 140 ms | direct interaction feedback, border/focus changes, press release |
+| `label` | 180 ms | icon swaps, small animated switchers, image fade-out |
+| `medium` | 220 ms | image fade-in, reader panels, control overlay fades, layout changes |
+| `nav` | 280 ms | bottom navigation indicator movement |
+| `slide` | 320 ms | page/tab slide changes |
+| `loader` | 1100 ms | looping expressive loaders |
+
+Curves:
+- `enter` = `Curves.easeOutCubic` for entrances, movement, focus, expansion
+- `exit` = `Curves.easeInCubic` for exits and fading out
+- `press` = `Curves.easeOutBack` for springy press/release feel
+
+FORBIDDEN outside `lib/theme/tsuzuri_tokens.dart`:
+- `Curves.*`
+- literal `Duration(milliseconds: ...)` or `Duration(seconds: ...)` for animations/transitions
+- new bespoke animation constants in widgets
+
+Behavioral timers (auto-hide controls, seek HUD, debounce) and network timeouts are not motion tokens and stay next to their behavior with `Timer(...)`.
+
+Interaction recipe:
+- Tappable cards/surfaces use `Material` + `InkWell` with the same `borderRadius`, clipped to the surface, so the ripple stays inside the shape.
+- Pressable posters/cards use `AnimatedScale` toward `0.96` with `TsuzuriMotion.fast` and `TsuzuriMotion.enter`/`TsuzuriMotion.press`.
+- Shared-element posters use `Hero` with `transitionOnUserGestures: true`.
+- Switchers and nav indicators animate position/width with `TsuzuriMotion.enter`.
+- Never use bare `GestureDetector` for a simple tap when an ink surface is possible.
+
+### 2.4 Typography
+
+- Family: bundled `GoogleSansFlex` (`assets/fonts/GoogleSansFlex.ttf`). Never fetch fonts at runtime and never add a second family.
+- All Flutter text uses `Theme.of(context).textTheme` roles. `AppTheme.build` owns the tuned text theme (weights, tracking, line heights, display/hero sizes).
+- `copyWith` on a text role may adjust color and emphasis weight/line height for a specific component; it must never introduce a new `fontSize` literal.
+
+FORBIDDEN:
+- literal `fontSize:` in widgets outside the custom painter in `lib/players/image/image_page_model.dart` and the video subtitle overlay in `lib/players/video/video_player_screen.dart`
+- non-empty `TextStyle(...)` in widgets outside those two rendering-specific files
+- raw colors inside any `TextStyle`
+
+### 2.5 Spacing and component sizes
+
+Spacing scale (`TsuzuriSpacing`): `xxs` 2, `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 20, `xxl` 24, `xxxl` 32.
+
+- Structural spacing (page gutters, section gaps, card/sheet padding, list row padding, control gaps) uses `TsuzuriSpacing` tokens and `TsuzuriSizes` constants.
+- `TsuzuriSpacing` is the canonical 4-point rhythm; when a scale entry fits, use it.
+- Literal dimensions are allowed only for content geometry: poster widths/aspect ratios, custom painter coordinates, slider min/max, image cache widths, and one-off micro insets inside a component.
+- Repeated component dimensions belong in `TsuzuriSizes`: search height 56, nav height 74, nav pill 64×32, icon sizes 12/18/22/24, badges 40/36, hero height 360, settings row padding 14, player action 42.
+
+### 2.6 Copy
+
+All user-facing strings follow `STRINGS.md` without exception.
+
+## 3. Component recipes
+
+### Chrome and navigation
+- Shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
+- Selected indicator: `TsuzuriSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `TsuzuriMotion.nav` + `enter`.
+- Tab icon swaps with `AnimatedSwitcher` using `label` + `enter`/`exit`.
+- Inactive tabs still carry ink (`Material` + `InkWell` with `TsuzuriRadii.xl`).
+- Tab content is a non-scrollable `PageView` animated with `slide` + `enter`.
+
+### Search
+- Use `TsuzuriSearchField` (`lib/widgets/tsuzuri_search_field.dart`), not stock `SearchBar`.
+- Pill radius, `searchHeight` 56, `surfaceContainerHigh` fill, focus border from `primary`, subtle unfocused `outlineVariant`, animated with `fast` + `enter`.
+
+### Media surfaces
+- `MediaCard` (`lib/widgets/media_card.dart`): poster radius `lg`, `Hero` sharing, scrim gradient at bottom, rank badge radius `sm`, score pill, bottom count badge radius `xs`, press scale 0.96.
+- `HeroBannerCarousel` (`lib/widgets/hero_banner.dart`): height 360, card radius `xxl`, scrim gradient from top to bottom, meta pills radius `pill`, ink overlay filling the card, indicator dots animated with `medium` + `enter`.
+- Image fade transitions use `TsuzuriMotion.fast`/`medium` and `enter` (`lib/widgets/media_image.dart`).
+
+### Settings
+- Grouped cards: `Material` with `surfaceContainerLow`, radius `xl`, clipped anti-alias, no elevation.
+- Rows: horizontal 16, vertical 14 (`TsuzuriSizes.rowVerticalPadding`), leading badge 40 with radius `md` and `TsuzuriSizes.icon`, title `titleMedium`, subtitle `bodySmall` with `onSurfaceVariant`, trailing icon with `IconTheme` size from tokens, tap via `InkWell`.
+- Dividers: indent 70, end indent 16, standard `Divider`.
+- Segmented controls full width inside the group with matching token padding.
+
+### Detail
+- Detail cover lives in a `Hero` (gesture transitions enabled) with radius `lg`, shadow, and an ink overlay to open the cover sheet.
+- Meta chips and tags use `pill`; info cards use `xl`; relation/character cards use `xl` or `lg`; sheets use `sheet` radius and drag handle.
+- All radius values come from the table in 2.2 only.
+
+### Sheets, dialogs, bars
+- Bottom sheets: `showDragHandle: true`, radius `sheet`, background `surfaceContainerLow`, no surface tint.
+- Dialogs: radius `xxl`, background `surfaceContainerHigh`.
+- Snackbars: floating, radius `lg`, `inverseSurface`/`onInverseSurface`.
+- Search/segmented/chips: `pill` or `md`, no default M3 chrome.
+
+### Players and readers
+- Video player canvas is `TsuzuriColors.canvas`; media controls use `TsuzuriColors.onMedia` and alpha variants from token bases only.
+- Floating player panels: radius `xxl`, background `TsuzuriPlayerColors.panelScrim`, border `onMedia` 10% alpha, panel surface tokens for nested dark content.
+- Subtitles use `TsuzuriPlayerColors.subtitleWhite/Yellow/Cyan`; subtitle font scaling stays inline in `video_player_screen.dart` because it is rendering geometry.
+- Text reader palettes use only `TsuzuriReaderColors` and `ColorScheme.surface/onSurface` for `auto`.
+- Manga reader sample pages and painter output use only `TsuzuriReaderColors` and `TsuzuriRadii.rXxl`/`rPill`.
+
+## 4. Enforcement workflow
+
+Before finishing any UI change:
+1. `dart format lib`
+2. `flutter analyze`
+3. `dart tool/check_design.dart`
+
+`tool/check_design.dart` fails on raw colors, raw radii, raw curves, animation Duration literals, raw widget `TextStyle`, and raw `fontSize` literals in widget code, with only the documented rendering exceptions. No comments policy still applies (`AGENTS.md`).

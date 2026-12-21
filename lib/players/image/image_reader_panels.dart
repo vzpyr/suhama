@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'image_page_model.dart';
 import 'image_reader_settings.dart';
+import '../../theme/tsuzuri_tokens.dart';
 
 Future<void> showImageReaderSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -497,7 +498,7 @@ class _ImageReaderSourceSheetState extends State<ImageReaderSourceSheet> {
                 ),
                 decoration: BoxDecoration(
                   color: scheme.errorContainer,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: TsuzuriRadii.md,
                 ),
                 child: Text(
                   _statusError!,
@@ -531,7 +532,7 @@ class _ReaderModalShell extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Material(
         color: scheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: TsuzuriRadii.sheet,
         clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -544,7 +545,7 @@ class _ReaderModalShell extends StatelessWidget {
                 height: 4,
                 decoration: BoxDecoration(
                   color: scheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: TsuzuriRadii.pill,
                 ),
               ),
             ),
@@ -589,7 +590,7 @@ class _SettingsGroup extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: TsuzuriRadii.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -622,7 +623,7 @@ class _SourceOptionTile extends StatelessWidget {
       color: selected
           ? scheme.secondaryContainer
           : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: TsuzuriRadii.md,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -695,7 +696,7 @@ class _SourceActionTile extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: TsuzuriRadii.md,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -708,7 +709,7 @@ class _SourceActionTile extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: TsuzuriRadii.sm,
                 ),
                 alignment: Alignment.center,
                 child: Icon(icon, size: 20, color: scheme.onPrimaryContainer),

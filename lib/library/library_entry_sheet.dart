@@ -5,6 +5,7 @@ import '../core/enums.dart';
 import '../core/formatters.dart';
 import '../core/models.dart';
 import 'library_models.dart';
+import '../theme/tsuzuri_tokens.dart';
 
 class LibrarySheetResult {
   const LibrarySheetResult.saved(this.entry) : removed = false;
@@ -487,7 +488,7 @@ class _LibraryDateField extends StatelessWidget {
     final String display = parsed == null ? '' : AppFormatters.date(parsed);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: TsuzuriRadii.xs,
       child: InputDecorator(
         isEmpty: value == null,
         decoration: InputDecoration(

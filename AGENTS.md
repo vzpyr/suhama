@@ -4,6 +4,7 @@
 - Maintain a bare minimum gitignore, sorted using LC_ALL=C, only containing what can truly exist.
 - Always use latest libraries, unless they cause conflicts.
 - Never add any migration code. Breaking changes are wanted.
-- Always adhere to the STRINGS.md.
+- Always adhere to the STRINGS.md and DESIGN.md.
+- Always run `dart tool/check_design.dart` before finishing UI work.
 
 If you run into any gaps or edge cases without a straightforward answer, whether during planning, implementation, or debugging, stop immediately and ask rather than guessing or pushing through with low effort. This applies across all scopes, bugs, choices, or architectural decisions that need to be locked in.

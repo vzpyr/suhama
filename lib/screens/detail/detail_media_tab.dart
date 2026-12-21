@@ -14,6 +14,7 @@ import '../../players/video/video_player_screen.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
 import '../sources/sources_screen.dart';
+import '../../theme/tsuzuri_tokens.dart';
 
 class DetailMediaTab extends ConsumerStatefulWidget {
   const DetailMediaTab({super.key, required this.detail});
@@ -638,7 +639,7 @@ class _SourceSelectorCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: TsuzuriRadii.xl,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -650,7 +651,7 @@ class _SourceSelectorCard extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: scheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: TsuzuriRadii.md,
                 ),
                 child: Icon(
                   Icons.extension_outlined,
@@ -758,7 +759,7 @@ class _SourceErrorCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: TsuzuriRadii.xl,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -806,7 +807,7 @@ class _ReadyToPlayCard extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: TsuzuriRadii.xl,
       ),
       child: Column(
         children: [
@@ -815,7 +816,7 @@ class _ReadyToPlayCard extends StatelessWidget {
             height: 60,
             decoration: BoxDecoration(
               color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: TsuzuriRadii.lg,
             ),
             child: Icon(
               Icons.movie_outlined,
@@ -884,7 +885,7 @@ class _EpisodeCard extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: TsuzuriRadii.xl,
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
@@ -914,7 +915,7 @@ class _EpisodeCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: scheme.surface.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: TsuzuriRadii.pill,
                           ),
                           child: Text(
                             badge,
@@ -936,7 +937,7 @@ class _EpisodeCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: scheme.surface.withValues(alpha: 0.9),
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: TsuzuriRadii.pill,
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -969,7 +970,7 @@ class _EpisodeCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: scheme.tertiaryContainer,
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: TsuzuriRadii.pill,
                             ),
                             child: Text(
                               'Upcoming',
@@ -997,7 +998,7 @@ class _EpisodeCard extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: scheme.secondaryContainer,
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: TsuzuriRadii.pill,
                               ),
                               child: Text(
                                 badge,
@@ -1026,7 +1027,7 @@ class _EpisodeCard extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   color: scheme.tertiaryContainer,
-                                  borderRadius: BorderRadius.circular(999),
+                                  borderRadius: TsuzuriRadii.pill,
                                 ),
                                 child: Text(
                                   'Upcoming',
@@ -1056,8 +1057,8 @@ class _EpisodeCard extends StatelessWidget {
                       if (description.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         AnimatedSize(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
+                          duration: TsuzuriMotion.label,
+                          curve: TsuzuriMotion.enter,
                           alignment: Alignment.topLeft,
                           child: Text(
                             description,
@@ -1371,7 +1372,7 @@ class _SearchResultTile extends StatelessWidget {
     final String description = item.description?.trim() ?? '';
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: TsuzuriRadii.lg,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -1388,7 +1389,7 @@ class _SearchResultTile extends StatelessWidget {
                   width: 52,
                   height: 74,
                   memCacheWidth: 156,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: TsuzuriRadii.sm,
                 ),
               ),
               const SizedBox(width: 12),

@@ -1,28 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class TsuzuriRadii {
-  static const BorderRadius thumb = BorderRadius.all(Radius.circular(14));
-  static const BorderRadius rankBadge = BorderRadius.all(Radius.circular(10));
-  static const BorderRadius micro = BorderRadius.all(Radius.circular(8));
-  static const BorderRadius switcher = BorderRadius.all(Radius.circular(11));
-  static const BorderRadius listTile = BorderRadius.all(Radius.circular(22));
-  static const BorderRadius chip = BorderRadius.all(Radius.circular(14));
-  static const BorderRadius control = BorderRadius.all(Radius.circular(16));
-  static const BorderRadius badge = BorderRadius.all(Radius.circular(14));
-  static const BorderRadius media = BorderRadius.all(Radius.circular(20));
-  static const BorderRadius poster = BorderRadius.all(Radius.circular(20));
-  static const BorderRadius nav = BorderRadius.all(Radius.circular(22));
-  static const BorderRadius card = BorderRadius.all(Radius.circular(24));
-  static const BorderRadius hero = BorderRadius.all(Radius.circular(28));
-  static const BorderRadius dialog = BorderRadius.all(Radius.circular(28));
-  static const BorderRadius snack = BorderRadius.all(Radius.circular(18));
-  static const BorderRadius pill = BorderRadius.all(Radius.circular(999));
-  static const BorderRadius sheet = BorderRadius.vertical(
-    top: Radius.circular(28),
-  );
+  static const Radius rXs = Radius.circular(8);
+  static const Radius rSm = Radius.circular(12);
+  static const Radius rMd = Radius.circular(16);
+  static const Radius rLg = Radius.circular(20);
+  static const Radius rXl = Radius.circular(24);
+  static const Radius rXxl = Radius.circular(28);
+  static const Radius rPill = Radius.circular(999);
+
+  static const BorderRadius xs = BorderRadius.all(rXs);
+  static const BorderRadius sm = BorderRadius.all(rSm);
+  static const BorderRadius md = BorderRadius.all(rMd);
+  static const BorderRadius lg = BorderRadius.all(rLg);
+  static const BorderRadius xl = BorderRadius.all(rXl);
+  static const BorderRadius xxl = BorderRadius.all(rXxl);
+  static const BorderRadius pill = BorderRadius.all(rPill);
+  static const BorderRadius sheet = BorderRadius.vertical(top: rXxl);
 }
 
 abstract final class TsuzuriSpacing {
+  static const double xxs = 2;
   static const double xs = 4;
   static const double sm = 8;
   static const double md = 12;
@@ -34,8 +32,10 @@ abstract final class TsuzuriSpacing {
 
 abstract final class TsuzuriSizes {
   static const double searchHeight = 56;
-  static const double icon = 22;
+  static const double iconTiny = 12;
   static const double iconSmall = 18;
+  static const double icon = 22;
+  static const double iconLarge = 24;
   static const double badge = 40;
   static const double badgeSmall = 36;
   static const double navHeight = 74;
@@ -48,21 +48,62 @@ abstract final class TsuzuriSizes {
   static const double switcherSegmentHeight = 34;
   static const double switcherIcon = 19;
   static const double heroHeight = 360;
+  static const double playerAction = 42;
 }
 
 abstract final class TsuzuriMotion {
-  static const Duration fast = Duration(milliseconds: 160);
-  static const Duration label = Duration(milliseconds: 200);
-  static const Duration medium = Duration(milliseconds: 240);
+  static const Duration fast = Duration(milliseconds: 140);
+  static const Duration label = Duration(milliseconds: 180);
+  static const Duration medium = Duration(milliseconds: 220);
   static const Duration nav = Duration(milliseconds: 280);
-  static const Duration slide = Duration(milliseconds: 300);
+  static const Duration slide = Duration(milliseconds: 320);
+  static const Duration loader = Duration(milliseconds: 1100);
   static const Curve enter = Curves.easeOutCubic;
   static const Curve exit = Curves.easeInCubic;
   static const Curve press = Curves.easeOutBack;
 }
 
 abstract final class TsuzuriColors {
+  static const Color seed = Color(0xFF5B61F6);
   static const Color scrim = Color(0xFF080A0E);
+  static const Color canvas = Color(0xFF000000);
   static const Color onMedia = Color(0xFFFFFFFF);
   static const Color rating = Color(0xFFFFCA28);
+}
+
+abstract final class TsuzuriPlayerColors {
+  static const Color panel = Color(0xFF16171C);
+  static const Color panelScrim = Color(0xE816171C);
+  static const Color panelSurface = Color(0xFF282A33);
+  static const Color panelSurfaceHigh = Color(0xFF333642);
+  static const Color subtitleWhite = Color(0xFFFFFFFF);
+  static const Color subtitleYellow = Color(0xFFFFE566);
+  static const Color subtitleCyan = Color(0xFF7CE8FF);
+}
+
+abstract final class TsuzuriReaderColors {
+  static const Color paperLight = Color(0xFFFCFBF8);
+  static const Color paper = Color(0xFFFAF8F3);
+  static const Color paperWarm = Color(0xFFF4F1EA);
+  static const Color ink = Color(0xFF1A1C20);
+  static const Color pageInk = Color(0xFF141418);
+  static const Color pageInkMuted = Color(0xFF4F515B);
+  static const Color sepia = Color(0xFFF4EBD7);
+  static const Color sepiaInk = Color(0xFF352A1F);
+  static const Color night = Color(0xFF15171C);
+  static const Color nightInk = Color(0xFFE8EAF0);
+  static const Color amoled = Color(0xFF000000);
+  static const Color amoledInk = Color(0xFFF2F4F8);
+  static const Color white = Color(0xFFFFFFFF);
+  static const Color black = Color(0xFF000000);
+  static const Color toneLight = Color(0xFFE3DFD6);
+  static const Color toneDark = Color(0xFF23242B);
+  static const Color speedLight = Color(0x28FFFFFF);
+  static const Color speedDark = Color(0x20141418);
+  static const Color halftoneLight = Color(0x22FFFFFF);
+  static const Color halftoneDark = Color(0x1E141418);
+  static const Color accentLight = Color(0x36FFFFFF);
+  static const Color accentDark = Color(0x18141418);
+  static const Color watermark = Color(0xD8141418);
+  static const Color badgeFill = Color(0xECFAF8F3);
 }

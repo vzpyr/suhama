@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../theme/tsuzuri_tokens.dart';
+
 enum TextReaderDirection {
   ltr,
   rtl,
@@ -112,20 +114,20 @@ enum TextReaderTheme {
       foreground: scheme.onSurface,
     ),
     TextReaderTheme.light => const TextReaderPalette(
-      background: Color(0xFFFCFBF8),
-      foreground: Color(0xFF1A1C20),
+      background: TsuzuriReaderColors.paperLight,
+      foreground: TsuzuriReaderColors.ink,
     ),
     TextReaderTheme.sepia => const TextReaderPalette(
-      background: Color(0xFFF4EBD7),
-      foreground: Color(0xFF352A1F),
+      background: TsuzuriReaderColors.sepia,
+      foreground: TsuzuriReaderColors.sepiaInk,
     ),
     TextReaderTheme.dark => const TextReaderPalette(
-      background: Color(0xFF15171C),
-      foreground: Color(0xFFE8EAF0),
+      background: TsuzuriReaderColors.night,
+      foreground: TsuzuriReaderColors.nightInk,
     ),
     TextReaderTheme.amoled => const TextReaderPalette(
-      background: Color(0xFF000000),
-      foreground: Color(0xFFF2F4F8),
+      background: TsuzuriReaderColors.amoled,
+      foreground: TsuzuriReaderColors.amoledInk,
     ),
   };
 

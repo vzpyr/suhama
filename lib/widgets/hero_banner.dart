@@ -104,7 +104,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
                   color: active
                       ? scheme.primary
                       : scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: TsuzuriRadii.pill,
                 ),
               );
             }),
@@ -136,7 +136,7 @@ class _HeroBannerCard extends StatelessWidget {
         : Icons.menu_book_rounded;
 
     return ClipRRect(
-      borderRadius: TsuzuriRadii.hero,
+      borderRadius: TsuzuriRadii.xxl,
       child: Stack(
         fit: StackFit.expand,
         children: [

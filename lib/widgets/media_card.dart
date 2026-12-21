@@ -85,7 +85,7 @@ class _MediaCardState extends State<MediaCard> {
     );
 
     final Widget poster = ClipRRect(
-      borderRadius: TsuzuriRadii.poster,
+      borderRadius: TsuzuriRadii.lg,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -123,7 +123,7 @@ class _MediaCardState extends State<MediaCard> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
-                  borderRadius: TsuzuriRadii.rankBadge,
+                  borderRadius: TsuzuriRadii.sm,
                 ),
                 child: Text(
                   '#${widget.rank}',
@@ -174,7 +174,7 @@ class _MediaCardState extends State<MediaCard> {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: TsuzuriColors.scrim.withValues(alpha: 0.56),
-                  borderRadius: TsuzuriRadii.micro,
+                  borderRadius: TsuzuriRadii.xs,
                 ),
                 child: Text(
                   bottomBadge,
@@ -206,7 +206,7 @@ class _MediaCardState extends State<MediaCard> {
                   aspectRatio: widget.aspectRatio,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: TsuzuriRadii.poster,
+                      borderRadius: TsuzuriRadii.lg,
                       border: Border.all(
                         color: scheme.outlineVariant.withValues(alpha: 0.25),
                       ),
@@ -239,9 +239,9 @@ class _MediaCardState extends State<MediaCard> {
             child: Material(
               type: MaterialType.transparency,
               clipBehavior: Clip.antiAlias,
-              borderRadius: TsuzuriRadii.poster,
+              borderRadius: TsuzuriRadii.lg,
               child: InkWell(
-                borderRadius: TsuzuriRadii.poster,
+                borderRadius: TsuzuriRadii.lg,
                 onHighlightChanged: _setPressed,
                 onTap: () {
                   HapticFeedback.selectionClick();

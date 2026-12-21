@@ -8,6 +8,7 @@ import '../../widgets/state_views.dart';
 import 'text_page_model.dart';
 import 'text_reader_panels.dart';
 import 'text_reader_settings.dart';
+import '../../theme/tsuzuri_tokens.dart';
 
 class TextReaderScreen extends ConsumerStatefulWidget {
   const TextReaderScreen({
@@ -339,19 +340,19 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
           child: IgnorePointer(
             ignoring: !_chromeVisible,
             child: AnimatedSlide(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              duration: TsuzuriMotion.medium,
+              curve: TsuzuriMotion.enter,
               offset: _chromeVisible ? Offset.zero : const Offset(0, -1.2),
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 180),
+                duration: TsuzuriMotion.label,
                 opacity: _chromeVisible ? 1 : 0,
                 child: Material(
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: TsuzuriRadii.xl,
                   elevation: 3,
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: TsuzuriRadii.xl,
                       border: Border.all(
                         color: scheme.outlineVariant.withValues(alpha: 0.5),
                       ),
@@ -460,19 +461,19 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
           child: IgnorePointer(
             ignoring: !_chromeVisible,
             child: AnimatedSlide(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              duration: TsuzuriMotion.medium,
+              curve: TsuzuriMotion.enter,
               offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 180),
+                duration: TsuzuriMotion.label,
                 opacity: _chromeVisible ? 1 : 0,
                 child: Material(
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: TsuzuriRadii.xxl,
                   elevation: 3,
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(28),
+                      borderRadius: TsuzuriRadii.xxl,
                       border: Border.all(
                         color: scheme.outlineVariant.withValues(alpha: 0.5),
                       ),
@@ -521,14 +522,14 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
             child: Center(
               child: Material(
                 color: scheme.surfaceContainerHigh.withValues(alpha: 0.88),
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: TsuzuriRadii.pill,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: TsuzuriRadii.pill,
                     border: Border.all(
                       color: scheme.outlineVariant.withValues(alpha: 0.45),
                     ),

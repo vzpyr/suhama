@@ -39,7 +39,7 @@ final themeSettingsProvider =
     );
 
 abstract final class AppTheme {
-  static const Color fallbackSeed = Color(0xFF5B61F6);
+  static const Color fallbackSeed = TsuzuriColors.seed;
   static const String fontFamily = 'GoogleSansFlex';
 
   static ThemeData build(ColorScheme scheme) {
@@ -140,14 +140,14 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         color: scheme.surfaceContainerLow,
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.card),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.xl),
         clipBehavior: Clip.antiAlias,
       ),
       chipTheme: ChipThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
         selectedColor: scheme.secondaryContainer,
         side: BorderSide.none,
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.chip),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.md),
         labelStyle: tunedText.labelLarge?.copyWith(color: scheme.onSurface),
         secondaryLabelStyle: tunedText.labelLarge?.copyWith(
           color: scheme.onSecondaryContainer,
@@ -202,7 +202,7 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.dialog),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.xxl),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -210,7 +210,7 @@ abstract final class AppTheme {
         contentTextStyle: tunedText.bodyMedium?.copyWith(
           color: scheme.onInverseSurface,
         ),
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.snack),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.lg),
       ),
       tabBarTheme: TabBarThemeData(
         dividerColor: Colors.transparent,
@@ -221,7 +221,7 @@ abstract final class AppTheme {
         indicatorSize: TabBarIndicatorSize.tab,
       ),
       listTileTheme: ListTileThemeData(
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.media),
+        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.lg),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       ),
       dividerTheme: DividerThemeData(

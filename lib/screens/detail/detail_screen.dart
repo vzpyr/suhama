@@ -187,13 +187,13 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: TsuzuriRadii.pill,
                     ),
                     child: TabBar(
                       controller: _tabController,
                       indicator: BoxDecoration(
                         color: scheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: TsuzuriRadii.pill,
                       ),
                       indicatorSize: TabBarIndicatorSize.tab,
                       dividerColor: Colors.transparent,
@@ -351,7 +351,7 @@ Future<void> _showCoverSheet(BuildContext context, MediaSummary summary) {
               url: summary.coverUrl,
               fit: BoxFit.cover,
               memCacheWidth: 1080,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: TsuzuriRadii.xl,
             ),
           ),
         ),
@@ -422,7 +422,7 @@ class _HeroBannerHeader extends StatelessWidget {
                             transitionOnUserGestures: true,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                borderRadius: TsuzuriRadii.poster,
+                                borderRadius: TsuzuriRadii.lg,
                                 boxShadow: [
                                   BoxShadow(
                                     color: scheme.shadow.withValues(
@@ -435,7 +435,7 @@ class _HeroBannerHeader extends StatelessWidget {
                               ),
                               child: MediaImage(
                                 url: summary.coverUrl,
-                                borderRadius: TsuzuriRadii.poster,
+                                borderRadius: TsuzuriRadii.lg,
                                 memCacheWidth: 420,
                               ),
                             ),
@@ -443,10 +443,10 @@ class _HeroBannerHeader extends StatelessWidget {
                           Material(
                             type: MaterialType.transparency,
                             clipBehavior: Clip.antiAlias,
-                            borderRadius: TsuzuriRadii.poster,
+                            borderRadius: TsuzuriRadii.lg,
                             child: InkWell(
                               key: const ValueKey('detail_cover'),
-                              borderRadius: TsuzuriRadii.poster,
+                              borderRadius: TsuzuriRadii.lg,
                               onTap: () => _showCoverSheet(context, summary),
                               child: const SizedBox.expand(),
                             ),
@@ -494,7 +494,7 @@ class _HeroBannerHeader extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: scheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: TsuzuriRadii.pill,
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -525,7 +525,7 @@ class _HeroBannerHeader extends StatelessWidget {
                               color: scheme.surfaceContainerHigh.withValues(
                                 alpha: 0.92,
                               ),
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: TsuzuriRadii.pill,
                             ),
                             child: Text(
                               chip,

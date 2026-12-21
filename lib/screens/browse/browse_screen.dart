@@ -15,6 +15,7 @@ import '../../widgets/media_carousel.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/tsuzuri_search_field.dart';
 import '../detail/detail_screen.dart';
+import '../../theme/tsuzuri_tokens.dart';
 
 class BrowseScreen extends ConsumerStatefulWidget {
   const BrowseScreen({
@@ -152,7 +153,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: TsuzuriRadii.pill,
                   ),
                   child: Text(
                     widget.domain.catalogAttribution,
@@ -411,7 +412,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: TsuzuriRadii.lg,
               ),
               child: Row(
                 children: [

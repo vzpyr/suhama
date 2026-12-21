@@ -8,6 +8,7 @@ import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
 import 'character_sheet.dart';
 import 'detail_screen.dart';
+import '../../theme/tsuzuri_tokens.dart';
 
 class DetailDetailsTab extends StatefulWidget {
   const DetailDetailsTab({super.key, required this.detail});
@@ -71,8 +72,8 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                   Text('Synopsis', style: text.titleMedium),
                   const SizedBox(height: 10),
                   AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
+                    duration: TsuzuriMotion.medium,
+                    curve: TsuzuriMotion.enter,
                     alignment: Alignment.topLeft,
                     child: Text(
                       cleanedSynopsis,
@@ -197,7 +198,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                     ),
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: TsuzuriRadii.pill,
                     ),
                     child: Text(
                       genre,
@@ -423,7 +424,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                       ),
                       decoration: BoxDecoration(
                         color: scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: TsuzuriRadii.pill,
                       ),
                       child: Text(
                         '${tag.rank}%',
@@ -450,7 +451,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                         ),
                         decoration: BoxDecoration(
                           color: scheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: TsuzuriRadii.pill,
                         ),
                         child: Text(
                           tag.category!,
@@ -467,7 +468,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                         ),
                         decoration: BoxDecoration(
                           color: scheme.errorContainer,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: TsuzuriRadii.pill,
                         ),
                         child: Text(
                           'Spoiler',
@@ -652,7 +653,7 @@ class _SectionCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: TsuzuriRadii.xl,
       ),
       child: child,
     );
@@ -675,7 +676,7 @@ class _NextAiringCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: TsuzuriRadii.xl,
       ),
       child: Row(
         children: [
@@ -684,7 +685,7 @@ class _NextAiringCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: scheme.primary.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: TsuzuriRadii.md,
             ),
             child: Icon(
               Icons.schedule_rounded,
@@ -801,7 +802,7 @@ class _StatPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: TsuzuriRadii.lg,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -857,7 +858,7 @@ class _RankingBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: TsuzuriRadii.md,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -902,7 +903,7 @@ class _TagChip extends StatelessWidget {
 
     return Material(
       color: background,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: TsuzuriRadii.md,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -967,7 +968,7 @@ class _LanguagePickerButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: TsuzuriRadii.pill,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1015,7 +1016,7 @@ class _CharacterCard extends StatelessWidget {
       width: 126,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: TsuzuriRadii.lg,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1025,7 +1026,7 @@ class _CharacterCard extends StatelessWidget {
                   url: character.imageUrl,
                   width: 126,
                   height: 150,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: TsuzuriRadii.lg,
                   memCacheWidth: 320,
                 ),
                 if (roleLabel.isNotEmpty)
@@ -1039,7 +1040,7 @@ class _CharacterCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: scheme.surface.withValues(alpha: 0.88),
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: TsuzuriRadii.pill,
                       ),
                       child: Text(
                         roleLabel,
@@ -1067,7 +1068,7 @@ class _CharacterCard extends StatelessWidget {
                     url: voiceActor!.imageUrl,
                     width: 18,
                     height: 18,
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: TsuzuriRadii.xs,
                     memCacheWidth: 64,
                   ),
                   const SizedBox(width: 6),
@@ -1076,9 +1077,8 @@ class _CharacterCard extends StatelessWidget {
                       voiceActor!.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(
+                      style: text.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
-                        fontSize: 11,
                       ),
                     ),
                   ),
@@ -1112,7 +1112,7 @@ class _StaffCard extends StatelessWidget {
             url: member.imageUrl,
             width: 108,
             height: 118,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: TsuzuriRadii.lg,
             memCacheWidth: 280,
           ),
           const SizedBox(height: 8),
@@ -1128,9 +1128,8 @@ class _StaffCard extends StatelessWidget {
               member.role!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: text.bodySmall?.copyWith(
+              style: text.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
-                fontSize: 11,
                 height: 1.2,
               ),
             ),
@@ -1158,7 +1157,7 @@ class _RelationCard extends StatelessWidget {
       width: 126,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: TsuzuriRadii.lg,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1168,7 +1167,7 @@ class _RelationCard extends StatelessWidget {
                   url: relation.summary.coverUrl,
                   width: 126,
                   height: 178,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: TsuzuriRadii.lg,
                   memCacheWidth: 320,
                 ),
                 if (label.isNotEmpty)
@@ -1184,7 +1183,7 @@ class _RelationCard extends StatelessWidget {
                         color: scheme.secondaryContainer.withValues(
                           alpha: 0.94,
                         ),
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: TsuzuriRadii.pill,
                       ),
                       child: Text(
                         label,

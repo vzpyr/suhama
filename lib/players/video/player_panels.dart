@@ -4,6 +4,7 @@ import 'package:media_kit/media_kit.dart';
 import '../../core/models.dart';
 import 'anime4k.dart';
 import 'player_settings.dart';
+import '../../theme/tsuzuri_tokens.dart';
 
 class FloatingPlayerPanel extends StatelessWidget {
   const FloatingPlayerPanel({
@@ -29,16 +30,18 @@ class FloatingPlayerPanel extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
         child: Material(
-          color: const Color(0xE816171C),
+          color: TsuzuriPlayerColors.panelScrim,
           elevation: 8,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: TsuzuriRadii.xxl,
           clipBehavior: Clip.antiAlias,
           child: Container(
             width: width,
             constraints: const BoxConstraints(maxHeight: double.infinity),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+              borderRadius: TsuzuriRadii.xxl,
+              border: Border.all(
+                color: TsuzuriColors.onMedia.withValues(alpha: 0.1),
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.max,
@@ -51,29 +54,37 @@ class FloatingPlayerPanel extends StatelessWidget {
                       Expanded(
                         child: Text(
                           title,
-                          style: text.titleLarge?.copyWith(color: Colors.white),
+                          style: text.titleLarge?.copyWith(
+                            color: TsuzuriColors.onMedia,
+                          ),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Close',
                         onPressed: onClose,
-                        color: Colors.white70,
+                        color: TsuzuriColors.onMedia.withValues(alpha: 0.70),
                         icon: const Icon(Icons.close_rounded),
                       ),
                     ],
                   ),
                 ),
-                Divider(color: Colors.white.withValues(alpha: 0.1), height: 1),
+                Divider(
+                  color: TsuzuriColors.onMedia.withValues(alpha: 0.1),
+                  height: 1,
+                ),
                 Expanded(
                   child: Theme(
                     data: Theme.of(context).copyWith(
                       brightness: Brightness.dark,
                       colorScheme: scheme.copyWith(
                         brightness: Brightness.dark,
-                        onSurface: Colors.white,
-                        onSurfaceVariant: Colors.white70,
-                        surfaceContainerHigh: const Color(0xFF282A33),
-                        surfaceContainerHighest: const Color(0xFF333642),
+                        onSurface: TsuzuriColors.onMedia,
+                        onSurfaceVariant: TsuzuriColors.onMedia.withValues(
+                          alpha: 0.70,
+                        ),
+                        surfaceContainerHigh: TsuzuriPlayerColors.panelSurface,
+                        surfaceContainerHighest:
+                            TsuzuriPlayerColors.panelSurfaceHigh,
                       ),
                     ),
                     child: child,
@@ -161,7 +172,7 @@ class PlayerSettingsPanel extends StatelessWidget {
                 ),
               Text(
                 _formatSpeed(settings.playbackSpeed),
-                style: text.labelLarge?.copyWith(color: Colors.white),
+                style: text.labelLarge?.copyWith(color: TsuzuriColors.onMedia),
               ),
             ],
           ),
@@ -187,7 +198,7 @@ class PlayerSettingsPanel extends StatelessWidget {
               ),
               Text(
                 '${settings.doubleTapSeekSeconds} s',
-                style: text.labelLarge?.copyWith(color: Colors.white),
+                style: text.labelLarge?.copyWith(color: TsuzuriColors.onMedia),
               ),
             ],
           ),
@@ -218,7 +229,7 @@ class PlayerSettingsPanel extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: TsuzuriRadii.pill,
                   ),
                   child: Text(
                     'Active',
@@ -232,7 +243,9 @@ class PlayerSettingsPanel extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Switches Android decoding to mediacodec-copy so GLSL shaders can run. Higher presets use more battery.',
-            style: text.bodySmall?.copyWith(color: Colors.white60),
+            style: text.bodySmall?.copyWith(
+              color: TsuzuriColors.onMedia.withValues(alpha: 0.60),
+            ),
           ),
           const SizedBox(height: 10),
           for (final Anime4kPreset preset in Anime4kPreset.values) ...[
@@ -428,12 +441,19 @@ class PlayerSubtitlePanel extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              const Expanded(
-                child: Text('Size', style: TextStyle(color: Colors.white)),
+              Expanded(
+                child: Text(
+                  'Size',
+                  style: text.bodyMedium?.copyWith(
+                    color: TsuzuriColors.onMedia,
+                  ),
+                ),
               ),
               Text(
                 '${(settings.subtitleScale * 100).round()}%',
-                style: const TextStyle(color: Colors.white70),
+                style: text.bodySmall?.copyWith(
+                  color: TsuzuriColors.onMedia.withValues(alpha: 0.70),
+                ),
               ),
             ],
           ),
@@ -447,15 +467,19 @@ class PlayerSubtitlePanel extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Bottom offset',
-                  style: TextStyle(color: Colors.white),
+                  style: text.bodyMedium?.copyWith(
+                    color: TsuzuriColors.onMedia,
+                  ),
                 ),
               ),
               Text(
                 '${settings.subtitleBottomOffset.round()} dp',
-                style: const TextStyle(color: Colors.white70),
+                style: text.bodySmall?.copyWith(
+                  color: TsuzuriColors.onMedia.withValues(alpha: 0.70),
+                ),
               ),
             ],
           ),
@@ -469,7 +493,7 @@ class PlayerSubtitlePanel extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Text color',
-            style: text.bodyMedium?.copyWith(color: Colors.white),
+            style: text.bodyMedium?.copyWith(color: TsuzuriColors.onMedia),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -485,7 +509,9 @@ class PlayerSubtitlePanel extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: preset.color,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white24),
+                      border: Border.all(
+                        color: TsuzuriColors.onMedia.withValues(alpha: 0.24),
+                      ),
                     ),
                   ),
                   label: Text(preset.label),
@@ -593,8 +619,8 @@ class _SelectableRow extends StatelessWidget {
     return Material(
       color: selected
           ? scheme.primaryContainer.withValues(alpha: 0.28)
-          : Colors.white.withValues(alpha: 0.06),
-      borderRadius: BorderRadius.circular(18),
+          : TsuzuriColors.onMedia.withValues(alpha: 0.06),
+      borderRadius: TsuzuriRadii.lg,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -610,7 +636,9 @@ class _SelectableRow extends StatelessWidget {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall?.copyWith(color: Colors.white),
+                      style: text.titleSmall?.copyWith(
+                        color: TsuzuriColors.onMedia,
+                      ),
                     ),
                     if (cleanSubtitle.isNotEmpty) ...[
                       const SizedBox(height: 2),
@@ -618,7 +646,9 @@ class _SelectableRow extends StatelessWidget {
                         cleanSubtitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: Colors.white60),
+                        style: text.bodySmall?.copyWith(
+                          color: TsuzuriColors.onMedia.withValues(alpha: 0.60),
+                        ),
                       ),
                     ],
                   ],
@@ -658,8 +688,8 @@ class _ActionRow extends StatelessWidget {
     final TextTheme text = Theme.of(context).textTheme;
 
     return Material(
-      color: Colors.white.withValues(alpha: 0.07),
-      borderRadius: BorderRadius.circular(18),
+      color: TsuzuriColors.onMedia.withValues(alpha: 0.07),
+      borderRadius: TsuzuriRadii.lg,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -672,9 +702,9 @@ class _ActionRow extends StatelessWidget {
                 height: 38,
                 decoration: BoxDecoration(
                   color: scheme.secondaryContainer.withValues(alpha: 0.28),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: TsuzuriRadii.sm,
                 ),
-                child: Icon(icon, size: 20, color: Colors.white),
+                child: Icon(icon, size: 20, color: TsuzuriColors.onMedia),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -683,12 +713,16 @@ class _ActionRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: text.titleSmall?.copyWith(color: Colors.white),
+                      style: text.titleSmall?.copyWith(
+                        color: TsuzuriColors.onMedia,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: text.bodySmall?.copyWith(color: Colors.white60),
+                      style: text.bodySmall?.copyWith(
+                        color: TsuzuriColors.onMedia.withValues(alpha: 0.60),
+                      ),
                     ),
                   ],
                 ),

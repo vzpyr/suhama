@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/tsuzuri_tokens.dart';
+
 class MediaImage extends StatelessWidget {
   const MediaImage({
     super.key,
@@ -41,9 +43,9 @@ class MediaImage extends StatelessWidget {
         width: width,
         height: height,
         memCacheWidth: safeCacheWidth,
-        fadeInDuration: const Duration(milliseconds: 220),
-        fadeOutDuration: const Duration(milliseconds: 140),
-        fadeInCurve: Curves.easeOutCubic,
+        fadeInDuration: TsuzuriMotion.medium,
+        fadeOutDuration: TsuzuriMotion.fast,
+        fadeInCurve: TsuzuriMotion.enter,
         placeholder: (context, _) => _Placeholder(
           color: scheme.surfaceContainerHighest,
           iconColor: scheme.onSurfaceVariant.withValues(alpha: 0.25),

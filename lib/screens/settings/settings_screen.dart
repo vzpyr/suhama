@@ -226,7 +226,7 @@ class _SettingsGroup extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: TsuzuriRadii.card,
+      borderRadius: TsuzuriRadii.xl,
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
     );
@@ -325,7 +325,7 @@ class _LeadingIconBadge extends StatelessWidget {
       height: TsuzuriSizes.badge,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: TsuzuriRadii.badge,
+        borderRadius: TsuzuriRadii.md,
       ),
       child: Icon(icon, size: TsuzuriSizes.icon, color: foreground),
     );

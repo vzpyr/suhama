@@ -82,13 +82,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: TsuzuriRadii.pill,
                 ),
                 child: TabBar(
                   controller: _tabController,
                   indicator: BoxDecoration(
                     color: scheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: TsuzuriRadii.pill,
                   ),
                   indicatorSize: TabBarIndicatorSize.tab,
                   dividerColor: Colors.transparent,
@@ -174,7 +174,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: TsuzuriRadii.md,
                         ),
                         child: Row(
                           children: [
@@ -216,9 +216,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           ),
           SliverToBoxAdapter(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 320),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
+              duration: TsuzuriMotion.slide,
+              switchInCurve: TsuzuriMotion.enter,
+              switchOutCurve: TsuzuriMotion.exit,
               layoutBuilder:
                   (Widget? currentChild, List<Widget> previousChildren) =>
                       Stack(
@@ -434,7 +434,7 @@ class _ViewModeSwitcher extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surfaceContainerHigh,
-      borderRadius: TsuzuriRadii.chip,
+      borderRadius: TsuzuriRadii.md,
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(3),
@@ -452,7 +452,7 @@ class _ViewModeSwitcher extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: scheme.secondaryContainer,
-                  borderRadius: TsuzuriRadii.switcher,
+                  borderRadius: TsuzuriRadii.sm,
                 ),
               ),
             ),
@@ -463,7 +463,7 @@ class _ViewModeSwitcher extends StatelessWidget {
                   Tooltip(
                     message: mode.tooltip,
                     child: InkWell(
-                      borderRadius: TsuzuriRadii.switcher,
+                      borderRadius: TsuzuriRadii.sm,
                       onTap: () {
                         if (mode != selected) {
                           onChanged(mode);
@@ -547,7 +547,7 @@ class _LibraryListTile extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: TsuzuriRadii.xl,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -564,7 +564,7 @@ class _LibraryListTile extends StatelessWidget {
                   width: 62,
                   height: 88,
                   memCacheWidth: 186,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: TsuzuriRadii.md,
                 ),
               ),
               const SizedBox(width: 14),
@@ -625,7 +625,7 @@ class _LibraryChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: TsuzuriRadii.pill,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

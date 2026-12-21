@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'anime4k.dart';
+import '../../theme/tsuzuri_tokens.dart';
 
 enum PlayerFitMode {
   fit,
@@ -55,9 +56,9 @@ enum SubtitleColorPreset {
   };
 
   Color get color => switch (this) {
-    SubtitleColorPreset.white => const Color(0xFFFFFFFF),
-    SubtitleColorPreset.yellow => const Color(0xFFFFE566),
-    SubtitleColorPreset.cyan => const Color(0xFF7CE8FF),
+    SubtitleColorPreset.white => TsuzuriPlayerColors.subtitleWhite,
+    SubtitleColorPreset.yellow => TsuzuriPlayerColors.subtitleYellow,
+    SubtitleColorPreset.cyan => TsuzuriPlayerColors.subtitleCyan,
   };
 
   static SubtitleColorPreset fromName(String? value) {
