@@ -560,8 +560,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   IgnorePointer(
                     child: AnimatedOpacity(
                       opacity: _controlsVisible ? 1 : 0,
-                      duration: Durations.medium1,
-                      curve: Easing.emphasizedDecelerate,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
                       child: ColoredBox(
                         color: Colors.black.withValues(alpha: 0.42),
                       ),
@@ -635,8 +635,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                     ignoring: !_controlsVisible,
                     child: AnimatedOpacity(
                       opacity: _controlsVisible ? 1 : 0,
-                      duration: Durations.medium1,
-                      curve: Easing.emphasizedDecelerate,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
                       child: _buildControlsOverlay(
                         context,
                         scheme: scheme,

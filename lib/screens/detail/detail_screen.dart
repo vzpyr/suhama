@@ -415,7 +415,6 @@ class _HeroBannerHeader extends StatelessWidget {
                     onTap: () => _showCoverSheet(context, summary),
                     child: Hero(
                       tag: summary.heroTag,
-                      transitionOnUserGestures: true,
                       child: Container(
                         width: 112,
                         decoration: BoxDecoration(

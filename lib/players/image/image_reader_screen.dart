@@ -765,11 +765,11 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           child: IgnorePointer(
             ignoring: !_chromeVisible,
             child: AnimatedSlide(
-              duration: Durations.medium1,
-              curve: Easing.emphasizedDecelerate,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
               offset: _chromeVisible ? Offset.zero : const Offset(0, -1.2),
               child: AnimatedOpacity(
-                duration: Durations.short4,
+                duration: const Duration(milliseconds: 180),
                 opacity: _chromeVisible ? 1 : 0,
                 child: Material(
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
@@ -889,11 +889,11 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           child: IgnorePointer(
             ignoring: !_chromeVisible,
             child: AnimatedSlide(
-              duration: Durations.medium1,
-              curve: Easing.emphasizedDecelerate,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
               offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
               child: AnimatedOpacity(
-                duration: Durations.short4,
+                duration: const Duration(milliseconds: 180),
                 opacity: _chromeVisible ? 1 : 0,
                 child: Material(
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
@@ -1112,12 +1112,14 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
   void initState() {
     super.initState();
     _animationController =
-        AnimationController(vsync: this, duration: Durations.medium1)
-          ..addListener(() {
-            if (_animation != null) {
-              _controller.value = _animation!.value;
-            }
-          });
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 220),
+        )..addListener(() {
+          if (_animation != null) {
+            _controller.value = _animation!.value;
+          }
+        });
     _controller.addListener(_handleTransformChange);
   }
 
@@ -1162,10 +1164,7 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
 
   void _animateTo(Matrix4 target) {
     _animation = Matrix4Tween(begin: _controller.value, end: target).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Easing.emphasizedDecelerate,
-      ),
+      CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic),
     );
     _animationController
       ..reset()

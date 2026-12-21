@@ -41,9 +41,9 @@ class MediaImage extends StatelessWidget {
         width: width,
         height: height,
         memCacheWidth: safeCacheWidth,
-        fadeInDuration: Durations.medium1,
-        fadeOutDuration: Durations.short4,
-        fadeInCurve: Easing.standard,
+        fadeInDuration: const Duration(milliseconds: 220),
+        fadeOutDuration: const Duration(milliseconds: 140),
+        fadeInCurve: Curves.easeOutCubic,
         placeholder: (context, _) => _Placeholder(
           color: scheme.surfaceContainerHighest,
           iconColor: scheme.onSurfaceVariant.withValues(alpha: 0.25),

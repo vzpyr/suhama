@@ -71,8 +71,8 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                   Text('Synopsis', style: text.titleMedium),
                   const SizedBox(height: 10),
                   AnimatedSize(
-                    duration: Durations.medium1,
-                    curve: Easing.emphasizedDecelerate,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
                     alignment: Alignment.topLeft,
                     child: Text(
                       cleanedSynopsis,

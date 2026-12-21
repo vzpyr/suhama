@@ -89,11 +89,7 @@ class _MediaCardState extends State<MediaCard> {
         fit: StackFit.expand,
         children: [
           widget.enableHero
-              ? Hero(
-                  tag: widget.item.heroTag,
-                  transitionOnUserGestures: true,
-                  child: imageWidget,
-                )
+              ? Hero(tag: widget.item.heroTag, child: imageWidget)
               : imageWidget,
           if (bottomBadge.isNotEmpty)
             Positioned(
@@ -202,8 +198,8 @@ class _MediaCardState extends State<MediaCard> {
         },
         child: AnimatedScale(
           scale: _pressed ? 0.96 : 1,
-          duration: Durations.short3,
-          curve: _pressed ? Easing.emphasizedAccelerate : Curves.easeOutBack,
+          duration: const Duration(milliseconds: 160),
+          curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,

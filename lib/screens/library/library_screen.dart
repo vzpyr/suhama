@@ -215,9 +215,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           ),
           SliverToBoxAdapter(
             child: AnimatedSwitcher(
-              duration: Durations.medium4,
-              switchInCurve: Easing.emphasizedDecelerate,
-              switchOutCurve: Easing.emphasizedAccelerate,
+              duration: const Duration(milliseconds: 320),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
               layoutBuilder:
                   (Widget? currentChild, List<Widget> previousChildren) =>
                       Stack(
@@ -226,7 +226,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       ),
               transitionBuilder: (Widget child, Animation<double> animation) {
                 final Animation<Offset> slide = Tween<Offset>(
-                  begin: Offset(0.18 * _slideDirection, 0),
+                  begin: Offset(0.14 * _slideDirection, 0),
                   end: Offset.zero,
                 ).animate(animation);
                 return FadeTransition(
@@ -363,7 +363,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           item: entry.toMediaSummary(),
           width: cardWidth,
           aspectRatio: aspectRatio,
-          enableHero: true,
+          enableHero: false,
           onTap: () => _openEntry(entry),
         );
       },
@@ -404,7 +404,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               for (final LibraryEntry entry in group.value)
                 entry.toMediaSummary(),
             ],
-            enableHero: true,
+            enableHero: false,
             onItemTap: (MediaSummary summary) {
               final LibraryEntry? entry =
                   byKey[libraryEntryKey(
@@ -440,8 +440,8 @@ class _ViewModeSwitcher extends StatelessWidget {
       child: Stack(
         children: [
           AnimatedPositioned(
-            duration: Durations.short4,
-            curve: Easing.emphasizedDecelerate,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
             left: LibraryViewMode.values.indexOf(selected) * 38.0,
             top: 0,
             width: 38,
@@ -555,16 +555,12 @@ class _LibraryListTile extends StatelessWidget {
               SizedBox(
                 width: 62,
                 height: 88,
-                child: Hero(
-                  tag: entry.toMediaSummary().heroTag,
-                  transitionOnUserGestures: true,
-                  child: MediaImage(
-                    url: entry.coverUrl,
-                    width: 62,
-                    height: 88,
-                    memCacheWidth: 186,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                child: MediaImage(
+                  url: entry.coverUrl,
+                  width: 62,
+                  height: 88,
+                  memCacheWidth: 186,
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
               const SizedBox(width: 14),

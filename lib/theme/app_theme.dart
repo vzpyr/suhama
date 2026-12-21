@@ -1,5 +1,3 @@
-import 'app_page_transitions.dart';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -97,17 +95,7 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: scheme.surface,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android:
-              ExpressivePredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.iOS: ExpressivePredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.fuchsia:
-              ExpressivePredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.linux:
-              ExpressivePredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.macOS:
-              ExpressivePredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.windows:
-              ExpressivePredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
         },
       ),
       appBarTheme: AppBarTheme(
@@ -231,7 +219,6 @@ abstract final class AppTheme {
         labelStyle: tunedText.labelLarge?.copyWith(fontWeight: FontWeight.w700),
         unselectedLabelStyle: tunedText.labelLarge,
         indicatorSize: TabBarIndicatorSize.tab,
-        indicatorAnimation: TabIndicatorAnimation.elastic,
       ),
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
