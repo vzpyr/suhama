@@ -60,9 +60,7 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
   @override
   void initState() {
     super.initState();
-    _sources = widget.sources.isEmpty
-        ? generateSampleTextSources(chapterLabel: widget.chapterLabel)
-        : List<ReaderTextSource>.from(widget.sources);
+    _sources = List<ReaderTextSource>.from(widget.sources);
     _activeSourceIndex = _sources.isEmpty
         ? 0
         : widget.initialSourceIndex.clamp(0, _sources.length - 1);

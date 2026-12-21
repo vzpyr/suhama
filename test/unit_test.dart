@@ -316,32 +316,5 @@ void main() {
       );
       expect(buildTextSpreads(pageCount: 0, twoColumns: true), isEmpty);
     });
-
-    test('generates deterministic english and arabic sample sources', () {
-      final List<ReaderTextSource> first = generateSampleTextSources(
-        chapterLabel: 'Prologue',
-      );
-      final List<ReaderTextSource> second = generateSampleTextSources(
-        chapterLabel: 'Prologue',
-      );
-      expect(first.length, 2);
-      expect(first[0].label, 'Prologue');
-      expect(first[0].description, 'Offline sample text');
-      expect(first[1].label, 'Arabic sample');
-      expect(first[1].description, 'Offline RTL sample');
-      expect(first[0].content, second[0].content);
-      expect(first[1].content, second[1].content);
-      final int englishWords = RegExp(r'\S+')
-          .allMatches(first[0].content)
-          .length;
-      final int arabicWords = RegExp(r'\S+')
-          .allMatches(first[1].content)
-          .length;
-      expect(englishWords, greaterThanOrEqualTo(1500));
-      expect(arabicWords, greaterThanOrEqualTo(300));
-      expect(first[0].content.contains('\n\n'), isTrue);
-      expect(first[1].content.contains('\n\n'), isTrue);
-      expect(RegExp(r'[\u0600-\u06FF]').hasMatch(first[1].content), isTrue);
-    });
   });
 }

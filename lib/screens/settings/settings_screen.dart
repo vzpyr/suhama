@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/config.dart';
 import '../../theme/tsuzuri_tokens.dart';
 import 'appearance_screen.dart';
-import 'player_reader_test_screen.dart';
 import 'settings_widgets.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -38,25 +37,6 @@ class SettingsScreen extends ConsumerWidget {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const AppearanceScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: TsuzuriSpacing.xxl),
-          const SettingsSectionHeader(title: 'Testing'),
-          SettingsGroup(
-            children: [
-              SettingsRow(
-                icon: Icons.science_outlined,
-                title: 'Player and reader tests',
-                subtitle: 'Try the player and readers with sample content',
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const PlayerReaderTestScreen(),
                     ),
                   );
                 },

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsuzuri/players/text/text_page_model.dart';
 import 'package:tsuzuri/players/text/text_reader_screen.dart';
 
 void main() {
@@ -36,10 +37,18 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final String content = List<String>.filled(
+      120,
+      'The quick brown fox jumps over the lazy dog near the quiet harbor.',
+    ).join('\n\n');
     await tester.pumpWidget(
-      const ProviderScope(
+      ProviderScope(
         child: MaterialApp(
-          home: TextReaderScreen(title: 'Test', chapterLabel: 'Chapter 1'),
+          home: TextReaderScreen(
+            title: 'Test',
+            chapterLabel: 'Chapter 1',
+            sources: [ReaderTextSource(label: 'Chapter 1', content: content)],
+          ),
         ),
       ),
     );

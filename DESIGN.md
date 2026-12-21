@@ -149,7 +149,6 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Segmented controls full width inside the group with matching token padding.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
 - Main `SettingsScreen` has an `Appearance` section with a `Theme and color` row that pushes `AppearanceScreen`; theme mode, dynamic color, palette color, custom color, and palette style live on `AppearanceScreen`.
-- Player/reader demo rows live on `PlayerReaderTestScreen` behind a `Testing` → `Player and reader tests` row in `SettingsScreen`; labels explicitly say `Test ...` because they use sample content.
 - Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled and visibly locked while dynamic color is on.
 
 ### Detail
@@ -172,7 +171,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Floating player panels: radius `xxl`, background `TsuzuriPlayerColors.panelScrim`, border `onMedia` 10% alpha, and a self-contained dark theme from `TsuzuriPlayerColors.panelScheme` + `AppTheme.build`, never the outer app light/dark scheme. Player sliders everywhere use `TsuzuriPlayerColors.sliderTheme` so tracks and thumbs stay readable on video and dark panels. Player panels animate in and out with an `AnimatedSwitcher` fade plus right-side slide using `TsuzuriMotion.medium` + `enter`/`exit`; panel contents must be built below the player theme (`Builder` in `playerPanelTheme` scope), never with the outer app theme.
 - Subtitles use `TsuzuriPlayerColors.subtitleWhite/Yellow/Cyan`; subtitle font scaling stays inline in `video_player_screen.dart` because it is rendering geometry.
 - Text reader palettes use only `TsuzuriReaderColors` and `ColorScheme.surface/onSurface` for `auto`.
-- Manga reader sample pages and painter output use only `TsuzuriReaderColors` and `TsuzuriRadii.rXxl`/`rPill`.
+- Manga reader painter output uses only `TsuzuriReaderColors` and `TsuzuriRadii.rXxl`/`rPill`.
 
 ## 4. Enforcement workflow
 

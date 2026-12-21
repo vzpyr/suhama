@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../../widgets/expressive_loader.dart';
 import '../../widgets/state_views.dart';
 import 'image_page_model.dart';
 import 'image_reader_panels.dart';
@@ -34,8 +33,6 @@ class ImageReaderScreen extends ConsumerStatefulWidget {
 class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   late List<ReaderChapterSource> _sources;
   late int _activeSourceIndex;
-  bool _loadingSamples = false;
-  String? _sampleError;
   bool _chromeVisible = true;
   int _currentPageIndex = 0;
   bool _isZoomed = false;
@@ -85,10 +82,6 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       imageReaderSettingsProvider,
     );
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
-
-    if (_sources.isEmpty) {
-      _loadSamplePages();
-    }
   }
 
   @override
@@ -97,42 +90,6 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     _pageController.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadSamplePages() async {
-    setState(() {
-      _loadingSamples = true;
-      _sampleError = null;
-    });
-    try {
-      final List<MangaPageSource> samplePages =
-          await generateSampleMangaPages();
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _sources = [
-          ReaderChapterSource(
-            label: widget.chapterLabel,
-            description: 'Offline sample pages',
-            pages: samplePages,
-          ),
-        ];
-        _activeSourceIndex = 0;
-        _currentPageIndex = 0;
-        _loadingSamples = false;
-        _resetSourceCaches();
-        _seedKnownAspectRatios();
-      });
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _loadingSamples = false;
-        _sampleError = 'Could not generate sample pages: $error';
-      });
-    }
   }
 
   void _resetSourceCaches() {
@@ -1016,7 +973,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             doublePageActive ? constraints.maxWidth / 2 : constraints.maxWidth,
           );
 
-          if (!_loadingSamples && pages.isNotEmpty) {
+          if (pages.isNotEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
                 _precacheNearby(_currentPageIndex, settings, cacheWidth);
@@ -1025,14 +982,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           }
 
           Widget body;
-          if (_loadingSamples) {
-            body = const Center(child: ExpressiveLoader(contained: true));
-          } else if (_sampleError != null) {
-            body = ErrorStateView(
-              message: _sampleError!,
-              onRetry: _loadSamplePages,
-            );
-          } else if (pages.isEmpty) {
+          if (pages.isEmpty) {
             body = GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggleChrome,
