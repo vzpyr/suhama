@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../theme/custom_font.dart';
 import '../../theme/tsuzuri_tokens.dart';
 
 enum TextReaderDirection {
@@ -181,6 +182,8 @@ class TextReaderSettings {
     this.twoColumns = true,
     this.showPageCounter = true,
     this.keepScreenOn = true,
+    this.fontId = '',
+    this.fontName = '',
   });
 
   final TextReaderTheme theme;
@@ -193,6 +196,8 @@ class TextReaderSettings {
   final bool twoColumns;
   final bool showPageCounter;
   final bool keepScreenOn;
+  final String fontId;
+  final String fontName;
 
   TextReaderSettings copyWith({
     TextReaderTheme? theme,
@@ -205,6 +210,8 @@ class TextReaderSettings {
     bool? twoColumns,
     bool? showPageCounter,
     bool? keepScreenOn,
+    String? fontId,
+    String? fontName,
   }) {
     return TextReaderSettings(
       theme: theme ?? this.theme,
@@ -217,6 +224,8 @@ class TextReaderSettings {
       twoColumns: twoColumns ?? this.twoColumns,
       showPageCounter: showPageCounter ?? this.showPageCounter,
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+      fontId: fontId ?? this.fontId,
+      fontName: fontName ?? this.fontName,
     );
   }
 }
@@ -232,6 +241,8 @@ class TextReaderSettingsNotifier extends Notifier<TextReaderSettings> {
   static const String _keyTwoColumns = 'text_reader_two_columns';
   static const String _keyShowPageCounter = 'text_reader_show_page_counter';
   static const String _keyKeepScreenOn = 'text_reader_keep_screen_on';
+  static const String _keyFontId = 'text_reader_font_id';
+  static const String _keyFontName = 'text_reader_font_name';
 
   @override
   TextReaderSettings build() {
@@ -241,7 +252,9 @@ class TextReaderSettingsNotifier extends Notifier<TextReaderSettings> {
 
   Future<void> _load() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    state = TextReaderSettings(
+    final String fontId = prefs.getString(_keyFontId) ?? '';
+    final String fontName = prefs.getString(_keyFontName) ?? '';
+    TextReaderSettings settings = TextReaderSettings(
       theme: TextReaderTheme.fromName(prefs.getString(_keyTheme)),
       direction: TextReaderDirection.fromName(prefs.getString(_keyDirection)),
       layoutMode: TextReaderLayoutMode.fromName(
@@ -260,7 +273,19 @@ class TextReaderSettingsNotifier extends Notifier<TextReaderSettings> {
       twoColumns: prefs.getBool(_keyTwoColumns) ?? true,
       showPageCounter: prefs.getBool(_keyShowPageCounter) ?? true,
       keepScreenOn: prefs.getBool(_keyKeepScreenOn) ?? true,
+      fontId: fontId,
+      fontName: fontName,
     );
+    if (fontId.isNotEmpty) {
+      try {
+        await ref.read(customFontServiceProvider).loadFont(fontId);
+      } catch (_) {
+        settings = settings.copyWith(fontId: '', fontName: '');
+        await prefs.remove(_keyFontId);
+        await prefs.remove(_keyFontName);
+      }
+    }
+    state = settings;
   }
 
   Future<void> setTheme(TextReaderTheme theme) async {
@@ -324,6 +349,18 @@ class TextReaderSettingsNotifier extends Notifier<TextReaderSettings> {
     state = state.copyWith(keepScreenOn: keepScreenOn);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyKeepScreenOn, keepScreenOn);
+  }
+
+  Future<void> setFont(String fontId, String fontName) async {
+    state = state.copyWith(fontId: fontId, fontName: fontName);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (fontId.isEmpty) {
+      await prefs.remove(_keyFontId);
+      await prefs.remove(_keyFontName);
+    } else {
+      await prefs.setString(_keyFontId, fontId);
+      await prefs.setString(_keyFontName, fontName);
+    }
   }
 }
 

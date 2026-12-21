@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../screens/settings/font_picker_screen.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/tsuzuri_tokens.dart';
 import 'text_page_model.dart';
 import 'text_reader_settings.dart';
-import '../../theme/tsuzuri_tokens.dart';
 
 Future<void> showTextReaderSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -40,6 +42,7 @@ class TextReaderSettingsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final TextReaderSettings settings = ref.watch(textReaderSettingsProvider);
+    final ThemeSettings appSettings = ref.watch(themeSettingsProvider);
     final TextReaderSettingsNotifier notifier = ref.read(
       textReaderSettingsProvider.notifier,
     );
@@ -143,6 +146,25 @@ class TextReaderSettingsSheet extends ConsumerWidget {
                         onSelected: (_) => notifier.setTextAlign(alignment),
                       ),
                   ],
+                ),
+                const SizedBox(height: 18),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Reader font'),
+                  subtitle: Text(
+                    settings.fontId.isEmpty
+                        ? 'App font · ${appSettings.fontName}'
+                        : settings.fontName,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            const FontPickerScreen(mode: FontPickerMode.reader),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

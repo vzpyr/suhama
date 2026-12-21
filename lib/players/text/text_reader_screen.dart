@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../theme/custom_font.dart';
 import '../../widgets/state_views.dart';
 import 'text_page_model.dart';
 import 'text_reader_panels.dart';
@@ -566,7 +567,14 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     final TextReaderPalette palette = settings.theme.resolve(scheme);
     final TextScaler textScaler = MediaQuery.textScalerOf(context);
     final EdgeInsets safePadding = MediaQuery.paddingOf(context);
-    final TextStyle baseStyle = text.bodyLarge ?? const TextStyle();
+    final String? readerFamily = settings.fontId.isEmpty
+        ? null
+        : bunnyFontFamilyKey(settings.fontId);
+    final TextStyle baseStyle = readerFamily == null
+        ? text.bodyLarge ?? const TextStyle()
+        : (text.bodyLarge ?? const TextStyle()).copyWith(
+            fontFamily: readerFamily,
+          );
     final String content = _activeSource?.content ?? '';
 
     return Scaffold(
@@ -602,6 +610,7 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
             settings.textAlign,
             settings.direction,
             palette.foreground,
+            baseStyle.fontFamily,
             textScaler.scale(100),
             columnWidth,
             contentHeight,

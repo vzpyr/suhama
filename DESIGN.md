@@ -175,7 +175,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Player chrome is intentionally always dark in both app themes so overlays stay legible over arbitrary video; app shell screens follow the active light/dark theme.
 - Floating player panels: radius `xxl`, background `TsuzuriPlayerColors.panelScrim`, border `onMedia` 10% alpha, and a self-contained dark theme from `TsuzuriPlayerColors.panelScheme` + `AppTheme.build`, never the outer app light/dark scheme. Player sliders everywhere use `TsuzuriPlayerColors.sliderTheme` so tracks and thumbs stay readable on video and dark panels. Player panels animate in and out with an `AnimatedSwitcher` fade plus right-side slide using `TsuzuriMotion.medium` + `enter`/`exit`; panel contents must be built below the player theme (`Builder` in `playerPanelTheme` scope), never with the outer app theme.
 - Subtitles use `TsuzuriPlayerColors.subtitleWhite/Yellow/Cyan`; subtitle font scaling stays inline in `video_player_screen.dart` because it is rendering geometry.
-- Text reader palettes use only `TsuzuriReaderColors` and `ColorScheme.surface/onSurface` for `auto`.
+- Text reader palettes use only `TsuzuriReaderColors` and `ColorScheme.surface/onSurface` for `auto`. Novel text font is reader-specific: `Reader font` in text reader settings opens `FontPickerScreen` in reader mode, offering the global app font or a Bunny Fonts family persisted under `text_reader_font_id`/`text_reader_font_name`; only the reading canvas applies the reader font.
 - Manga reader painter output uses only `TsuzuriReaderColors` and `TsuzuriRadii.rXxl`/`rPill`.
 
 ## 4. Enforcement workflow

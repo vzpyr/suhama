@@ -5,14 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/formatters.dart';
 import '../../core/network.dart';
 import '../../theme/app_theme.dart';
+import '../../players/text/text_reader_settings.dart';
 import '../../theme/custom_font.dart';
 import '../../theme/tsuzuri_tokens.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/tsuzuri_search_field.dart';
 import 'settings_widgets.dart';
 
+enum FontPickerMode { app, reader }
+
 class FontPickerScreen extends ConsumerStatefulWidget {
-  const FontPickerScreen({super.key});
+  const FontPickerScreen({super.key, this.mode = FontPickerMode.app});
+
+  final FontPickerMode mode;
 
   @override
   ConsumerState<FontPickerScreen> createState() => _FontPickerScreenState();
@@ -40,22 +45,33 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
     setState(() => _query = '');
   }
 
+  bool get _isReader => widget.mode == FontPickerMode.reader;
+
+  String _selectedFontId() {
+    return _isReader
+        ? ref.read(textReaderSettingsProvider).fontId
+        : ref.read(themeSettingsProvider).fontId;
+  }
+
   Future<void> _selectDefault() async {
     if (_loadingFontId != null) {
       return;
     }
     HapticFeedback.selectionClick();
-    await ref
-        .read(themeSettingsProvider.notifier)
-        .setCustomFont('', ThemeSettings.defaultFontName);
+    if (_isReader) {
+      await ref.read(textReaderSettingsProvider.notifier).setFont('', '');
+    } else {
+      await ref
+          .read(themeSettingsProvider.notifier)
+          .setCustomFont('', ThemeSettings.defaultFontName);
+    }
   }
 
   Future<void> _selectFont(BunnyFontInfo font) async {
     if (_loadingFontId != null) {
       return;
     }
-    final ThemeSettings current = ref.read(themeSettingsProvider);
-    if (current.fontId == font.id) {
+    if (_selectedFontId() == font.id) {
       return;
     }
     HapticFeedback.selectionClick();
@@ -65,9 +81,15 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
       if (!mounted) {
         return;
       }
-      await ref
-          .read(themeSettingsProvider.notifier)
-          .setCustomFont(font.id, font.name);
+      if (_isReader) {
+        await ref
+            .read(textReaderSettingsProvider.notifier)
+            .setFont(font.id, font.name);
+      } else {
+        await ref
+            .read(themeSettingsProvider.notifier)
+            .setCustomFont(font.id, font.name);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -87,12 +109,24 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeSettings settings = ref.watch(themeSettingsProvider);
-    final bool isDefaultSelected = settings.fontId.isEmpty;
+    final ThemeSettings appSettings = ref.watch(themeSettingsProvider);
+    final TextReaderSettings readerSettings = ref.watch(
+      textReaderSettingsProvider,
+    );
+    final String selectedFontId = _isReader
+        ? readerSettings.fontId
+        : appSettings.fontId;
+    final String selectedFontName = _isReader
+        ? readerSettings.fontName
+        : appSettings.fontName;
+    final bool isPrimarySelected = selectedFontId.isEmpty;
+    final String primaryFontName = _isReader
+        ? appSettings.fontName
+        : ThemeSettings.defaultFontName;
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Font')),
+      appBar: AppBar(title: Text(_isReader ? 'Reader font' : 'Font')),
       body: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(
@@ -124,32 +158,32 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
               ),
               child: Column(
                 children: [
-                  const SettingsSectionHeader(title: 'Built-in'),
+                  SettingsSectionHeader(title: _isReader ? 'App' : 'Built-in'),
                   SettingsGroup(
                     children: [
                       SettingsRow(
                         icon: Icons.text_fields_rounded,
-                        title: 'Default font',
-                        subtitle: ThemeSettings.defaultFontName,
-                        trailing: isDefaultSelected
+                        title: _isReader ? 'App font' : 'Default font',
+                        subtitle: primaryFontName,
+                        trailing: isPrimarySelected
                             ? Icon(Icons.check_rounded, color: scheme.primary)
                             : null,
                         onTap: _loadingFontId != null ? null : _selectDefault,
                       ),
                     ],
                   ),
-                  if (settings.fontId.isNotEmpty) ...[
+                  if (selectedFontId.isNotEmpty) ...[
                     const SizedBox(height: TsuzuriSpacing.xxl),
                     const SettingsSectionHeader(title: 'Current'),
                     _FontPreviewTile(
-                      key: ValueKey<String>('current_${settings.fontId}'),
+                      key: ValueKey<String>('current_$selectedFontId'),
                       font: BunnyFontInfo(
-                        id: settings.fontId,
-                        name: settings.fontName,
+                        id: selectedFontId,
+                        name: selectedFontName,
                         category: '',
                       ),
                       selected: true,
-                      loading: _loadingFontId == settings.fontId,
+                      loading: _loadingFontId == selectedFontId,
                       onTap: () {},
                     ),
                   ],
@@ -164,7 +198,7 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
           if (_query.isNotEmpty)
             _FontResultsSliver(
               query: _query,
-              selectedFontId: settings.fontId,
+              selectedFontId: selectedFontId,
               loadingFontId: _loadingFontId,
               onSelect: _selectFont,
             ),
