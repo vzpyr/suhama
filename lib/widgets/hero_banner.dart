@@ -28,13 +28,15 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
   late final PageController _controller;
   late final AnimationController _storyController;
   int _currentIndex = 0;
+  int _currentPage = 0;
   bool _pointerDown = false;
 
   @override
   void initState() {
     super.initState();
     final int count = widget.items.take(6).length;
-    _controller = PageController(initialPage: count > 0 ? count * 1000 : 0);
+    _currentPage = count > 0 ? count * 1000 : 0;
+    _controller = PageController(initialPage: _currentPage);
     _storyController = AnimationController(
       vsync: this,
       duration: TsuzuriMotion.story,
@@ -77,8 +79,8 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
       return;
     }
     final int currentPage = _controller.hasClients
-        ? (_controller.page?.round() ?? _controller.initialPage)
-        : _currentIndex;
+        ? (_controller.page?.round() ?? _currentPage)
+        : _currentPage;
     _controller.animateToPage(
       currentPage + 1,
       duration: TsuzuriMotion.slide,
@@ -105,7 +107,10 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
     if (count == 0) {
       return;
     }
-    setState(() => _currentIndex = page % count);
+    setState(() {
+      _currentPage = page;
+      _currentIndex = page % count;
+    });
     _storyController.stop();
     _storyController.value = 0;
     if (!_pointerDown && widget.active) {
@@ -146,11 +151,10 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
                       double delta = 0;
                       if (_controller.position.haveDimensions) {
                         final double page =
-                            _controller.page ??
-                            _controller.initialPage.toDouble();
+                            _controller.page ?? _currentPage.toDouble();
                         delta = (page - index).abs().clamp(0, 1);
                       } else {
-                        delta = index == _controller.initialPage ? 0 : 1;
+                        delta = index == _currentPage ? 0 : 1;
                       }
                       final double scale = 1 - (delta * 0.055);
                       return Transform.scale(scale: scale, child: child);
