@@ -90,15 +90,18 @@ class _AppShellState extends State<AppShell> {
         controller: _pageController,
         physics: const NeverScrollableScrollPhysics(),
         children: [
-          for (final MediaDomain domain in MediaDomain.values)
+          for (int index = 0; index < MediaDomain.values.length; index++)
             _KeepAlivePage(
+              active: index == _selectedIndex,
               child: BrowseScreen(
-                domain: domain,
+                domain: MediaDomain.values[index],
+                active: index == _selectedIndex,
                 onOpenSources: _openSources,
                 onOpenSettings: _openSettings,
               ),
             ),
           _KeepAlivePage(
+            active: _selectedIndex == MediaDomain.values.length,
             child: LibraryScreen(
               onOpenSources: _openSources,
               onOpenSettings: _openSettings,
@@ -116,8 +119,9 @@ class _AppShellState extends State<AppShell> {
 }
 
 class _KeepAlivePage extends StatefulWidget {
-  const _KeepAlivePage({required this.child});
+  const _KeepAlivePage({required this.active, required this.child});
 
+  final bool active;
   final Widget child;
 
   @override
@@ -132,7 +136,7 @@ class _KeepAlivePageState extends State<_KeepAlivePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return widget.child;
+    return TickerMode(enabled: widget.active, child: widget.child);
   }
 }
 

@@ -12,10 +12,12 @@ class HeroBannerCarousel extends StatefulWidget {
     super.key,
     required this.items,
     required this.onItemTap,
+    this.active = true,
   });
 
   final List<MediaSummary> items;
   final ValueChanged<MediaSummary> onItemTap;
+  final bool active;
 
   @override
   State<HeroBannerCarousel> createState() => _HeroBannerCarouselState();
@@ -37,7 +39,24 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
       vsync: this,
       duration: TsuzuriMotion.story,
     )..addStatusListener(_handleStoryStatus);
-    _storyController.forward();
+    if (widget.active) {
+      _storyController.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(HeroBannerCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) {
+      return;
+    }
+    if (!widget.active) {
+      _storyController.stop();
+      return;
+    }
+    if (!_pointerDown && _storyController.value < 1) {
+      _storyController.forward();
+    }
   }
 
   @override
@@ -49,7 +68,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
   }
 
   void _handleStoryStatus(AnimationStatus status) {
-    if (status != AnimationStatus.completed || !mounted) {
+    if (status != AnimationStatus.completed || !mounted || !widget.active) {
       return;
     }
     final int count = widget.items.take(6).length;
@@ -74,7 +93,9 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
 
   void _resumeStory(PointerEvent event) {
     _pointerDown = false;
-    if (!_storyController.isAnimating && _storyController.value < 1) {
+    if (widget.active &&
+        !_storyController.isAnimating &&
+        _storyController.value < 1) {
       _storyController.forward();
     }
   }
@@ -87,7 +108,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
     setState(() => _currentIndex = page % count);
     _storyController.stop();
     _storyController.value = 0;
-    if (!_pointerDown) {
+    if (!_pointerDown && widget.active) {
       _storyController.forward();
     }
   }

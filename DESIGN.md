@@ -162,6 +162,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Snackbars: floating, radius `lg`, `inverseSurface`/`onInverseSurface`.
 - Search/segmented/chips: `pill` or `md`, no default M3 chrome.
 - Chip selection state switches immediately with no select/enable animation, so the previous tag never lingers dark after a filter change.
+- Keep-alive tabs stop tickers and hero story progress while inactive; carousels never auto-advance offscreen.
 
 ### Players and readers
 - Video player canvas is `TsuzuriColors.canvas`; media controls use `TsuzuriColors.onMedia` and alpha variants from token bases only.

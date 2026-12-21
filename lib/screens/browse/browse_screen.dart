@@ -22,11 +22,13 @@ class BrowseScreen extends ConsumerStatefulWidget {
   const BrowseScreen({
     super.key,
     required this.domain,
+    required this.active,
     required this.onOpenSources,
     required this.onOpenSettings,
   });
 
   final MediaDomain domain;
+  final bool active;
   final VoidCallback onOpenSources;
   final VoidCallback onOpenSettings;
 
@@ -249,6 +251,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             child: HeroBannerCarousel(
               items: feed.featured,
               onItemTap: _openDetail,
+              active: widget.active,
             ),
           ),
         ),
