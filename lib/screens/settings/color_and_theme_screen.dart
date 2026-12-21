@@ -10,8 +10,6 @@ class ColorAndThemeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final ThemeSettings settings = ref.watch(themeSettingsProvider);
     final bool dynamicColor = settings.useDynamicColor;
 
@@ -30,8 +28,6 @@ class ColorAndThemeScreen extends ConsumerWidget {
             children: [
               SettingsRow(
                 icon: Icons.palette_outlined,
-                badgeBackground: scheme.primaryContainer,
-                badgeForeground: scheme.onPrimaryContainer,
                 title: 'Dynamic color',
                 subtitle: 'Use wallpaper colors when supported',
                 trailing: Switch(

@@ -146,7 +146,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 
 ### Settings
 - Grouped cards: `Material` with `surfaceContainerLow`, radius `xl`, clipped anti-alias, no elevation.
-- Rows: horizontal 16, vertical 14 (`TsuzuriSizes.rowVerticalPadding`), leading badge 40 with radius `md` and `TsuzuriSizes.icon`, title `titleMedium`, subtitle `bodySmall` with `onSurfaceVariant`, trailing icon with `IconTheme` size from tokens, tap via `InkWell`.
+- Rows: horizontal 16, vertical 14 (`TsuzuriSizes.rowVerticalPadding`), leading badge 40 with radius `md` and `TsuzuriSizes.icon`, title `titleMedium`, subtitle `bodySmall` with `onSurfaceVariant`, trailing icon with `IconTheme` size from tokens, tap via `InkWell`. All settings rows use the default neutral badge (`surfaceContainerHigh`/`onSurfaceVariant`); never tint individual row badges differently.
 - Dividers: indent 70, end indent 16, standard `Divider`.
 - Segmented controls full width inside the group with matching token padding.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.

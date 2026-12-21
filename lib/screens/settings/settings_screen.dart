@@ -13,7 +13,6 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     final ThemeSettings settings = ref.watch(themeSettingsProvider);
 
     return Scaffold(
@@ -31,8 +30,6 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               SettingsRow(
                 icon: Icons.palette_outlined,
-                badgeBackground: scheme.primaryContainer,
-                badgeForeground: scheme.onPrimaryContainer,
                 title: 'Color and theme',
                 subtitle: 'Theme mode, dynamic color, and palette',
                 trailing: const Icon(Icons.chevron_right_rounded),
