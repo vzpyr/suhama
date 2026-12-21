@@ -42,6 +42,8 @@ FORBIDDEN outside `lib/theme/tsuzuri_tokens.dart`:
 
 `Colors.transparent` is permitted only for neutral elevation/tint/divider/shadow clearing.
 
+Dynamic color MUST go through `TsuzuriDynamicColorBuilder` (`lib/theme/tsuzuri_dynamic_color.dart`), which builds every `ColorScheme` role directly from the OS tonal palettes, including `surfaceContainer*` and fixed roles. Do not use `dynamic_color`'s `DynamicColorBuilder`/`toColorScheme()`, because it regenerates modern roles from `ColorScheme.fromSeed()` and reintroduces hue (teal-tinted surfaces) when the OS palette is monochrome. When the OS accent palettes have chroma below 4, the builder uses the monochrome variant so the scheme stays truly grayscale.
+
 ### 2.2 Shape and radii
 
 Only `TsuzuriRadii` values are legal: `xs` (8), `sm` (12), `md` (16), `lg` (20), `xl` (24), `xxl` (28), `pill` (999), and `sheet` (top 28). Painters use `TsuzuriRadii.rXs` through `rPill`.

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/config.dart';
 import 'screens/shell/app_shell.dart';
 import 'theme/app_theme.dart';
+import 'theme/tsuzuri_dynamic_color.dart';
 
 class TsuzuriApp extends ConsumerWidget {
   const TsuzuriApp({super.key});
@@ -14,7 +15,7 @@ class TsuzuriApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeSettings themeSettings = ref.watch(themeSettingsProvider);
 
-    return DynamicColorBuilder(
+    return TsuzuriDynamicColorBuilder(
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
         final ColorScheme lightScheme =
             (themeSettings.useDynamicColor && lightDynamic != null)
