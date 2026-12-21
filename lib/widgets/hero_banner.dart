@@ -21,20 +21,75 @@ class HeroBannerCarousel extends StatefulWidget {
   State<HeroBannerCarousel> createState() => _HeroBannerCarouselState();
 }
 
-class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
+class _HeroBannerCarouselState extends State<HeroBannerCarousel>
+    with SingleTickerProviderStateMixin {
   late final PageController _controller;
+  late final AnimationController _storyController;
   int _currentIndex = 0;
+  bool _pointerDown = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = PageController();
+    final int count = widget.items.take(6).length;
+    _controller = PageController(initialPage: count > 0 ? count * 1000 : 0);
+    _storyController = AnimationController(
+      vsync: this,
+      duration: TsuzuriMotion.story,
+    )..addStatusListener(_handleStoryStatus);
+    _storyController.forward();
   }
 
   @override
   void dispose() {
+    _storyController.removeStatusListener(_handleStoryStatus);
+    _storyController.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _handleStoryStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) {
+      return;
+    }
+    final int count = widget.items.take(6).length;
+    if (count <= 1) {
+      _storyController.forward(from: 0);
+      return;
+    }
+    final int currentPage = _controller.hasClients
+        ? (_controller.page?.round() ?? _controller.initialPage)
+        : _currentIndex;
+    _controller.animateToPage(
+      currentPage + 1,
+      duration: TsuzuriMotion.slide,
+      curve: TsuzuriMotion.enter,
+    );
+  }
+
+  void _pauseStory(PointerDownEvent event) {
+    _pointerDown = true;
+    _storyController.stop();
+  }
+
+  void _resumeStory(PointerEvent event) {
+    _pointerDown = false;
+    if (!_storyController.isAnimating && _storyController.value < 1) {
+      _storyController.forward();
+    }
+  }
+
+  void _handlePageChanged(int page) {
+    final int count = widget.items.take(6).length;
+    if (count == 0) {
+      return;
+    }
+    setState(() => _currentIndex = page % count);
+    _storyController.stop();
+    _storyController.value = 0;
+    if (!_pointerDown) {
+      _storyController.forward();
+    }
   }
 
   @override
@@ -53,39 +108,45 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
           padding: const EdgeInsets.symmetric(horizontal: TsuzuriSpacing.lg),
           child: SizedBox(
             height: TsuzuriSizes.heroHeight,
-            child: PageView.builder(
-              controller: _controller,
-              physics: const BouncingScrollPhysics(),
-              itemCount: featured.length,
-              onPageChanged: (index) {
-                setState(() => _currentIndex = index);
-              },
-              itemBuilder: (context, index) {
-                final MediaSummary item = featured[index];
-                return AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    double delta = 0;
-                    if (_controller.position.haveDimensions) {
-                      final double page =
-                          _controller.page ??
-                          _controller.initialPage.toDouble();
-                      delta = (page - index).abs().clamp(0, 1);
-                    } else {
-                      delta = index == safeIndex ? 0 : 1;
-                    }
-                    final double scale = 1 - (delta * 0.055);
-                    return Transform.scale(scale: scale, child: child);
-                  },
-                  child: _HeroBannerCard(
-                    item: item,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      widget.onItemTap(item);
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: _pauseStory,
+              onPointerUp: _resumeStory,
+              onPointerCancel: _resumeStory,
+              child: PageView.builder(
+                controller: _controller,
+                physics: const BouncingScrollPhysics(),
+                onPageChanged: _handlePageChanged,
+                itemBuilder: (context, index) {
+                  final MediaSummary item = featured[index % featured.length];
+                  return AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, child) {
+                      double delta = 0;
+                      if (_controller.position.haveDimensions) {
+                        final double page =
+                            _controller.page ??
+                            _controller.initialPage.toDouble();
+                        delta = (page - index).abs().clamp(0, 1);
+                      } else {
+                        delta = index == _controller.initialPage ? 0 : 1;
+                      }
+                      final double scale = 1 - (delta * 0.055);
+                      return Transform.scale(scale: scale, child: child);
                     },
-                  ),
-                );
-              },
+                    child: _HeroBannerCard(
+                      item: item,
+                      activeIndex: safeIndex,
+                      itemCount: featured.length,
+                      progress: _storyController,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onItemTap(item);
+                      },
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -117,9 +178,18 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
 }
 
 class _HeroBannerCard extends StatelessWidget {
-  const _HeroBannerCard({required this.item, required this.onTap});
+  const _HeroBannerCard({
+    required this.item,
+    required this.activeIndex,
+    required this.itemCount,
+    required this.progress,
+    required this.onTap,
+  });
 
   final MediaSummary item;
+  final int activeIndex;
+  final int itemCount;
+  final Animation<double> progress;
   final VoidCallback onTap;
 
   @override
@@ -153,11 +223,24 @@ class _HeroBannerCard extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 stops: const [0, 0.34, 0.68, 1],
                 colors: [
-                  TsuzuriColors.scrim.withValues(alpha: 0.16),
-                  TsuzuriColors.scrim.withValues(alpha: 0.08),
+                  TsuzuriColors.scrim.withValues(alpha: 0.30),
+                  TsuzuriColors.scrim.withValues(alpha: 0.10),
                   TsuzuriColors.scrim.withValues(alpha: 0.70),
                   TsuzuriColors.scrim.withValues(alpha: 0.94),
                 ],
+              ),
+            ),
+          ),
+          Positioned(
+            top: TsuzuriSpacing.md,
+            left: TsuzuriSpacing.md,
+            right: TsuzuriSpacing.md,
+            child: AnimatedBuilder(
+              animation: progress,
+              builder: (context, child) => _StoryProgress(
+                activeIndex: activeIndex,
+                itemCount: itemCount,
+                progress: progress.value,
               ),
             ),
           ),
@@ -236,6 +319,58 @@ class _HeroBannerCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _StoryProgress extends StatelessWidget {
+  const _StoryProgress({
+    required this.activeIndex,
+    required this.itemCount,
+    required this.progress,
+  });
+
+  final int activeIndex;
+  final int itemCount;
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final double clamped = progress.clamp(0.0, 1.0);
+    return Row(
+      children: [
+        for (int index = 0; index < itemCount; index++)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(
+                right: index == itemCount - 1 ? 0 : TsuzuriSpacing.xs,
+              ),
+              child: ClipRRect(
+                borderRadius: TsuzuriRadii.pill,
+                child: SizedBox(
+                  height: TsuzuriSizes.storyBarHeight,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(
+                        color: TsuzuriColors.onMedia.withValues(alpha: 0.28),
+                      ),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: index < activeIndex
+                            ? 1
+                            : index == activeIndex
+                            ? clamped
+                            : 0,
+                        child: const ColoredBox(color: TsuzuriColors.onMedia),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

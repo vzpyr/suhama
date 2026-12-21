@@ -51,6 +51,7 @@ abstract final class TsuzuriSizes {
   static const double switcherSegmentHeight = 34;
   static const double switcherIcon = 19;
   static const double heroHeight = 360;
+  static const double storyBarHeight = 3;
   static const double playerAction = 42;
 }
 
@@ -61,6 +62,7 @@ abstract final class TsuzuriMotion {
   static const Duration nav = Duration(milliseconds: 280);
   static const Duration slide = Duration(milliseconds: 320);
   static const Duration loader = Duration(milliseconds: 1100);
+  static const Duration story = Duration(seconds: 6);
   static const Curve enter = Curves.easeOutCubic;
   static const Curve exit = Curves.easeInCubic;
   static const Curve press = Curves.easeOutBack;
