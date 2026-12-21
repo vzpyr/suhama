@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/enums.dart';
 import '../../theme/tsuzuri_tokens.dart';
 import '../browse/browse_screen.dart';
+import '../history/history_screen.dart';
 import '../library/library_screen.dart';
 import '../settings/settings_screen.dart';
 import '../sources/sources_screen.dart';
@@ -29,6 +30,11 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _openHistory() {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const HistoryScreen()));
   }
 
   void _openSources() {
@@ -96,6 +102,7 @@ class _AppShellState extends State<AppShell> {
               child: BrowseScreen(
                 domain: MediaDomain.values[index],
                 active: index == _selectedIndex,
+                onOpenHistory: _openHistory,
                 onOpenSources: _openSources,
                 onOpenSettings: _openSettings,
               ),
@@ -103,6 +110,7 @@ class _AppShellState extends State<AppShell> {
           _KeepAlivePage(
             active: _selectedIndex == MediaDomain.values.length,
             child: LibraryScreen(
+              onOpenHistory: _openHistory,
               onOpenSources: _openSources,
               onOpenSettings: _openSettings,
             ),

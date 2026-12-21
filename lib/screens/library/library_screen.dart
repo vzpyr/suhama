@@ -19,10 +19,12 @@ import '../detail/detail_screen.dart';
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({
     super.key,
+    required this.onOpenHistory,
     required this.onOpenSources,
     required this.onOpenSettings,
   });
 
+  final VoidCallback onOpenHistory;
   final VoidCallback onOpenSources;
   final VoidCallback onOpenSettings;
 
@@ -76,6 +78,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         ),
         slivers: [
           TsuzuriTabHeader(
+            onOpenHistory: widget.onOpenHistory,
             onOpenSources: widget.onOpenSources,
             onOpenSettings: widget.onOpenSettings,
           ),

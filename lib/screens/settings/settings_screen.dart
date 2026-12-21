@@ -52,12 +52,6 @@ class SettingsScreen extends ConsumerWidget {
                 title: AppConfig.appName,
                 subtitle: 'Version ${AppConfig.appVersion}',
               ),
-              Divider(indent: 70, endIndent: 16),
-              SettingsRow(
-                icon: Icons.explore_outlined,
-                title: 'Catalog providers',
-                subtitle: 'AniList and Simkl',
-              ),
             ],
           ),
         ],

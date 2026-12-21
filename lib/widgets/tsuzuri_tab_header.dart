@@ -5,10 +5,12 @@ import '../theme/tsuzuri_tokens.dart';
 class TsuzuriTabHeader extends StatelessWidget {
   const TsuzuriTabHeader({
     super.key,
+    required this.onOpenHistory,
     required this.onOpenSources,
     required this.onOpenSettings,
   });
 
+  final VoidCallback onOpenHistory;
   final VoidCallback onOpenSources;
   final VoidCallback onOpenSettings;
 
@@ -21,6 +23,11 @@ class TsuzuriTabHeader extends StatelessWidget {
       toolbarHeight: TsuzuriSizes.headerHeight,
       title: const Text('Tsuzuri'),
       actions: [
+        IconButton(
+          tooltip: 'History',
+          onPressed: onOpenHistory,
+          icon: const Icon(Icons.history_rounded),
+        ),
         IconButton(
           tooltip: 'Sources',
           onPressed: onOpenSources,

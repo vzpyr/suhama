@@ -126,7 +126,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 ## 3. Component recipes
 
 ### Chrome and navigation
-- All five tab screens use `TsuzuriTabHeader` (`lib/widgets/tsuzuri_tab_header.dart`): a floating/snapping `SliverAppBar` with `Tsuzuri` text at left and the `Sources` and `Settings` icon buttons at right. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
+- All five tab screens use `TsuzuriTabHeader` (`lib/widgets/tsuzuri_tab_header.dart`): a floating/snapping `SliverAppBar` with `Tsuzuri` text at left and the `History`, `Sources`, and `Settings` icon buttons at right. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
 - Shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
 - Selected indicator: `TsuzuriSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `TsuzuriMotion.nav` + `enter`.
 - Tab icon swaps with `AnimatedSwitcher` using `label` + `enter`/`exit`.
@@ -150,6 +150,9 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
 - Main `SettingsScreen` has an `Appearance` section with a `Theme and color` row that pushes `AppearanceScreen`; theme mode, dynamic color, palette color, custom color, and palette style live on `AppearanceScreen`.
 - Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled and visibly locked while dynamic color is on.
+
+### History
+- The header `History` button pushes `HistoryScreen`. It has pill tabs `All`, `Anime`, `TV & Movies`, `Manga`, and `Novels`, shows unique opened titles newest first with opened timestamps, and has a confirmed clear-all action.
 
 ### Detail
 - Detail cover lives in a `Hero` (gesture transitions enabled) with radius `lg`, shadow, and an ink overlay to open the cover sheet.

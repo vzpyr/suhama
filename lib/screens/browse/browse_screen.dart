@@ -23,12 +23,14 @@ class BrowseScreen extends ConsumerStatefulWidget {
     super.key,
     required this.domain,
     required this.active,
+    required this.onOpenHistory,
     required this.onOpenSources,
     required this.onOpenSettings,
   });
 
   final MediaDomain domain;
   final bool active;
+  final VoidCallback onOpenHistory;
   final VoidCallback onOpenSources;
   final VoidCallback onOpenSettings;
 
@@ -133,6 +135,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         ),
         slivers: [
           TsuzuriTabHeader(
+            onOpenHistory: widget.onOpenHistory,
             onOpenSources: widget.onOpenSources,
             onOpenSettings: widget.onOpenSettings,
           ),

@@ -6,6 +6,8 @@ import '../../catalogs/catalog_registry.dart';
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
+import '../../history/history_models.dart';
+import '../../history/history_providers.dart';
 import '../../library/library_entry_sheet.dart';
 import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
@@ -33,6 +35,14 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    ref
+        .read(historyProvider.notifier)
+        .record(
+          HistoryEntry.fromSummary(
+            widget.summary,
+            openedAt: DateTime.now().toUtc(),
+          ),
+        );
   }
 
   @override

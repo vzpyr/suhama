@@ -92,7 +92,11 @@ void main() {
           ],
           child: _app(
             const Scaffold(
-              body: LibraryScreen(onOpenSources: _noop, onOpenSettings: _noop),
+              body: LibraryScreen(
+                onOpenHistory: _noop,
+                onOpenSources: _noop,
+                onOpenSettings: _noop,
+              ),
             ),
           ),
         ),
@@ -155,7 +159,11 @@ void main() {
           ],
           child: _app(
             const Scaffold(
-              body: LibraryScreen(onOpenSources: _noop, onOpenSettings: _noop),
+              body: LibraryScreen(
+                onOpenHistory: _noop,
+                onOpenSources: _noop,
+                onOpenSettings: _noop,
+              ),
             ),
           ),
         ),
@@ -232,7 +240,11 @@ void main() {
         ],
         child: _app(
           const Scaffold(
-            body: LibraryScreen(onOpenSources: _noop, onOpenSettings: _noop),
+            body: LibraryScreen(
+              onOpenHistory: _noop,
+              onOpenSources: _noop,
+              onOpenSettings: _noop,
+            ),
           ),
         ),
       ),
