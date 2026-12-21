@@ -93,7 +93,7 @@ Behavioral timers (auto-hide controls, seek HUD, debounce) and network timeouts 
 Interaction recipe:
 - Tappable cards/surfaces use `Material` + `InkWell` with the same `borderRadius`, clipped to the surface, so the ripple stays inside the shape.
 - Pressable posters/cards use `AnimatedScale` toward `0.96` with `TsuzuriMotion.fast` and `TsuzuriMotion.enter`/`TsuzuriMotion.press`.
-- Shared-element posters use `Hero` with `transitionOnUserGestures: true`.
+- Shared-element posters use `Hero` with `transitionOnUserGestures: true`. The `Hero` child itself MUST carry the rounded clip (`MediaImage(borderRadius: ...)` or `ClipRRect`), never rely on an ancestor clipper: the flight shuttle renders the child outside the source/target ancestors, and the default shuttle uses the destination `Hero` child in both directions.
 - Switchers and nav indicators animate position/width with `TsuzuriMotion.enter`.
 - Never use bare `GestureDetector` for a simple tap when an ink surface is possible.
 

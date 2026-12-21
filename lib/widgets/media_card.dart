@@ -81,6 +81,7 @@ class _MediaCardState extends State<MediaCard> {
     final Widget imageWidget = MediaImage(
       url: widget.item.coverUrl,
       fit: BoxFit.cover,
+      borderRadius: TsuzuriRadii.lg,
       memCacheWidth: (widget.width * 3).round(),
     );
 
