@@ -39,6 +39,8 @@ abstract final class TsuzuriSizes {
   static const double iconLarge = 24;
   static const double badge = 40;
   static const double badgeSmall = 36;
+  static const double paletteSwatch = 40;
+  static const double paletteSwatchRing = 48;
   static const double navHeight = 74;
   static const double navPillWidth = 64;
   static const double navPillHeight = 32;
@@ -65,11 +67,48 @@ abstract final class TsuzuriMotion {
 }
 
 abstract final class TsuzuriColors {
-  static const Color seed = Color(0xFF5B61F6);
   static const Color scrim = Color(0xFF080A0E);
   static const Color canvas = Color(0xFF000000);
   static const Color onMedia = Color(0xFFFFFFFF);
   static const Color rating = Color(0xFFFFCA28);
+}
+
+enum TsuzuriPaletteSwatch {
+  red('Red', Color(0xFFF44336)),
+  pink('Pink', Color(0xFFE91E63)),
+  purple('Purple', Color(0xFF9C27B0)),
+  deepPurple('Deep purple', Color(0xFF673AB7)),
+  indigo('Indigo', Color(0xFF3F51B5)),
+  blue('Blue', Color(0xFF2196F3)),
+  lightBlue('Light blue', Color(0xFF03A9F4)),
+  cyan('Cyan', Color(0xFF00BCD4)),
+  teal('Teal', Color(0xFF009688)),
+  green('Green', Color(0xFF4CAF50)),
+  lightGreen('Light green', Color(0xFF8BC34A)),
+  lime('Lime', Color(0xFFCDDC39)),
+  yellow('Yellow', Color(0xFFFFEB3B)),
+  amber('Amber', Color(0xFFFFC107)),
+  orange('Orange', Color(0xFFFF9800)),
+  deepOrange('Deep orange', Color(0xFFFF5722)),
+  brown('Brown', Color(0xFF795548)),
+  grey('Grey', Color(0xFF9E9E9E)),
+  blueGrey('Blue grey', Color(0xFF607D8B));
+
+  static const Color defaultColor = Color(0xFF9C27B0);
+
+  const TsuzuriPaletteSwatch(this.label, this.color);
+
+  final String label;
+  final Color color;
+
+  static TsuzuriPaletteSwatch fromName(String? value) {
+    for (final TsuzuriPaletteSwatch swatch in TsuzuriPaletteSwatch.values) {
+      if (swatch.name == value) {
+        return swatch;
+      }
+    }
+    return TsuzuriPaletteSwatch.purple;
+  }
 }
 
 abstract final class TsuzuriPlayerColors {

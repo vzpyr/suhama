@@ -1,35 +1,140 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tsuzuri_tokens.dart';
+
+extension TsuzuriPaletteVariantLabel on DynamicSchemeVariant {
+  String get label => switch (this) {
+    DynamicSchemeVariant.tonalSpot => 'Tonal spot',
+    DynamicSchemeVariant.fidelity => 'Fidelity',
+    DynamicSchemeVariant.monochrome => 'Monochrome',
+    DynamicSchemeVariant.neutral => 'Neutral',
+    DynamicSchemeVariant.vibrant => 'Vibrant',
+    DynamicSchemeVariant.expressive => 'Expressive',
+    DynamicSchemeVariant.content => 'Content',
+    DynamicSchemeVariant.rainbow => 'Rainbow',
+    DynamicSchemeVariant.fruitSalad => 'Fruit salad',
+  };
+}
 
 class ThemeSettings {
   const ThemeSettings({
     this.mode = ThemeMode.system,
     this.useDynamicColor = true,
+    this.paletteColor = TsuzuriPaletteSwatch.purple,
+    this.useCustomColor = false,
+    this.customColor = TsuzuriPaletteSwatch.defaultColor,
+    this.paletteVariant = DynamicSchemeVariant.tonalSpot,
   });
 
   final ThemeMode mode;
   final bool useDynamicColor;
+  final TsuzuriPaletteSwatch paletteColor;
+  final bool useCustomColor;
+  final Color customColor;
+  final DynamicSchemeVariant paletteVariant;
 
-  ThemeSettings copyWith({ThemeMode? mode, bool? useDynamicColor}) {
+  Color get seedColor => useCustomColor ? customColor : paletteColor.color;
+
+  ThemeSettings copyWith({
+    ThemeMode? mode,
+    bool? useDynamicColor,
+    TsuzuriPaletteSwatch? paletteColor,
+    bool? useCustomColor,
+    Color? customColor,
+    DynamicSchemeVariant? paletteVariant,
+  }) {
     return ThemeSettings(
       mode: mode ?? this.mode,
       useDynamicColor: useDynamicColor ?? this.useDynamicColor,
+      paletteColor: paletteColor ?? this.paletteColor,
+      useCustomColor: useCustomColor ?? this.useCustomColor,
+      customColor: customColor ?? this.customColor,
+      paletteVariant: paletteVariant ?? this.paletteVariant,
     );
   }
 }
 
 class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
-  @override
-  ThemeSettings build() => const ThemeSettings();
+  static const String _keyMode = 'theme_mode';
+  static const String _keyDynamicColor = 'theme_dynamic_color';
+  static const String _keyPaletteColor = 'theme_palette_color';
+  static const String _keyUseCustomColor = 'theme_use_custom_color';
+  static const String _keyCustomColor = 'theme_custom_color';
+  static const String _keyPaletteVariant = 'theme_palette_variant';
 
-  void setMode(ThemeMode mode) {
-    state = state.copyWith(mode: mode);
+  @override
+  ThemeSettings build() {
+    Future.microtask(_load);
+    return const ThemeSettings();
   }
 
-  void setDynamicColor(bool enabled) {
+  Future<void> _load() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    state = ThemeSettings(
+      mode: _modeFromName(prefs.getString(_keyMode)),
+      useDynamicColor: prefs.getBool(_keyDynamicColor) ?? true,
+      paletteColor: TsuzuriPaletteSwatch.fromName(
+        prefs.getString(_keyPaletteColor),
+      ),
+      useCustomColor: prefs.getBool(_keyUseCustomColor) ?? false,
+      customColor: Color(
+        prefs.getInt(_keyCustomColor) ??
+            TsuzuriPaletteSwatch.defaultColor.toARGB32(),
+      ),
+      paletteVariant: _variantFromName(prefs.getString(_keyPaletteVariant)),
+    );
+  }
+
+  Future<void> setMode(ThemeMode mode) async {
+    state = state.copyWith(mode: mode);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyMode, mode.name);
+  }
+
+  Future<void> setDynamicColor(bool enabled) async {
     state = state.copyWith(useDynamicColor: enabled);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyDynamicColor, enabled);
+  }
+
+  Future<void> setPaletteColor(TsuzuriPaletteSwatch color) async {
+    state = state.copyWith(paletteColor: color, useCustomColor: false);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyPaletteColor, color.name);
+    await prefs.setBool(_keyUseCustomColor, false);
+  }
+
+  Future<void> setCustomColor(Color color) async {
+    state = state.copyWith(customColor: color, useCustomColor: true);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyCustomColor, color.toARGB32());
+    await prefs.setBool(_keyUseCustomColor, true);
+  }
+
+  Future<void> setPaletteVariant(DynamicSchemeVariant variant) async {
+    state = state.copyWith(paletteVariant: variant);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyPaletteVariant, variant.name);
+  }
+
+  ThemeMode _modeFromName(String? value) {
+    for (final ThemeMode mode in ThemeMode.values) {
+      if (mode.name == value) {
+        return mode;
+      }
+    }
+    return ThemeMode.system;
+  }
+
+  DynamicSchemeVariant _variantFromName(String? value) {
+    for (final DynamicSchemeVariant variant in DynamicSchemeVariant.values) {
+      if (variant.name == value) {
+        return variant;
+      }
+    }
+    return DynamicSchemeVariant.tonalSpot;
   }
 }
 
@@ -39,7 +144,6 @@ final themeSettingsProvider =
     );
 
 abstract final class AppTheme {
-  static const Color fallbackSeed = TsuzuriColors.seed;
   static const String fontFamily = 'GoogleSansFlex';
 
   static ThemeData build(ColorScheme scheme) {

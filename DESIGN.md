@@ -25,10 +25,10 @@ Single sources of truth:
 
 Colors come only from:
 - `Theme.of(context).colorScheme` for all normal surfaces, content, containers, outlines, errors, and interactive states
-- `TsuzuriColors` for app-level media/scrim chrome: `seed`, `scrim`, `canvas`, `onMedia`, `rating`
+- `TsuzuriColors` for app-level media/scrim chrome: `scrim`, `canvas`, `onMedia`, `rating`
+- `TsuzuriPaletteSwatch` for the circular palette color swatches (red, pink, purple, deep purple, indigo, blue, light blue, cyan, teal, green, light green, lime, yellow, amber, orange, deep orange, brown, grey, blue grey) used as palette seeds when dynamic color is off
 - `TsuzuriPlayerColors` for video player panels and subtitles
 - `TsuzuriReaderColors` for text reader and manga reader palettes
-- `TsuzuriColors.seed` is the fallback dynamic-color seed
 
 MUST:
 - Use `ColorScheme` roles before reaching for a fixed token.
@@ -43,6 +43,8 @@ FORBIDDEN outside `lib/theme/tsuzuri_tokens.dart`:
 `Colors.transparent` is permitted only for neutral elevation/tint/divider/shadow clearing.
 
 Dynamic color MUST go through `TsuzuriDynamicColorBuilder` (`lib/theme/tsuzuri_dynamic_color.dart`), which builds every `ColorScheme` role directly from the OS tonal palettes, including `surfaceContainer*` and fixed roles. Do not use `dynamic_color`'s `DynamicColorBuilder`/`toColorScheme()`, because it regenerates modern roles from `ColorScheme.fromSeed()` and reintroduces hue (teal-tinted surfaces) when the OS palette is monochrome. When the OS accent palettes have chroma below 4, the builder uses the monochrome variant so the scheme stays truly grayscale.
+
+When dynamic color is off, the scheme is generated with `ColorScheme.fromSeed` using `ThemeSettings.seedColor` (selected palette swatch color or user custom color) and `ThemeSettings.paletteVariant` (`tonalSpot`, `fidelity`, `monochrome`, `neutral`, `vibrant`, `expressive`, `content`, `rainbow`, `fruitSalad`). There is no hardcoded blue fallback seed. When dynamic color is on, palette color and palette style controls are locked/disabled because the OS supplies the palette and scheme style.
 
 ### 2.2 Shape and radii
 
@@ -145,6 +147,9 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Rows: horizontal 16, vertical 14 (`TsuzuriSizes.rowVerticalPadding`), leading badge 40 with radius `md` and `TsuzuriSizes.icon`, title `titleMedium`, subtitle `bodySmall` with `onSurfaceVariant`, trailing icon with `IconTheme` size from tokens, tap via `InkWell`.
 - Dividers: indent 70, end indent 16, standard `Divider`.
 - Segmented controls full width inside the group with matching token padding.
+- Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
+- Main `SettingsScreen` has an `Appearance` section with a `Theme and color` row that pushes `AppearanceScreen`; theme mode, dynamic color, palette color, custom color, and palette style live on `AppearanceScreen`.
+- Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled and visibly locked while dynamic color is on.
 
 ### Detail
 - Detail cover lives in a `Hero` (gesture transitions enabled) with radius `lg`, shadow, and an ink overlay to open the cover sheet.

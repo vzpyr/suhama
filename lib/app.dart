@@ -17,19 +17,21 @@ class TsuzuriApp extends ConsumerWidget {
 
     return TsuzuriDynamicColorBuilder(
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
-        final ColorScheme lightScheme =
-            (themeSettings.useDynamicColor && lightDynamic != null)
+        final bool useDynamic =
+            themeSettings.useDynamicColor && lightDynamic != null;
+        final ColorScheme lightScheme = useDynamic
             ? lightDynamic.harmonized()
             : ColorScheme.fromSeed(
-                seedColor: AppTheme.fallbackSeed,
+                seedColor: themeSettings.seedColor,
                 brightness: Brightness.light,
+                dynamicSchemeVariant: themeSettings.paletteVariant,
               );
-        final ColorScheme darkScheme =
-            (themeSettings.useDynamicColor && darkDynamic != null)
+        final ColorScheme darkScheme = useDynamic && darkDynamic != null
             ? darkDynamic.harmonized()
             : ColorScheme.fromSeed(
-                seedColor: AppTheme.fallbackSeed,
+                seedColor: themeSettings.seedColor,
                 brightness: Brightness.dark,
+                dynamicSchemeVariant: themeSettings.paletteVariant,
               );
 
         return MaterialApp(
