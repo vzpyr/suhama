@@ -52,17 +52,11 @@ enum MediaMedium { video, image, text }
 enum CatalogFilter {
   all,
   series,
-  movies,
-  trending,
-  topRated,
-  newest;
+  movies;
 
   String get label => switch (this) {
     CatalogFilter.all => 'All',
     CatalogFilter.series => 'TV series',
     CatalogFilter.movies => 'Movies',
-    CatalogFilter.trending => 'Trending',
-    CatalogFilter.topRated => 'Top rated',
-    CatalogFilter.newest => 'New',
   };
 }

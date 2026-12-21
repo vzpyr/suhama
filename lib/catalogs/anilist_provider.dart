@@ -25,15 +25,8 @@ class AniListCatalogProvider implements CatalogProvider {
       CatalogFilter.all,
       CatalogFilter.series,
       CatalogFilter.movies,
-      CatalogFilter.trending,
-      CatalogFilter.topRated,
     ],
-    MediaDomain.manga || MediaDomain.novels => const [
-      CatalogFilter.all,
-      CatalogFilter.trending,
-      CatalogFilter.topRated,
-      CatalogFilter.newest,
-    ],
+    MediaDomain.manga || MediaDomain.novels => const [],
     MediaDomain.tv => const [CatalogFilter.all],
   };
 
@@ -212,21 +205,12 @@ query {
       items: recent,
     );
 
-    final List<MediaSection> ordered = switch (filter) {
-      CatalogFilter.topRated => [
-        topRatedSection,
-        trendingSection,
-        popularSection,
-        recentSection,
-      ],
-      CatalogFilter.newest => [
-        recentSection,
-        trendingSection,
-        popularSection,
-        topRatedSection,
-      ],
-      _ => [trendingSection, popularSection, topRatedSection, recentSection],
-    }.where((section) => section.items.isNotEmpty).toList();
+    final List<MediaSection> ordered = [
+      trendingSection,
+      popularSection,
+      topRatedSection,
+      recentSection,
+    ].where((section) => section.items.isNotEmpty).toList();
 
     final List<MediaSummary> featuredSource = ordered.isNotEmpty
         ? ordered.first.items
@@ -248,12 +232,7 @@ query {
 
     final String sort = hasQuery
         ? '[SEARCH_MATCH, POPULARITY_DESC]'
-        : switch (filter) {
-            CatalogFilter.trending => '[TRENDING_DESC, POPULARITY_DESC]',
-            CatalogFilter.topRated => '[SCORE_DESC, POPULARITY_DESC]',
-            CatalogFilter.newest => '[START_DATE_DESC, POPULARITY_DESC]',
-            _ => '[POPULARITY_DESC]',
-          };
+        : '[POPULARITY_DESC]';
 
     final String graphql = hasQuery
         ? '''
