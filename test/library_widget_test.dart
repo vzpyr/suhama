@@ -188,7 +188,7 @@ void main() {
       expect(find.text('Watching'), findsWidgets);
       expect(find.text('Plan to watch'), findsWidgets);
 
-      await tester.tap(find.widgetWithText(Tab, 'TV shows'));
+      await tester.tap(find.widgetWithText(Tab, 'TV & Movies'));
       await tester.pumpAndSettle();
       expect(find.text('Saved show'), findsOneWidget);
       expect(find.text('Watching anime'), findsNothing);

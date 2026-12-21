@@ -6,7 +6,7 @@ enum MediaDomain {
 
   String get label => switch (this) {
     MediaDomain.anime => 'Anime',
-    MediaDomain.tv => 'TV shows',
+    MediaDomain.tv => 'TV & Movies',
     MediaDomain.manga => 'Manga',
     MediaDomain.novels => 'Novels',
   };
@@ -29,7 +29,7 @@ enum MediaDomain {
 
   String get emptyExtensionsMessage => switch (this) {
     MediaDomain.anime => 'Anime extensions appear here',
-    MediaDomain.tv => 'TV show extensions appear here',
+    MediaDomain.tv => 'TV and movie extensions appear here',
     MediaDomain.manga => 'Manga extensions appear here',
     MediaDomain.novels => 'Novel extensions appear here',
   };
@@ -41,7 +41,7 @@ enum MediaDomain {
 
   String get searchHint => switch (this) {
     MediaDomain.anime => 'Search anime',
-    MediaDomain.tv => 'Search TV shows',
+    MediaDomain.tv => 'Search TV shows and movies',
     MediaDomain.manga => 'Search manga',
     MediaDomain.novels => 'Search novels',
   };
