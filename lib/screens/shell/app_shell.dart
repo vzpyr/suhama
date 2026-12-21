@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/enums.dart';
 import '../browse/browse_screen.dart';
+import '../library/library_screen.dart';
 import '../settings/settings_screen.dart';
 import '../sources/sources_screen.dart';
 
@@ -53,6 +54,7 @@ class _AppShellState extends State<AppShell> {
               onOpenSources: _openSources,
               onOpenSettings: _openSettings,
             ),
+          const LibraryScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -72,6 +74,12 @@ class _AppShellState extends State<AppShell> {
               label: domain.label,
               tooltip: '',
             ),
+          const NavigationDestination(
+            icon: Icon(Icons.bookmark_border_rounded),
+            selectedIcon: Icon(Icons.bookmark_rounded),
+            label: 'Library',
+            tooltip: '',
+          ),
         ],
       ),
     );

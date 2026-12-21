@@ -12,6 +12,7 @@ class MediaCarousel extends StatelessWidget {
     this.showRanks = false,
     this.onSeeAll,
     this.seenHeroTags,
+    this.enableHero = true,
     this.cardWidth = 136,
     this.aspectRatio = 0.68,
     this.titleStyle,
@@ -25,6 +26,7 @@ class MediaCarousel extends StatelessWidget {
   final bool showRanks;
   final VoidCallback? onSeeAll;
   final Set<String>? seenHeroTags;
+  final bool enableHero;
   final double cardWidth;
   final double aspectRatio;
   final TextStyle? titleStyle;
@@ -89,7 +91,7 @@ class MediaCarousel extends StatelessWidget {
                 aspectRatio: aspectRatio,
                 showRank: showRanks,
                 rank: showRanks ? index + 1 : null,
-                enableHero: heroFlags[index],
+                enableHero: enableHero && heroFlags[index],
                 onTap: () => onItemTap(item),
               );
             },

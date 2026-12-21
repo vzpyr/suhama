@@ -6,6 +6,9 @@ import '../../catalogs/catalog_registry.dart';
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
+import '../../library/library_entry_sheet.dart';
+import '../../library/library_models.dart';
+import '../../library/library_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
@@ -54,6 +57,21 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
     final String? browserUrl = detail != null && detail.externalLinks.isNotEmpty
         ? detail.externalLinks.first.url
         : null;
+    final List<LibraryEntry> libraryEntries =
+        ref.watch(libraryProvider).value ?? const [];
+    final String entryKey = libraryEntryKey(
+      domain: summary.domain,
+      provider: summary.provider,
+      catalogId: summary.id,
+    );
+    LibraryEntry? savedEntry;
+    for (final LibraryEntry entry in libraryEntries) {
+      if (entry.key == entryKey) {
+        savedEntry = entry;
+        break;
+      }
+    }
+    final bool isSaved = savedEntry != null;
 
     return Scaffold(
       body: NestedScrollView(
@@ -77,6 +95,24 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                 ),
               ),
               actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: IconButton(
+                    tooltip: isSaved ? 'Edit library entry' : 'Add to library',
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.surface.withValues(alpha: 0.72),
+                      foregroundColor: scheme.onSurface,
+                    ),
+                    icon: Icon(
+                      isSaved
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
+                      size: 20,
+                    ),
+                    onPressed: () =>
+                        _openLibrarySheet(context, summary, savedEntry),
+                  ),
+                ),
                 if (browserUrl != null)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -107,9 +143,9 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
 
                   return FlexibleSpaceBar(
                     collapseMode: CollapseMode.pin,
-                    titlePadding: const EdgeInsetsDirectional.only(
+                    titlePadding: EdgeInsetsDirectional.only(
                       start: 60,
-                      end: 60,
+                      end: browserUrl != null ? 112 : 60,
                       bottom: 16,
                     ),
                     title: Opacity(
@@ -209,6 +245,67 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
         ),
       ),
     );
+  }
+
+  Future<void> _openLibrarySheet(
+    BuildContext context,
+    MediaSummary summary,
+    LibraryEntry? existing,
+  ) async {
+    final LibrarySheetResult? result = await showLibraryEntrySheet(
+      context,
+      summary: summary,
+      existing: existing,
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    if (result.removed) {
+      if (existing == null) {
+        return;
+      }
+      try {
+        await ref.read(libraryProvider.notifier).removeEntry(existing);
+        if (mounted) {
+          _showSnackBar('Removed from library');
+        }
+      } catch (error) {
+        if (mounted) {
+          _showSnackBar('Could not remove library entry: ${_reason(error)}');
+        }
+      }
+      return;
+    }
+    final LibraryEntry? entry = result.entry;
+    if (entry == null) {
+      return;
+    }
+    try {
+      final bool updated = await ref
+          .read(libraryProvider.notifier)
+          .saveEntry(entry);
+      if (mounted) {
+        _showSnackBar(updated ? 'Library entry updated' : 'Saved to library');
+      }
+    } catch (error) {
+      if (mounted) {
+        _showSnackBar('Could not save library entry: ${_reason(error)}');
+      }
+    }
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _reason(Object error) {
+    final String message = error.toString().trim();
+    final int newline = message.indexOf('\n');
+    final String single = newline >= 0
+        ? message.substring(0, newline)
+        : message;
+    return single.replaceFirst(RegExp(r'\.+$'), '');
   }
 
   Future<void> _openUrl(BuildContext context, String rawUrl) async {
