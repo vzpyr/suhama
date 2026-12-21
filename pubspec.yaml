@@ -29,6 +29,7 @@ dependencies:
   url_launcher: ^6.3.3
   volume_controller: ^3.7.1
   wakelock_plus: ^1.8.2
+  woff2: ^0.1.1
 
 dev_dependencies:
   flutter_test:

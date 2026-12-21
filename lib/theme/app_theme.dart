@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'custom_font.dart';
 import 'tsuzuri_tokens.dart';
 
 extension TsuzuriPaletteVariantLabel on DynamicSchemeVariant {
@@ -27,6 +28,8 @@ class ThemeSettings {
     this.customColor = TsuzuriPaletteSwatch.defaultColor,
     this.paletteVariant = DynamicSchemeVariant.tonalSpot,
     this.useAmoledDark = false,
+    this.fontId = '',
+    this.fontName = defaultFontName,
   });
 
   final ThemeMode mode;
@@ -36,6 +39,13 @@ class ThemeSettings {
   final Color customColor;
   final DynamicSchemeVariant paletteVariant;
   final bool useAmoledDark;
+  final String fontId;
+  final String fontName;
+
+  static const String defaultFontName = 'Google Sans Flex';
+
+  String get fontFamily =>
+      fontId.isEmpty ? AppTheme.fontFamily : bunnyFontFamilyKey(fontId);
 
   Color get seedColor => useCustomColor ? customColor : paletteColor.color;
 
@@ -47,6 +57,8 @@ class ThemeSettings {
     Color? customColor,
     DynamicSchemeVariant? paletteVariant,
     bool? useAmoledDark,
+    String? fontId,
+    String? fontName,
   }) {
     return ThemeSettings(
       mode: mode ?? this.mode,
@@ -56,6 +68,8 @@ class ThemeSettings {
       customColor: customColor ?? this.customColor,
       paletteVariant: paletteVariant ?? this.paletteVariant,
       useAmoledDark: useAmoledDark ?? this.useAmoledDark,
+      fontId: fontId ?? this.fontId,
+      fontName: fontName ?? this.fontName,
     );
   }
 }
@@ -68,6 +82,8 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
   static const String _keyCustomColor = 'theme_custom_color';
   static const String _keyPaletteVariant = 'theme_palette_variant';
   static const String _keyAmoledDark = 'theme_amoled_dark';
+  static const String _keyFontId = 'theme_font_id';
+  static const String _keyFontName = 'theme_font_name';
 
   @override
   ThemeSettings build() {
@@ -77,7 +93,10 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
 
   Future<void> _load() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    state = ThemeSettings(
+    final String fontId = prefs.getString(_keyFontId) ?? '';
+    final String fontName =
+        prefs.getString(_keyFontName) ?? ThemeSettings.defaultFontName;
+    ThemeSettings settings = ThemeSettings(
       mode: _modeFromName(prefs.getString(_keyMode)),
       useDynamicColor: prefs.getBool(_keyDynamicColor) ?? true,
       paletteColor: TsuzuriPaletteSwatch.fromName(
@@ -90,7 +109,22 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
       ),
       paletteVariant: _variantFromName(prefs.getString(_keyPaletteVariant)),
       useAmoledDark: prefs.getBool(_keyAmoledDark) ?? false,
+      fontId: fontId,
+      fontName: fontName,
     );
+    if (fontId.isNotEmpty) {
+      try {
+        await ref.read(customFontServiceProvider).loadFont(fontId);
+      } catch (_) {
+        settings = settings.copyWith(
+          fontId: '',
+          fontName: ThemeSettings.defaultFontName,
+        );
+        await prefs.remove(_keyFontId);
+        await prefs.remove(_keyFontName);
+      }
+    }
+    state = settings;
   }
 
   Future<void> setMode(ThemeMode mode) async {
@@ -129,6 +163,18 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
     state = state.copyWith(useAmoledDark: enabled);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyAmoledDark, enabled);
+  }
+
+  Future<void> setCustomFont(String fontId, String fontName) async {
+    state = state.copyWith(fontId: fontId, fontName: fontName);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (fontId.isEmpty) {
+      await prefs.remove(_keyFontId);
+      await prefs.remove(_keyFontName);
+    } else {
+      await prefs.setString(_keyFontId, fontId);
+      await prefs.setString(_keyFontName, fontName);
+    }
   }
 
   ThemeMode _modeFromName(String? value) {
@@ -179,12 +225,13 @@ abstract final class AppTheme {
     );
   }
 
-  static ThemeData build(ColorScheme scheme) {
+  static ThemeData build(ColorScheme scheme, {String? fontFamily}) {
+    final String family = fontFamily ?? AppTheme.fontFamily;
     final TextTheme baseText = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       brightness: scheme.brightness,
-    ).textTheme.apply(fontFamily: fontFamily);
+    ).textTheme.apply(fontFamily: family);
     final TextTheme flexText = baseText;
     final TextTheme tunedText = flexText
         .copyWith(

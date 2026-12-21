@@ -177,6 +177,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
+  es_compression:
+    dependency: transitive
+    description:
+      name: es_compression
+      sha256: "86925c57b61f42bf500f42e1a4186b47a36fcb3fed9cbf697aa86a403c779b4c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.16"
   fake_async:
     dependency: transitive
     description:
@@ -1082,6 +1090,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.0"
+  woff2:
+    dependency: "direct main"
+    description:
+      name: woff2
+      sha256: "4d95e5d0be00c8409e1e3c750b7097f0cb3b191e9aaf18eee7d0a85850289c15"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.1"
   xdg_directories:
     dependency: transitive
     description:

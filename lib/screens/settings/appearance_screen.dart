@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/tsuzuri_tokens.dart';
+import 'font_picker_screen.dart';
 import 'settings_widgets.dart';
 
 class AppearanceScreen extends ConsumerWidget {
@@ -86,6 +87,20 @@ class AppearanceScreen extends ConsumerWidget {
                   ref
                       .read(themeSettingsProvider.notifier)
                       .setAmoledDark(!settings.useAmoledDark);
+                },
+              ),
+              const Divider(indent: 70, endIndent: 16),
+              SettingsRow(
+                icon: Icons.font_download_outlined,
+                title: 'Font',
+                subtitle: settings.fontName,
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FontPickerScreen(),
+                    ),
+                  );
                 },
               ),
             ],

@@ -103,7 +103,7 @@ Interaction recipe:
 
 ### 2.4 Typography
 
-- Family: bundled `GoogleSansFlex` (`assets/fonts/GoogleSansFlex.ttf`). Never fetch fonts at runtime and never add a second family.
+- Default family: bundled `GoogleSansFlex` (`assets/fonts/GoogleSansFlex.ttf`). Users may pick a Bunny Fonts family from `FontPickerScreen`; selected fonts are fetched from `https://fonts.bunny.net`, WOFF2-decoded through the `woff2` package, cached as `.ttf` under the app support directory, and loaded with `FontLoader`. Keep all text on `Theme.of(context).textTheme` roles so `AppTheme.build(fontFamily: ...)` applies the chosen family globally. Never add another bundled font family.
 - All Flutter text uses `Theme.of(context).textTheme` roles. `AppTheme.build` owns the tuned text theme (weights, tracking, line heights, display/hero sizes).
 - `copyWith` on a text role may adjust color and emphasis weight/line height for a specific component; it must never introduce a new `fontSize` literal.
 
@@ -150,7 +150,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Dividers: indent 70, end indent 16, standard `Divider`.
 - Segmented controls full width inside the group with matching token padding.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
-- Main `SettingsScreen` has an `Appearance` section with a `Theme and color` row that pushes `AppearanceScreen`; theme mode, AMOLED dark mode, dynamic color, palette color, custom color, and palette style live on `AppearanceScreen`.
+- Main `SettingsScreen` has an `Appearance` section with a `Theme and color` row that pushes `AppearanceScreen`; theme mode, AMOLED dark mode, font, dynamic color, palette color, custom color, and palette style live on `AppearanceScreen`; the `Font` row opens `FontPickerScreen`.
 - Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled and visibly locked while dynamic color is on.
 
 ### History

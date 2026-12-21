@@ -41,8 +41,14 @@ class TsuzuriApp extends ConsumerWidget {
           title: AppConfig.appName,
           debugShowCheckedModeBanner: false,
           themeMode: themeSettings.mode,
-          theme: AppTheme.build(lightScheme),
-          darkTheme: AppTheme.build(darkScheme),
+          theme: AppTheme.build(
+            lightScheme,
+            fontFamily: themeSettings.fontFamily,
+          ),
+          darkTheme: AppTheme.build(
+            darkScheme,
+            fontFamily: themeSettings.fontFamily,
+          ),
           builder: (BuildContext context, Widget? child) {
             final Brightness brightness = Theme.of(context).brightness;
             final Brightness iconBrightness = brightness == Brightness.dark
