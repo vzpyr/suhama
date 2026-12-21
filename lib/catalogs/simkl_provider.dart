@@ -40,109 +40,53 @@ class SimklCatalogProvider implements CatalogProvider {
     CatalogFilter filter = CatalogFilter.all,
   }) async {
     try {
-      final List<MediaSection> sections = [];
-      List<MediaSummary> tvToday = const [];
-      List<MediaSummary> movieToday = const [];
-
-      if (filter == CatalogFilter.series) {
+      Future<List<MediaSummary>> load(String window) async {
+        if (filter == CatalogFilter.series) {
+          return _fetchTrending('tv', window);
+        }
+        if (filter == CatalogFilter.movies) {
+          return _fetchTrending('movies', window);
+        }
         final List<List<MediaSummary>> lists = await Future.wait([
-          _fetchTrending('tv', 'today_100'),
-          _fetchTrending('tv', 'week_100'),
-          _fetchTrending('tv', 'month_100'),
+          _fetchTrending('tv', window),
+          _fetchTrending('movies', window),
         ]);
-        tvToday = lists[0];
-        sections.addAll([
-          MediaSection(
-            id: 'tv_today',
-            title: 'Trending today',
-            items: lists[0],
-          ),
-          MediaSection(
-            id: 'tv_week',
-            title: 'Popular this week',
-            items: lists[1],
-          ),
-          MediaSection(
-            id: 'tv_month',
-            title: 'Top this month',
-            items: lists[2],
-          ),
-        ]);
-      } else if (filter == CatalogFilter.movies) {
-        final List<List<MediaSummary>> lists = await Future.wait([
-          _fetchTrending('movies', 'today_100'),
-          _fetchTrending('movies', 'week_100'),
-          _fetchTrending('movies', 'month_100'),
-        ]);
-        movieToday = lists[0];
-        sections.addAll([
-          MediaSection(
-            id: 'movies_today',
-            title: 'Trending today',
-            items: lists[0],
-          ),
-          MediaSection(
-            id: 'movies_week',
-            title: 'Popular this week',
-            items: lists[1],
-          ),
-          MediaSection(
-            id: 'movies_month',
-            title: 'Top this month',
-            items: lists[2],
-          ),
-        ]);
-      } else {
-        final List<List<MediaSummary>> lists = await Future.wait([
-          _fetchTrending('tv', 'today_100'),
-          _fetchTrending('movies', 'today_100'),
-          _fetchTrending('tv', 'week_100'),
-          _fetchTrending('movies', 'week_100'),
-          _fetchTrending('tv', 'month_100'),
-          _fetchTrending('movies', 'month_100'),
-        ]);
-        tvToday = lists[0];
-        movieToday = lists[1];
-        sections.addAll([
-          MediaSection(
-            id: 'tv_today',
-            title: 'Trending TV today',
-            items: lists[0],
-          ),
-          MediaSection(
-            id: 'movies_today',
-            title: 'Trending movies today',
-            items: lists[1],
-          ),
-          MediaSection(
-            id: 'tv_week',
-            title: 'Popular TV this week',
-            items: lists[2],
-          ),
-          MediaSection(
-            id: 'movies_week',
-            title: 'Popular movies this week',
-            items: lists[3],
-          ),
-          MediaSection(
-            id: 'tv_month',
-            title: 'Top TV this month',
-            items: lists[4],
-          ),
-          MediaSection(
-            id: 'movies_month',
-            title: 'Top movies this month',
-            items: lists[5],
-          ),
-        ]);
+        return _merge(lists[0], lists[1]);
       }
 
-      final List<MediaSection> nonEmpty = sections
-          .where((section) => section.items.isNotEmpty)
-          .toList();
-      final List<MediaSummary> featured = _pickFeatured(tvToday, movieToday);
+      final List<List<MediaSummary>> lists = await Future.wait([
+        load('today_100'),
+        load('week_100'),
+        load('month_100'),
+      ]);
+      final List<MediaSummary> trending = lists[0];
+      final List<MediaSummary> popular = lists[1];
+      final List<MediaSummary> topRated = [...lists[2]]
+        ..sort(
+          (MediaSummary a, MediaSummary b) =>
+              (b.score ?? 0).compareTo(a.score ?? 0),
+        );
 
-      return BrowseFeed(featured: featured, sections: nonEmpty);
+      final List<MediaSection> sections = [
+        MediaSection(
+          id: CatalogSections.trendingId,
+          title: CatalogSections.trendingTitle,
+          items: trending,
+        ),
+        MediaSection(
+          id: CatalogSections.popularId,
+          title: CatalogSections.popularTitle,
+          items: popular,
+        ),
+        MediaSection(
+          id: CatalogSections.topRatedId,
+          title: CatalogSections.topRatedTitle,
+          items: topRated,
+        ),
+      ].where((section) => section.items.isNotEmpty).toList();
+      final List<MediaSummary> featured = _pickFeatured(trending);
+
+      return BrowseFeed(featured: featured, sections: sections);
     } catch (error) {
       throw AppNetworkException(
         'Could not load feed: ${describeDioError(error)}',
@@ -483,26 +427,37 @@ class SimklCatalogProvider implements CatalogProvider {
     return titles;
   }
 
-  List<MediaSummary> _pickFeatured(
-    List<MediaSummary> tvToday,
-    List<MediaSummary> movieToday,
+  List<MediaSummary> _merge(
+    List<MediaSummary> first,
+    List<MediaSummary> second,
   ) {
-    final List<MediaSummary> pool = [];
-    final int maxLen = tvToday.length > movieToday.length
-        ? tvToday.length
-        : movieToday.length;
+    final List<MediaSummary> merged = [];
+    final Set<String> seen = {};
+    final int maxLen = first.length > second.length
+        ? first.length
+        : second.length;
     for (int index = 0; index < maxLen; index++) {
-      if (index < tvToday.length) {
-        pool.add(tvToday[index]);
+      if (index < first.length) {
+        final MediaSummary item = first[index];
+        if (seen.add('${item.mediaTypeTag ?? 'tv'}_${item.id}')) {
+          merged.add(item);
+        }
       }
-      if (index < movieToday.length) {
-        pool.add(movieToday[index]);
+      if (index < second.length) {
+        final MediaSummary item = second[index];
+        if (seen.add('${item.mediaTypeTag ?? 'tv'}_${item.id}')) {
+          merged.add(item);
+        }
       }
     }
-    final List<MediaSummary> withBanner = pool
+    return merged;
+  }
+
+  List<MediaSummary> _pickFeatured(List<MediaSummary> items) {
+    final List<MediaSummary> withBanner = items
         .where((item) => item.bannerUrl != null && item.bannerUrl!.isNotEmpty)
         .toList();
-    final List<MediaSummary> withoutBanner = pool
+    final List<MediaSummary> withoutBanner = items
         .where((item) => item.bannerUrl == null || item.bannerUrl!.isEmpty)
         .toList();
     return [...withBanner, ...withoutBanner].take(6).toList();

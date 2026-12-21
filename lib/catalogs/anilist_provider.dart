@@ -88,35 +88,11 @@ chapters
     };
   }
 
-  String _currentSeason(DateTime now) {
-    return switch (now.month) {
-      1 || 2 || 3 => 'WINTER',
-      4 || 5 || 6 => 'SPRING',
-      7 || 8 || 9 => 'SUMMER',
-      _ => 'FALL',
-    };
-  }
-
   @override
   Future<BrowseFeed> fetchHomeFeed({
     CatalogFilter filter = CatalogFilter.all,
   }) async {
-    final DateTime now = DateTime.now();
-    final String season = _currentSeason(now);
-    final int year = now.year;
     final String base = _baseArgs(filter);
-
-    final bool isAnime = domain == MediaDomain.anime;
-    final bool isMovies = isAnime && filter == CatalogFilter.movies;
-    final bool isSeries = isAnime && filter == CatalogFilter.series;
-
-    final String popularArgs = isAnime && !isMovies
-        ? '$base, season: $season, seasonYear: $year, sort: [POPULARITY_DESC]'
-        : '$base, sort: [POPULARITY_DESC]';
-
-    final String recentArgs = isAnime
-        ? '$base, status: NOT_YET_RELEASED, sort: [POPULARITY_DESC]'
-        : '$base, status_in: [RELEASING, FINISHED], sort: [START_DATE_DESC]';
 
     final String query =
         '''
@@ -127,17 +103,12 @@ query {
     }
   }
   popular: Page(page: 1, perPage: 20) {
-    media($popularArgs) {
+    media($base, sort: [POPULARITY_DESC]) {
       $_summaryFields
     }
   }
   topRated: Page(page: 1, perPage: 20) {
     media($base, sort: [SCORE_DESC, POPULARITY_DESC]) {
-      $_summaryFields
-    }
-  }
-  recent: Page(page: 1, perPage: 20) {
-    media($recentArgs) {
       $_summaryFields
     }
   }
@@ -156,60 +127,23 @@ query {
     final List<MediaSummary> trending = _parsePageList(data['trending']);
     final List<MediaSummary> popular = _parsePageList(data['popular']);
     final List<MediaSummary> topRated = _parsePageList(data['topRated']);
-    final List<MediaSummary> recent = _parsePageList(data['recent']);
-
-    final MediaSection trendingSection = MediaSection(
-      id: 'trending',
-      title: switch (domain) {
-        MediaDomain.anime when isMovies => 'Trending movies',
-        MediaDomain.anime when isSeries => 'Trending series',
-        MediaDomain.novels => 'Trending light novels',
-        _ => 'Trending now',
-      },
-      items: trending,
-    );
-
-    final MediaSection popularSection = MediaSection(
-      id: 'popular',
-      title: switch (domain) {
-        MediaDomain.anime when isMovies => 'Popular movies',
-        MediaDomain.anime => 'Popular this season',
-        MediaDomain.manga => 'Popular manga',
-        MediaDomain.novels => 'Popular light novels',
-        MediaDomain.tv => 'Popular now',
-      },
-      items: popular,
-    );
-
-    final MediaSection topRatedSection = MediaSection(
-      id: 'top_rated',
-      title: switch (domain) {
-        MediaDomain.anime when isMovies => 'Top rated movies',
-        MediaDomain.anime when isSeries => 'Top rated series',
-        MediaDomain.anime => 'All-time favorites',
-        _ => 'Top rated',
-      },
-      items: topRated,
-    );
-
-    final MediaSection recentSection = MediaSection(
-      id: 'recent',
-      title: switch (domain) {
-        MediaDomain.anime when isMovies => 'Upcoming movies',
-        MediaDomain.anime when isSeries => 'Upcoming series',
-        MediaDomain.anime => 'Upcoming',
-        MediaDomain.manga => 'Recently released',
-        MediaDomain.novels => 'New releases',
-        MediaDomain.tv => 'Upcoming',
-      },
-      items: recent,
-    );
 
     final List<MediaSection> ordered = [
-      trendingSection,
-      popularSection,
-      topRatedSection,
-      recentSection,
+      MediaSection(
+        id: CatalogSections.trendingId,
+        title: CatalogSections.trendingTitle,
+        items: trending,
+      ),
+      MediaSection(
+        id: CatalogSections.popularId,
+        title: CatalogSections.popularTitle,
+        items: popular,
+      ),
+      MediaSection(
+        id: CatalogSections.topRatedId,
+        title: CatalogSections.topRatedTitle,
+        items: topRated,
+      ),
     ].where((section) => section.items.isNotEmpty).toList();
 
     final List<MediaSummary> featuredSource = ordered.isNotEmpty
