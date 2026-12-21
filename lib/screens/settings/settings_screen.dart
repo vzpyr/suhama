@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/config.dart';
 import '../../players/image/image_reader_screen.dart';
 import '../../players/image/image_reader_settings.dart';
+import '../../players/text/text_reader_screen.dart';
+import '../../players/text/text_reader_settings.dart';
 import '../../players/video/player_settings.dart';
 import '../../players/video/sample_streams.dart';
 import '../../players/video/video_player_screen.dart';
@@ -21,6 +23,9 @@ class SettingsScreen extends ConsumerWidget {
     final PlayerSettings playerSettings = ref.watch(playerSettingsProvider);
     final ImageReaderSettings readerSettings = ref.watch(
       imageReaderSettingsProvider,
+    );
+    final TextReaderSettings textReaderSettings = ref.watch(
+      textReaderSettingsProvider,
     );
 
     return Scaffold(
@@ -164,10 +169,23 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               const Divider(indent: 68, endIndent: 16),
-              const _InfoTile(
-                icon: Icons.article_outlined,
-                title: 'Novel reader',
-                subtitle: 'Not configured yet',
+              InkWell(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TextReaderScreen(
+                        title: 'Test reader',
+                        chapterLabel: 'Chapter 1',
+                      ),
+                    ),
+                  );
+                },
+                child: _InfoTile(
+                  icon: Icons.article_outlined,
+                  title: 'Novel reader',
+                  subtitle:
+                      '${textReaderSettings.layoutMode.label} · ${textReaderSettings.direction.label}',
+                ),
               ),
             ],
           ),

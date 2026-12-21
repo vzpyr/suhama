@@ -4,6 +4,7 @@ import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
 import '../../players/image/image_reader_screen.dart';
+import '../../players/text/text_reader_screen.dart';
 import '../../players/video/sample_streams.dart';
 import '../../players/video/video_player_screen.dart';
 import '../../widgets/media_image.dart';
@@ -29,6 +30,7 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
     final MediaDomain domain = detail.summary.domain;
     final bool isVideo = domain.medium == MediaMedium.video;
     final bool isImage = domain.medium == MediaMedium.image;
+    final bool isText = domain.medium == MediaMedium.text;
     final List<int> seasons = _collectSeasons(detail.episodes);
     final int? activeSeason =
         _selectedSeason != null && seasons.contains(_selectedSeason)
@@ -50,11 +52,15 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
               ? () => _openTestPlayer(context, title: detail.summary.title)
               : isImage
               ? () => _openTestReader(context, title: detail.summary.title)
+              : isText
+              ? () => _openTestTextReader(context, title: detail.summary.title)
               : null,
-          testLabel: isImage ? 'Open test reader' : 'Open test player',
-          testIcon: isImage
-              ? Icons.menu_book_rounded
-              : Icons.play_arrow_rounded,
+          testLabel: isVideo ? 'Open test player' : 'Open test reader',
+          testIcon: isVideo
+              ? Icons.play_arrow_rounded
+              : isText
+              ? Icons.article_rounded
+              : Icons.menu_book_rounded,
         ),
         const SizedBox(height: 20),
         if (detail.episodes.isNotEmpty) ...[
@@ -160,6 +166,8 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
             child: EmptyStateView(
               icon: isVideo
                   ? Icons.video_library_outlined
+                  : isText
+                  ? Icons.article_outlined
                   : Icons.menu_book_outlined,
               title: isVideo ? 'No episodes loaded' : 'No chapters loaded',
               subtitle:
@@ -221,6 +229,15 @@ class _DetailMediaTabState extends State<DetailMediaTab> {
       MaterialPageRoute<void>(
         builder: (_) =>
             ImageReaderScreen(title: title, chapterLabel: 'Chapter 1'),
+      ),
+    );
+  }
+
+  void _openTestTextReader(BuildContext context, {required String title}) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            TextReaderScreen(title: title, chapterLabel: 'Chapter 1'),
       ),
     );
   }

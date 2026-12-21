@@ -1,13 +1,19 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsuzuri/core/enums.dart';
 import 'package:tsuzuri/core/formatters.dart';
 import 'package:tsuzuri/core/html_text.dart';
 import 'package:tsuzuri/players/image/image_page_model.dart';
+import 'package:tsuzuri/players/text/text_page_model.dart';
+import 'package:tsuzuri/players/text/text_reader_settings.dart';
 import 'package:tsuzuri/players/video/anime4k.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('AppFormatters', () {
     test('formats scores out of ten and percent', () {
       expect(AppFormatters.scoreOutOfTen(84), '8.4');
@@ -98,6 +104,244 @@ void main() {
         [2],
         [3, 4],
       ]);
+    });
+  });
+
+  group('TextReaderSettings', () {
+    test('exposes reading direction labels and layout properties', () {
+      expect(TextReaderDirection.values.length, 3);
+      expect(TextReaderDirection.ltr.label, 'Left to right');
+      expect(TextReaderDirection.rtl.label, 'Right to left');
+      expect(TextReaderDirection.topToBottom.label, 'Top to bottom');
+      expect(TextReaderDirection.ltr.axis, Axis.horizontal);
+      expect(TextReaderDirection.rtl.axis, Axis.horizontal);
+      expect(TextReaderDirection.topToBottom.axis, Axis.vertical);
+      expect(TextReaderDirection.ltr.isReversed, isFalse);
+      expect(TextReaderDirection.rtl.isReversed, isTrue);
+      expect(TextReaderDirection.topToBottom.isReversed, isFalse);
+      expect(TextReaderDirection.ltr.isHorizontal, isTrue);
+      expect(TextReaderDirection.topToBottom.isHorizontal, isFalse);
+      expect(TextReaderDirection.ltr.textDirection, TextDirection.ltr);
+      expect(TextReaderDirection.rtl.textDirection, TextDirection.rtl);
+      expect(TextReaderDirection.topToBottom.textDirection, TextDirection.ltr);
+    });
+
+    test('exposes layout mode labels and fallback', () {
+      expect(TextReaderLayoutMode.values, [
+        TextReaderLayoutMode.paged,
+        TextReaderLayoutMode.continuous,
+      ]);
+      expect(TextReaderLayoutMode.paged.label, 'Paged');
+      expect(TextReaderLayoutMode.continuous.label, 'Continuous');
+      expect(
+        TextReaderLayoutMode.fromName('continuous'),
+        TextReaderLayoutMode.continuous,
+      );
+      expect(
+        TextReaderLayoutMode.fromName('paged'),
+        TextReaderLayoutMode.paged,
+      );
+      expect(
+        TextReaderLayoutMode.fromName('unknown'),
+        TextReaderLayoutMode.paged,
+      );
+      expect(TextReaderLayoutMode.fromName(null), TextReaderLayoutMode.paged);
+    });
+
+    test('has expected defaults', () {
+      const TextReaderSettings settings = TextReaderSettings();
+      expect(settings.theme, TextReaderTheme.auto);
+      expect(settings.direction, TextReaderDirection.ltr);
+      expect(settings.layoutMode, TextReaderLayoutMode.paged);
+      expect(settings.textAlign, TextReaderAlignment.justify);
+      expect(settings.fontSize, 18);
+      expect(settings.lineHeight, 1.6);
+      expect(settings.textPadding, 20);
+      expect(settings.twoColumns, isTrue);
+      expect(settings.showPageCounter, isTrue);
+      expect(settings.keepScreenOn, isTrue);
+      expect(
+        settings
+            .copyWith(layoutMode: TextReaderLayoutMode.continuous)
+            .layoutMode,
+        TextReaderLayoutMode.continuous,
+      );
+    });
+
+    test('loads persisted settings and clamps numeric values', () async {
+      SharedPreferences.setMockInitialValues({
+        'text_reader_layout_mode': 'continuous',
+        'text_reader_font_size': 80.0,
+        'text_reader_line_height': 0.2,
+        'text_reader_text_padding': 200.0,
+      });
+      final ProviderContainer container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(textReaderSettingsProvider);
+      await pumpEventQueue();
+      final TextReaderSettings loaded = container.read(
+        textReaderSettingsProvider,
+      );
+      expect(loaded.layoutMode, TextReaderLayoutMode.continuous);
+      expect(loaded.fontSize, textReaderMaxFontSize);
+      expect(loaded.lineHeight, textReaderMinLineHeight);
+      expect(loaded.textPadding, textReaderMaxTextPadding);
+    });
+
+    test('persists layout mode changes', () async {
+      SharedPreferences.setMockInitialValues({});
+      final ProviderContainer container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(textReaderSettingsProvider);
+      await pumpEventQueue();
+      await container
+          .read(textReaderSettingsProvider.notifier)
+          .setLayoutMode(TextReaderLayoutMode.continuous);
+      expect(
+        container.read(textReaderSettingsProvider).layoutMode,
+        TextReaderLayoutMode.continuous,
+      );
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('text_reader_layout_mode'), 'continuous');
+    });
+
+    test('parses enum names with fallbacks', () {
+      expect(TextReaderDirection.fromName('rtl'), TextReaderDirection.rtl);
+      expect(
+        TextReaderDirection.fromName('topToBottom'),
+        TextReaderDirection.topToBottom,
+      );
+      expect(
+        TextReaderDirection.fromName('bottomToTop'),
+        TextReaderDirection.ltr,
+      );
+      expect(TextReaderDirection.fromName(null), TextReaderDirection.ltr);
+      expect(
+        TextReaderAlignment.fromName('justify'),
+        TextReaderAlignment.justify,
+      );
+      expect(
+        TextReaderAlignment.fromName('unknown'),
+        TextReaderAlignment.justify,
+      );
+      expect(TextReaderTheme.fromName('amoled'), TextReaderTheme.amoled);
+      expect(TextReaderTheme.fromName(null), TextReaderTheme.auto);
+    });
+
+    test('clamps and snaps numeric settings', () {
+      expect(clampTextReaderFontSize(10), 14);
+      expect(clampTextReaderFontSize(40), 32);
+      expect(clampTextReaderFontSize(18.6), 19);
+      expect(clampTextReaderLineHeight(1.0), 1.2);
+      expect(clampTextReaderLineHeight(2.5), 2.0);
+      expect(clampTextReaderLineHeight(1.66), 1.7);
+      expect(clampTextReaderTextPadding(4), 8);
+      expect(clampTextReaderTextPadding(50), 40);
+      expect(clampTextReaderTextPadding(21), 22);
+    });
+  });
+
+  group('TextPageModel', () {
+    test('groups lines into pages without splitting lines', () {
+      final List<TextPageSlice> pages = groupTextLines(
+        lineHeights: [20, 20, 20, 20, 20],
+        pageHeight: 65,
+      );
+      expect(pages.map((p) => [p.lineStart, p.lineEnd]).toList(), [
+        [0, 3],
+        [3, 5],
+      ]);
+      expect(pages[0].top, 0);
+      expect(pages[0].height, 60);
+      expect(pages[1].top, 60);
+      expect(pages[1].height, 40);
+      expect(groupTextLines(lineHeights: const [], pageHeight: 100), isEmpty);
+      final List<TextPageSlice> tall = groupTextLines(
+        lineHeights: [90, 90],
+        pageHeight: 50,
+      );
+      expect(tall.map((p) => [p.lineStart, p.lineEnd]).toList(), [
+        [0, 1],
+        [1, 2],
+      ]);
+    });
+
+    test('paginates TextPainter lines at exact boundaries', () {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(
+          text: List<String>.filled(80, 'word').join(' '),
+          style: const TextStyle(fontSize: 16, height: 1.5),
+        ),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.justify,
+      )..layout(maxWidth: 180);
+      final int lineCount = painter.computeLineMetrics().length;
+      final List<TextPageSlice> pages = paginateText(painter, pageHeight: 120);
+      expect(pages.length, greaterThan(1));
+      expect(pages.first.lineStart, 0);
+      expect(pages.last.lineEnd, lineCount);
+      int nextStart = 0;
+      for (final TextPageSlice page in pages) {
+        expect(page.lineStart, nextStart);
+        expect(page.lineEnd, greaterThan(page.lineStart));
+        nextStart = page.lineEnd;
+      }
+      painter.dispose();
+    });
+
+    test('builds single and double column spreads', () {
+      expect(
+        buildTextSpreads(
+          pageCount: 5,
+          twoColumns: false,
+        ).map((spread) => spread.pageIndices).toList(),
+        [
+          [0],
+          [1],
+          [2],
+          [3],
+          [4],
+        ],
+      );
+      expect(
+        buildTextSpreads(
+          pageCount: 5,
+          twoColumns: true,
+        ).map((spread) => spread.pageIndices).toList(),
+        [
+          [0, 1],
+          [2, 3],
+          [4],
+        ],
+      );
+      expect(buildTextSpreads(pageCount: 0, twoColumns: true), isEmpty);
+    });
+
+    test('generates deterministic english and arabic sample sources', () {
+      final List<ReaderTextSource> first = generateSampleTextSources(
+        chapterLabel: 'Prologue',
+      );
+      final List<ReaderTextSource> second = generateSampleTextSources(
+        chapterLabel: 'Prologue',
+      );
+      expect(first.length, 2);
+      expect(first[0].label, 'Prologue');
+      expect(first[0].description, 'Offline sample text');
+      expect(first[1].label, 'Arabic sample');
+      expect(first[1].description, 'Offline RTL sample');
+      expect(first[0].content, second[0].content);
+      expect(first[1].content, second[1].content);
+      final int englishWords = RegExp(r'\S+')
+          .allMatches(first[0].content)
+          .length;
+      final int arabicWords = RegExp(r'\S+')
+          .allMatches(first[1].content)
+          .length;
+      expect(englishWords, greaterThanOrEqualTo(1500));
+      expect(arabicWords, greaterThanOrEqualTo(300));
+      expect(first[0].content.contains('\n\n'), isTrue);
+      expect(first[1].content.contains('\n\n'), isTrue);
+      expect(RegExp(r'[\u0600-\u06FF]').hasMatch(first[1].content), isTrue);
     });
   });
 }
