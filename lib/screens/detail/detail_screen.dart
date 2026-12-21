@@ -1,0 +1,549 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../catalogs/catalog_registry.dart';
+import '../../core/enums.dart';
+import '../../core/formatters.dart';
+import '../../core/models.dart';
+import '../../widgets/expressive_loader.dart';
+import '../../widgets/media_image.dart';
+import '../../widgets/state_views.dart';
+import 'detail_details_tab.dart';
+import 'detail_media_tab.dart';
+
+class DetailScreen extends ConsumerStatefulWidget {
+  const DetailScreen({super.key, required this.summary});
+
+  final MediaSummary summary;
+
+  @override
+  ConsumerState<DetailScreen> createState() => _DetailScreenState();
+}
+
+class _DetailScreenState extends ConsumerState<DetailScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  bool _bookmarked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaSummary summary = widget.summary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final record = (
+      domain: summary.domain,
+      id: summary.id,
+      mediaTypeTag: summary.mediaTypeTag,
+    );
+    final AsyncValue<MediaDetail> detailAsync = ref.watch(
+      mediaDetailProvider(record),
+    );
+    final MediaDetail? detail = detailAsync.value;
+    final String? browserUrl = detail != null && detail.externalLinks.isNotEmpty
+        ? detail.externalLinks.first.url
+        : null;
+
+    return Scaffold(
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) {
+          return [
+            SliverAppBar(
+              expandedHeight: 312,
+              pinned: true,
+              backgroundColor: scheme.surface,
+              surfaceTintColor: Colors.transparent,
+              leading: Padding(
+                padding: const EdgeInsets.all(8),
+                child: IconButton(
+                  tooltip: 'Back',
+                  style: IconButton.styleFrom(
+                    backgroundColor: scheme.surface.withValues(alpha: 0.72),
+                    foregroundColor: scheme.onSurface,
+                  ),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+              actions: [
+                if (browserUrl != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: IconButton(
+                      tooltip: 'Open in browser',
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.surface.withValues(alpha: 0.72),
+                        foregroundColor: scheme.onSurface,
+                      ),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 20),
+                      onPressed: () => _openUrl(context, browserUrl),
+                    ),
+                  ),
+              ],
+              flexibleSpace: LayoutBuilder(
+                builder: (context, constraints) {
+                  final double topPadding = MediaQuery.paddingOf(context).top;
+                  final double minExtent = topPadding + kToolbarHeight;
+                  final double current = constraints.biggest.height;
+                  final double ratio = ((current - minExtent) / 220).clamp(
+                    0.0,
+                    1.0,
+                  );
+                  final double titleOpacity = (1.0 - ratio * 2.2).clamp(
+                    0.0,
+                    1.0,
+                  );
+
+                  return FlexibleSpaceBar(
+                    collapseMode: CollapseMode.pin,
+                    titlePadding: const EdgeInsetsDirectional.only(
+                      start: 60,
+                      end: 60,
+                      bottom: 16,
+                    ),
+                    title: Opacity(
+                      opacity: titleOpacity,
+                      child: Text(
+                        summary.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    background: _HeroBannerHeader(
+                      summary: summary,
+                      detail: detail,
+                    ),
+                  );
+                },
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: _ActionButtonsRow(
+                summary: summary,
+                trailerUrl: detail?.trailerUrl,
+                bookmarked: _bookmarked,
+                onPrimaryTap: () => _tabController.animateTo(1),
+                onTrailerTap: detail?.trailerUrl != null
+                    ? () => _openUrl(context, detail!.trailerUrl!)
+                    : null,
+                onBookmarkTap: () {
+                  setState(() {
+                    _bookmarked = !_bookmarked;
+                  });
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        _bookmarked
+                            ? 'Saved locally soon'
+                            : 'Removed from preview',
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PillTabBarDelegate(
+                backgroundColor: scheme.surface,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: TabBar(
+                      controller: _tabController,
+                      indicator: BoxDecoration(
+                        color: scheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      dividerColor: Colors.transparent,
+                      labelColor: scheme.onSecondaryContainer,
+                      unselectedLabelColor: scheme.onSurfaceVariant,
+                      tabs: [
+                        const Tab(text: 'Details'),
+                        Tab(text: summary.domain.actionLabel),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ];
+        },
+        body: detailAsync.when(
+          loading: () => TabBarView(
+            controller: _tabController,
+            children: [
+              ListView(
+                padding: const EdgeInsets.only(top: 72),
+                children: const [
+                  Center(child: ExpressiveLoader(contained: true)),
+                ],
+              ),
+              const LoadingStateView(message: 'Loading details'),
+            ],
+          ),
+          error: (error, _) => TabBarView(
+            controller: _tabController,
+            children: [
+              ErrorStateView(
+                message: 'Could not load details: $error',
+                onRetry: () => ref.invalidate(mediaDetailProvider(record)),
+              ),
+              ErrorStateView(
+                message: 'Could not load details: $error',
+                onRetry: () => ref.invalidate(mediaDetailProvider(record)),
+              ),
+            ],
+          ),
+          data: (loaded) => TabBarView(
+            controller: _tabController,
+            children: [
+              DetailDetailsTab(detail: loaded),
+              DetailMediaTab(detail: loaded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openUrl(BuildContext context, String rawUrl) async {
+    final Uri? uri = Uri.tryParse(rawUrl);
+    if (uri == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Could not open link')));
+      return;
+    }
+    final bool ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Could not open link')));
+    }
+  }
+}
+
+class _HeroBannerHeader extends StatelessWidget {
+  const _HeroBannerHeader({required this.summary, required this.detail});
+
+  final MediaSummary summary;
+  final MediaDetail? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    final String? banner = summary.bannerUrl ?? summary.coverUrl;
+    final String? subtitle = _pickSubtitle(summary, detail);
+    final String score = AppFormatters.scoreOutOfTen(summary.score);
+    final List<String> chips = _buildMetaChips(summary, detail);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (banner != null && banner.isNotEmpty)
+          MediaImage(url: banner, fit: BoxFit.cover, memCacheWidth: 1080)
+        else
+          Container(color: scheme.surfaceContainerHighest),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0.0, 0.35, 0.72, 1.0],
+              colors: [
+                Colors.transparent,
+                scheme.surface.withValues(alpha: 0.35),
+                scheme.surface.withValues(alpha: 0.92),
+                scheme.surface,
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 12,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Hero(
+                tag: summary.heroTag,
+                child: Container(
+                  width: 112,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: scheme.shadow.withValues(alpha: 0.28),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: AspectRatio(
+                    aspectRatio: 0.68,
+                    child: MediaImage(
+                      url: summary.coverUrl,
+                      borderRadius: BorderRadius.circular(20),
+                      memCacheWidth: 420,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      summary.title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.headlineSmall?.copyWith(height: 1.15),
+                    ),
+                    if (subtitle != null && subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (score.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 14,
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  score,
+                                  style: text.labelMedium?.copyWith(
+                                    color: scheme.onPrimaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        for (final String chip in chips)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHigh.withValues(
+                                alpha: 0.92,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              chip,
+                              style: text.labelSmall?.copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String? _pickSubtitle(MediaSummary summary, MediaDetail? detail) {
+    final String? native = detail?.nativeTitle?.trim();
+    if (native != null && native.isNotEmpty && native != summary.title) {
+      return native;
+    }
+    final String? romaji = detail?.romajiTitle?.trim();
+    if (romaji != null && romaji.isNotEmpty && romaji != summary.title) {
+      return romaji;
+    }
+    final String? fallback = summary.subtitle?.trim();
+    if (fallback != null && fallback.isNotEmpty && fallback != summary.title) {
+      return fallback;
+    }
+    return null;
+  }
+
+  List<String> _buildMetaChips(MediaSummary summary, MediaDetail? detail) {
+    final List<String> chips = [];
+    final String? formatRaw = detail?.format ?? summary.format;
+    if (formatRaw != null && formatRaw.trim().isNotEmpty) {
+      chips.add(AppFormatters.humanizeEnum(formatRaw));
+    }
+    if (summary.year != null) {
+      chips.add('${summary.year}');
+    }
+    final String? statusRaw = detail?.status ?? summary.status;
+    if (statusRaw != null && statusRaw.trim().isNotEmpty) {
+      chips.add(AppFormatters.humanizeEnum(statusRaw));
+    }
+    final int? runtime = detail?.runtimeMinutes;
+    final int? units =
+        detail?.episodeCount ?? detail?.chapterCount ?? summary.unitCount;
+    if (summary.isMovie && runtime != null && runtime > 0) {
+      chips.add(AppFormatters.runtime(runtime));
+    } else if (units != null && units > 0) {
+      final String unitName = summary.domain.medium == MediaMedium.video
+          ? 'ep'
+          : 'ch';
+      chips.add('$units $unitName');
+    } else if (runtime != null && runtime > 0) {
+      chips.add(AppFormatters.runtime(runtime));
+    }
+    final String? cert = detail?.certification?.trim();
+    if (cert != null && cert.isNotEmpty) {
+      chips.add(cert);
+    }
+    return chips;
+  }
+}
+
+class _ActionButtonsRow extends StatelessWidget {
+  const _ActionButtonsRow({
+    required this.summary,
+    required this.trailerUrl,
+    required this.bookmarked,
+    required this.onPrimaryTap,
+    required this.onTrailerTap,
+    required this.onBookmarkTap,
+  });
+
+  final MediaSummary summary;
+  final String? trailerUrl;
+  final bool bookmarked;
+  final VoidCallback onPrimaryTap;
+  final VoidCallback? onTrailerTap;
+  final VoidCallback onBookmarkTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isVideo = summary.domain.medium == MediaMedium.video;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: onPrimaryTap,
+              icon: Icon(
+                isVideo ? Icons.play_arrow_rounded : Icons.menu_book_rounded,
+              ),
+              label: Text(summary.domain.actionLabel),
+            ),
+          ),
+          if (trailerUrl != null && trailerUrl!.isNotEmpty) ...[
+            const SizedBox(width: 10),
+            OutlinedButton.icon(
+              onPressed: onTrailerTap,
+              icon: const Icon(Icons.smart_display_outlined, size: 20),
+              label: const Text('Trailer'),
+            ),
+          ],
+          const SizedBox(width: 10),
+          IconButton.filledTonal(
+            tooltip: bookmarked ? 'Remove from library' : 'Add to library',
+            style: IconButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              backgroundColor: bookmarked
+                  ? scheme.secondaryContainer
+                  : scheme.surfaceContainerHigh,
+              foregroundColor: bookmarked
+                  ? scheme.onSecondaryContainer
+                  : scheme.onSurface,
+            ),
+            icon: Icon(
+              bookmarked ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+            ),
+            onPressed: onBookmarkTap,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PillTabBarDelegate extends SliverPersistentHeaderDelegate {
+  const _PillTabBarDelegate({
+    required this.backgroundColor,
+    required this.child,
+  });
+
+  final Color backgroundColor;
+  final Widget child;
+
+  @override
+  double get minExtent => 66;
+
+  @override
+  double get maxExtent => 66;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return ColoredBox(color: backgroundColor, child: child);
+  }
+
+  @override
+  bool shouldRebuild(covariant _PillTabBarDelegate oldDelegate) {
+    return backgroundColor != oldDelegate.backgroundColor ||
+        child != oldDelegate.child;
+  }
+}
