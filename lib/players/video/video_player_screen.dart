@@ -105,7 +105,15 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _player = Player(
       configuration: const PlayerConfiguration(libass: false, title: 'Tsuzuri'),
     );
-    _controller = VideoController(_player);
+    final PlayerSettings initialSettings = ref.read(playerSettingsProvider);
+    _controller = VideoController(
+      _player,
+      configuration: VideoControllerConfiguration(
+        hwdec: initialSettings.anime4k != Anime4kPreset.off
+            ? 'mediacodec-copy'
+            : 'auto-safe',
+      ),
+    );
 
     _enterFullscreen();
     VolumeController.instance.showSystemUI = false;
@@ -202,7 +210,11 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   Future<void> _bootPlayback() async {
     final PlayerSettings settings = ref.read(playerSettingsProvider);
     await _player.setRate(settings.playbackSpeed);
-    await Anime4kShaderManager.instance.apply(_player, settings.anime4k);
+    await _controller.platform.future;
+    if (!mounted) return;
+    if (settings.anime4k != Anime4kPreset.off) {
+      await Anime4kShaderManager.instance.apply(_player, settings.anime4k);
+    }
     if (_sources.isNotEmpty) {
       await _openSource(_sourceIndex);
     }

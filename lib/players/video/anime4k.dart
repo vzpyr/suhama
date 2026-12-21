@@ -141,7 +141,6 @@ class Anime4kShaderManager {
     final String separator = Platform.isWindows ? ';' : ':';
     if (Platform.isAndroid) {
       await platform.setProperty('hwdec', 'mediacodec-copy');
-      await platform.setProperty('vo', 'gpu');
     }
     await platform.command([
       'change-list',
