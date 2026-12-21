@@ -408,12 +408,12 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             child: ExpressiveWavyBar(),
           ),
         ),
-      if (response.isPartialLocal)
+      if (response.notice != null && response.notice!.trim().isNotEmpty)
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(20),
@@ -428,25 +428,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      response.notice?.trim().isNotEmpty == true
-                          ? response.notice!.trim()
-                          : 'Showing partial local results',
+                      response.notice!.trim(),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurface,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.tonal(
-                    onPressed: widget.onOpenSettings,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                    ),
-                    child: const Text('Sign in'),
                   ),
                 ],
               ),

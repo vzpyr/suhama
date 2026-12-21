@@ -1,11 +1,8 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/config.dart';
-import '../../core/simkl_auth.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/expressive_loader.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -16,74 +13,12 @@ class SettingsScreen extends ConsumerWidget {
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
     final ThemeSettings themeSettings = ref.watch(themeSettingsProvider);
-    final SimklAuthState simklAuth = ref.watch(simklAuthProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          const _SectionHeader(title: 'Accounts'),
-          _SettingsGroup(
-            children: [
-              _SimklAccountTile(
-                auth: simklAuth,
-                onSignIn: () {
-                  ref.read(simklAuthProvider.notifier).startSignIn();
-                },
-                onSignOut: () => _confirmSignOut(context, ref),
-              ),
-              const Divider(indent: 68, endIndent: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    _LeadingIconBadge(
-                      icon: Icons.auto_awesome_outlined,
-                      background: scheme.surfaceContainerHigh,
-                      foreground: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('AniList', style: text.titleMedium),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Not connected',
-                            style: text.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'Planned',
-                        style: text.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
           const _SectionHeader(title: 'Appearance'),
           _SettingsGroup(
             children: [
@@ -179,19 +114,19 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 24),
           const _SectionHeader(title: 'Player and reader'),
           _SettingsGroup(
-            children: [
+            children: const [
               _InfoTile(
                 icon: Icons.play_circle_outline_rounded,
                 title: 'Video player',
                 subtitle: 'Not configured yet',
               ),
-              const Divider(indent: 68, endIndent: 16),
+              Divider(indent: 68, endIndent: 16),
               _InfoTile(
                 icon: Icons.menu_book_outlined,
                 title: 'Manga reader',
                 subtitle: 'Not configured yet',
               ),
-              const Divider(indent: 68, endIndent: 16),
+              Divider(indent: 68, endIndent: 16),
               _InfoTile(
                 icon: Icons.article_outlined,
                 title: 'Novel reader',
@@ -202,92 +137,23 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 24),
           const _SectionHeader(title: 'About'),
           _SettingsGroup(
-            children: [
+            children: const [
               _InfoTile(
                 icon: Icons.info_outline_rounded,
                 title: AppConfig.appName,
                 subtitle: 'Version ${AppConfig.appVersion}',
               ),
-              const Divider(indent: 68, endIndent: 16),
+              Divider(indent: 68, endIndent: 16),
               _InfoTile(
                 icon: Icons.explore_outlined,
                 title: 'Catalog providers',
                 subtitle: 'AniList and Simkl',
-              ),
-              const Divider(indent: 68, endIndent: 16),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                child: Row(
-                  children: [
-                    _LeadingIconBadge(
-                      icon: Icons.link_rounded,
-                      background: scheme.surfaceContainerHigh,
-                      foreground: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Simkl redirect URI', style: text.titleMedium),
-                          const SizedBox(height: 2),
-                          Text(
-                            AppConfig.simklRedirectUri,
-                            style: text.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Copy URI',
-                      icon: const Icon(Icons.copy_rounded, size: 20),
-                      onPressed: () async {
-                        await Clipboard.setData(
-                          const ClipboardData(text: AppConfig.simklRedirectUri),
-                        );
-                        if (!context.mounted) {
-                          return;
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Redirect URI copied')),
-                        );
-                      },
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
         ],
       ),
     );
-  }
-
-  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sign out of Simkl?'),
-        content: const Text(
-          'This removes your saved Simkl session from this device. You can sign in again at any time.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await ref.read(simklAuthProvider.notifier).signOut();
-    }
   }
 }
 
@@ -351,101 +217,6 @@ class _LeadingIconBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Icon(icon, size: 22, color: foreground),
-    );
-  }
-}
-
-class _SimklAccountTile extends StatelessWidget {
-  const _SimklAccountTile({
-    required this.auth,
-    required this.onSignIn,
-    required this.onSignOut,
-  });
-
-  final SimklAuthState auth;
-  final VoidCallback onSignIn;
-  final VoidCallback onSignOut;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final TextTheme text = theme.textTheme;
-    final bool signedIn = auth.isSignedIn;
-
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _LeadingIconBadge(
-                icon: signedIn ? Icons.cloud_done_outlined : Icons.tv_rounded,
-                background: signedIn
-                    ? scheme.tertiaryContainer
-                    : scheme.primaryContainer,
-                foreground: signedIn
-                    ? scheme.onTertiaryContainer
-                    : scheme.onPrimaryContainer,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Simkl', style: text.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      signedIn ? 'Signed in' : 'Not signed in',
-                      style: text.bodySmall?.copyWith(
-                        color: signedIn
-                            ? scheme.tertiary
-                            : scheme.onSurfaceVariant,
-                        fontWeight: signedIn
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (auth.isBusy)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: ExpressiveLoader(size: 28),
-                )
-              else if (signedIn)
-                OutlinedButton(
-                  onPressed: onSignOut,
-                  child: const Text('Sign out'),
-                )
-              else
-                FilledButton(onPressed: onSignIn, child: const Text('Sign in')),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Signing in enables full Simkl search across TV and movies. Watchlist syncing will be added in a future update.',
-            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-          if (auth.error != null && auth.error!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: scheme.errorContainer,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                auth.error!,
-                style: text.bodySmall?.copyWith(color: scheme.onErrorContainer),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

@@ -12,6 +12,11 @@ class MediaCarousel extends StatelessWidget {
     this.showRanks = false,
     this.onSeeAll,
     this.seenHeroTags,
+    this.cardWidth = 136,
+    this.aspectRatio = 0.68,
+    this.titleStyle,
+    this.headerPadding = const EdgeInsets.fromLTRB(16, 22, 12, 10),
+    this.contentPadding = const EdgeInsets.symmetric(horizontal: 16),
   });
 
   final String title;
@@ -20,6 +25,11 @@ class MediaCarousel extends StatelessWidget {
   final bool showRanks;
   final VoidCallback? onSeeAll;
   final Set<String>? seenHeroTags;
+  final double cardWidth;
+  final double aspectRatio;
+  final TextStyle? titleStyle;
+  final EdgeInsetsGeometry headerPadding;
+  final EdgeInsetsGeometry contentPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +37,6 @@ class MediaCarousel extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    const double cardWidth = 136;
-    const double aspectRatio = 0.68;
     final double posterHeight = cardWidth / aspectRatio;
     final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
     final TextTheme textTheme = Theme.of(context).textTheme;
@@ -45,7 +53,7 @@ class MediaCarousel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 22, 12, 10),
+          padding: headerPadding,
           child: Row(
             children: [
               Expanded(
@@ -53,9 +61,11 @@ class MediaCarousel extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style:
+                      titleStyle ??
+                      textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
               ),
               if (onSeeAll != null)
@@ -68,7 +78,7 @@ class MediaCarousel extends StatelessWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: contentPadding,
             itemCount: items.length,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {

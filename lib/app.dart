@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config.dart';
-import 'core/simkl_auth.dart';
 import 'screens/shell/app_shell.dart';
 import 'theme/app_theme.dart';
 
@@ -13,7 +12,6 @@ class TsuzuriApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(simklAuthProvider);
     final ThemeSettings themeSettings = ref.watch(themeSettingsProvider);
 
     return DynamicColorBuilder(

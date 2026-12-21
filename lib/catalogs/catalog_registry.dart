@@ -5,7 +5,6 @@ import '../core/catalog_provider.dart';
 import '../core/enums.dart';
 import '../core/models.dart';
 import '../core/network.dart';
-import '../core/simkl_auth.dart';
 import 'anilist_provider.dart';
 import 'simkl_provider.dart';
 
@@ -22,10 +21,7 @@ final catalogProviderFor = Provider.family<CatalogProvider, MediaDomain>((
     MediaDomain.anime ||
     MediaDomain.manga ||
     MediaDomain.novels => AniListCatalogProvider(dio, domain),
-    MediaDomain.tv => SimklCatalogProvider(
-      dio,
-      () => ref.read(simklAuthProvider).accessToken,
-    ),
+    MediaDomain.tv => SimklCatalogProvider(dio),
   };
 });
 

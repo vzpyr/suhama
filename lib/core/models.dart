@@ -278,13 +278,11 @@ class MediaDetail {
 class SearchResponse {
   const SearchResponse({
     required this.items,
-    this.isPartialLocal = false,
     this.notice,
     this.hasMore = false,
   });
 
   final List<MediaSummary> items;
-  final bool isPartialLocal;
   final String? notice;
   final bool hasMore;
 }

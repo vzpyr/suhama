@@ -52,56 +52,62 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
         detail.statusCounts.isNotEmpty;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 40),
       children: [
         if (detail.nextAiring != null) ...[
-          _NextAiringCard(info: detail.nextAiring!),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _NextAiringCard(info: detail.nextAiring!),
+          ),
           const SizedBox(height: 16),
         ],
         if (cleanedSynopsis.isNotEmpty) ...[
-          _SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Synopsis', style: text.titleMedium),
-                const SizedBox(height: 10),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topLeft,
-                  child: Text(
-                    cleanedSynopsis,
-                    maxLines: _synopsisExpanded ? null : 5,
-                    overflow: _synopsisExpanded
-                        ? TextOverflow.visible
-                        : TextOverflow.ellipsis,
-                    style: text.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                if (cleanedSynopsis.length > 220 ||
-                    cleanedSynopsis.split('\n').length > 4) ...[
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () {
-                        setState(() {
-                          _synopsisExpanded = !_synopsisExpanded;
-                        });
-                      },
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: Text(
-                        _synopsisExpanded ? 'Show less' : 'Show more',
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Synopsis', style: text.titleMedium),
+                  const SizedBox(height: 10),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topLeft,
+                    child: Text(
+                      cleanedSynopsis,
+                      maxLines: _synopsisExpanded ? null : 5,
+                      overflow: _synopsisExpanded
+                          ? TextOverflow.visible
+                          : TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ),
+                  if (cleanedSynopsis.length > 220 ||
+                      cleanedSynopsis.split('\n').length > 4) ...[
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _synopsisExpanded = !_synopsisExpanded;
+                          });
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: Text(
+                          _synopsisExpanded ? 'Show less' : 'Show more',
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -111,137 +117,160 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
           const SizedBox(height: 16),
         ],
         if (detail.rankings.isNotEmpty) ...[
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final MediaRanking ranking in detail.rankings)
-                _RankingBadge(ranking: ranking),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final MediaRanking ranking in detail.rankings)
+                  _RankingBadge(ranking: ranking),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
         ],
         if (infoEntries.isNotEmpty) ...[
-          _SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Information', style: text.titleMedium),
-                const SizedBox(height: 12),
-                for (int i = 0; i < infoEntries.length; i++) ...[
-                  if (i > 0)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Divider(
-                        color: scheme.outlineVariant.withValues(alpha: 0.35),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Information', style: text.titleMedium),
+                  const SizedBox(height: 12),
+                  for (int i = 0; i < infoEntries.length; i++) ...[
+                    if (i > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Divider(
+                          color: scheme.outlineVariant.withValues(alpha: 0.35),
+                        ),
                       ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 112,
+                          child: Text(
+                            infoEntries[i].label,
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            infoEntries[i].value,
+                            style: text.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 112,
-                        child: Text(
-                          infoEntries[i].label,
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          infoEntries[i].value,
-                          style: text.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           const SizedBox(height: 20),
         ],
         if (detail.genres.isNotEmpty) ...[
-          const _SectionTitle(title: 'Genres'),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: _SectionTitle(title: 'Genres'),
+          ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final String genre in detail.genres)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final String genre in detail.genres)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      genre,
+                      style: text.labelLarge?.copyWith(color: scheme.onSurface),
+                    ),
                   ),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    genre,
-                    style: text.labelLarge?.copyWith(color: scheme.onSurface),
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 20),
         ],
         if (detail.tags.isNotEmpty) ...[
-          Row(
-            children: [
-              const Expanded(child: _SectionTitle(title: 'Tags')),
-              if (hasSpoilers)
-                FilterChip(
-                  selected: _showSpoilers,
-                  showCheckmark: false,
-                  label: Text(
-                    _showSpoilers ? 'Hide spoilers' : 'Show spoilers',
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                const Expanded(child: _SectionTitle(title: 'Tags')),
+                if (hasSpoilers)
+                  FilterChip(
+                    selected: _showSpoilers,
+                    showCheckmark: false,
+                    label: Text(
+                      _showSpoilers ? 'Hide spoilers' : 'Show spoilers',
+                    ),
+                    onSelected: (selected) {
+                      setState(() {
+                        _showSpoilers = selected;
+                      });
+                    },
                   ),
-                  onSelected: (selected) {
-                    setState(() {
-                      _showSpoilers = selected;
-                    });
-                  },
-                ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final MediaTag tag in visibleTags)
-                _TagChip(tag: tag, onTap: () => _showTagSheet(context, tag)),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final MediaTag tag in visibleTags)
+                  _TagChip(tag: tag, onTap: () => _showTagSheet(context, tag)),
+              ],
+            ),
           ),
           const SizedBox(height: 24),
         ],
         if (detail.characters.isNotEmpty) ...[
-          Row(
-            children: [
-              const Expanded(child: _SectionTitle(title: 'Characters')),
-              if (availableLanguages.length > 1)
-                _LanguagePickerButton(
-                  languages: availableLanguages,
-                  selected: activeLanguage ?? availableLanguages.first,
-                  onSelected: (value) {
-                    setState(() {
-                      _selectedLanguage = value;
-                    });
-                  },
-                ),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                const Expanded(child: _SectionTitle(title: 'Characters')),
+                if (availableLanguages.length > 1)
+                  _LanguagePickerButton(
+                    languages: availableLanguages,
+                    selected: activeLanguage ?? availableLanguages.first,
+                    onSelected: (value) {
+                      setState(() {
+                        _selectedLanguage = value;
+                      });
+                    },
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           SizedBox(
             height: 230,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: detail.characters.length,
               separatorBuilder: (context, index) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
@@ -261,12 +290,17 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
           const SizedBox(height: 24),
         ],
         if (detail.staff.isNotEmpty) ...[
-          const _SectionTitle(title: 'Staff'),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: _SectionTitle(title: 'Staff'),
+          ),
           const SizedBox(height: 12),
           SizedBox(
             height: 174,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: detail.staff.length,
               separatorBuilder: (context, index) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
@@ -277,12 +311,17 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
           const SizedBox(height: 24),
         ],
         if (detail.relations.isNotEmpty) ...[
-          const _SectionTitle(title: 'Relations'),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: _SectionTitle(title: 'Relations'),
+          ),
           const SizedBox(height: 12),
           SizedBox(
             height: 244,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: detail.relations.length,
               separatorBuilder: (context, index) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
@@ -300,24 +339,35 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
           MediaCarousel(
             title: 'Recommendations',
             items: detail.recommendations,
+            cardWidth: 126,
+            aspectRatio: 126 / 178,
+            titleStyle: text.titleMedium,
+            headerPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
             onItemTap: (item) => _openDetail(context, item),
           ),
           const SizedBox(height: 20),
         ],
         if (detail.externalLinks.isNotEmpty) ...[
-          const _SectionTitle(title: 'Links'),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: _SectionTitle(title: 'Links'),
+          ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final ExternalLinkInfo link in detail.externalLinks)
-                ActionChip(
-                  avatar: const Icon(Icons.open_in_new_rounded, size: 16),
-                  label: Text(link.label),
-                  onPressed: () => _launchExternalUrl(context, link.url),
-                ),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final ExternalLinkInfo link in detail.externalLinks)
+                  ActionChip(
+                    avatar: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: Text(link.label),
+                    onPressed: () => _launchExternalUrl(context, link.url),
+                  ),
+              ],
+            ),
           ),
         ],
       ],
@@ -717,6 +767,8 @@ class _StatsStrip extends StatelessWidget {
       height: 76,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: items.length,
         separatorBuilder: (context, index) => const SizedBox(width: 10),
         itemBuilder: (context, index) => items[index],
@@ -1106,7 +1158,7 @@ class _RelationCard extends StatelessWidget {
       width: 126,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1116,7 +1168,7 @@ class _RelationCard extends StatelessWidget {
                   url: relation.summary.coverUrl,
                   width: 126,
                   height: 178,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
                   memCacheWidth: 320,
                 ),
                 if (label.isNotEmpty)

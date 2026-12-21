@@ -9,10 +9,9 @@ import '../core/models.dart';
 import '../core/network.dart';
 
 class SimklCatalogProvider implements CatalogProvider {
-  SimklCatalogProvider(this._dio, this._readAccessToken);
+  SimklCatalogProvider(this._dio);
 
   final Dio _dio;
-  final String? Function() _readAccessToken;
 
   final Map<String, MediaSummary> _cachedCatalog = {};
   final Map<String, List<String>> _cachedAltTitles = {};
@@ -158,11 +157,6 @@ class SimklCatalogProvider implements CatalogProvider {
     int page = 1,
   }) async {
     final String trimmed = query.trim();
-    final String? token = _readAccessToken();
-
-    if (token != null && token.isNotEmpty) {
-      return _searchRemote(trimmed, token: token, filter: filter, page: page);
-    }
 
     if (_cachedCatalog.isEmpty) {
       await fetchHomeFeed(filter: CatalogFilter.all);
@@ -197,104 +191,8 @@ class SimklCatalogProvider implements CatalogProvider {
 
     return SearchResponse(
       items: matches,
-      isPartialLocal: true,
-      notice: 'Sign in to Simkl to search the full catalog',
+      notice: 'Searching loaded trending items',
     );
-  }
-
-  Future<SearchResponse> _searchRemote(
-    String query, {
-    required String token,
-    required CatalogFilter filter,
-    required int page,
-  }) async {
-    if (query.isEmpty) {
-      final BrowseFeed feed = await fetchHomeFeed(filter: filter);
-      final List<MediaSummary> items = feed.sections.isNotEmpty
-          ? feed.sections.first.items
-          : const [];
-      return SearchResponse(items: items);
-    }
-
-    try {
-      final Options options = Options(
-        headers: {
-          'Authorization': 'Bearer $token',
-          'simkl-api-key': AppConfig.simklClientId,
-        },
-      );
-
-      final List<Future<List<MediaSummary>>> requests = [];
-      if (filter == CatalogFilter.all || filter == CatalogFilter.series) {
-        requests.add(_searchEndpoint('tv', query, page, options));
-      }
-      if (filter == CatalogFilter.all || filter == CatalogFilter.movies) {
-        requests.add(_searchEndpoint('movie', query, page, options));
-      }
-
-      final List<List<MediaSummary>> responses = await Future.wait(requests);
-      final bool hasMore = responses.any((list) => list.length >= 20);
-
-      final List<MediaSummary> combined = [];
-      final Set<String> seen = {};
-      final int maxLen = responses.fold<int>(
-        0,
-        (best, list) => list.length > best ? list.length : best,
-      );
-      for (int index = 0; index < maxLen; index++) {
-        for (final List<MediaSummary> list in responses) {
-          if (index < list.length) {
-            final MediaSummary item = list[index];
-            if (seen.add('${item.mediaTypeTag}_${item.id}')) {
-              combined.add(item);
-            }
-          }
-        }
-      }
-
-      return SearchResponse(items: combined, hasMore: hasMore);
-    } catch (error) {
-      throw AppNetworkException(
-        'Could not search Simkl: ${describeDioError(error)}',
-      );
-    }
-  }
-
-  Future<List<MediaSummary>> _searchEndpoint(
-    String type,
-    String query,
-    int page,
-    Options options,
-  ) async {
-    final Response<dynamic> response = await _dio.get<dynamic>(
-      '${AppConfig.simklApiBase}/search/$type',
-      queryParameters: {
-        'q': query,
-        'page': page,
-        'limit': 20,
-        'extended': 'full',
-        'client_id': AppConfig.simklClientId,
-      },
-      options: options,
-    );
-    final dynamic data = response.data;
-    if (data is! List) {
-      return const [];
-    }
-    final bool isMovie = type == 'movie';
-    final List<MediaSummary> items = [];
-    for (final dynamic entry in data) {
-      final Map<String, dynamic>? map = _asMap(entry);
-      if (map == null) {
-        continue;
-      }
-      final MediaSummary? summary = _parseSummary(map, isMovie: isMovie);
-      if (summary != null) {
-        _cacheItem(summary, map['alt_titles']);
-        items.add(summary);
-      }
-    }
-    return items;
   }
 
   @override
