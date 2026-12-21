@@ -28,6 +28,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   LibraryTrackingStatus? _statusFilter;
   LibrarySort _sort = LibrarySort.updated;
   LibraryViewMode _viewMode = LibraryViewMode.grid;
+  int _slideDirection = 1;
 
   @override
   void initState() {
@@ -97,9 +98,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       Tab(text: domain.label),
                   ],
                   onTap: (int index) {
+                    final MediaDomain next = MediaDomain.values[index];
+                    if (next == _domain) {
+                      return;
+                    }
                     HapticFeedback.selectionClick();
                     setState(() {
-                      _domain = MediaDomain.values[index];
+                      _slideDirection = index > _domain.index ? 1 : -1;
+                      _domain = next;
                     });
                   },
                 ),
@@ -207,7 +213,35 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               ),
             ),
           ),
-          ..._buildContent(context, libraryAsync),
+          SliverToBoxAdapter(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 320),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder:
+                  (Widget? currentChild, List<Widget> previousChildren) =>
+                      Stack(
+                        alignment: Alignment.topCenter,
+                        children: [...previousChildren, ?currentChild],
+                      ),
+              transitionBuilder: (Widget child, Animation<double> animation) {
+                final Animation<Offset> slide = Tween<Offset>(
+                  begin: Offset(0.14 * _slideDirection, 0),
+                  end: Offset.zero,
+                ).animate(animation);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: slide, child: child),
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<String>(
+                  '${_domain.name}|${_statusFilter?.name ?? 'all'}|${_sort.name}|${_viewMode.name}',
+                ),
+                child: _buildContent(context, libraryAsync),
+              ),
+            ),
+          ),
           const SliverToBoxAdapter(child: SizedBox(height: 28)),
         ],
       ),
@@ -229,44 +263,40 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  List<Widget> _buildContent(
+  Widget _stateView(Widget child) {
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.55,
+      child: child,
+    );
+  }
+
+  Widget _buildContent(
     BuildContext context,
     AsyncValue<List<LibraryEntry>> libraryAsync,
   ) {
     if (libraryAsync.isLoading && !libraryAsync.hasValue) {
-      return const [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: LoadingStateView(message: 'Loading library'),
-        ),
-      ];
+      return _stateView(const LoadingStateView(message: 'Loading library'));
     }
     if (libraryAsync.hasError && !libraryAsync.hasValue) {
-      return [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: ErrorStateView(
-            message: 'Could not load library: ${libraryAsync.error}',
-            onRetry: () => ref.invalidate(libraryProvider),
-          ),
+      return _stateView(
+        ErrorStateView(
+          message: 'Could not load library: ${libraryAsync.error}',
+          onRetry: () => ref.invalidate(libraryProvider),
         ),
-      ];
+      );
     }
     final List<LibraryEntry> all = libraryAsync.value ?? const [];
     final bool hasDomainEntries = all.any(
       (LibraryEntry entry) => entry.domain == _domain,
     );
     if (!hasDomainEntries) {
-      return const [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: EmptyStateView(
-            icon: Icons.bookmark_border_rounded,
-            title: 'Saved titles appear here',
-            subtitle: 'Add titles from their details screen.',
-          ),
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.bookmark_border_rounded,
+          title: 'Saved titles appear here',
+          subtitle: 'Add titles from their details screen.',
         ),
-      ];
+      );
     }
     final List<LibraryEntry> entries = queryLibraryEntries(
       all,
@@ -275,16 +305,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       sort: _sort,
     );
     if (entries.isEmpty) {
-      return const [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: EmptyStateView(
-            icon: Icons.filter_alt_outlined,
-            title: 'No matching titles',
-            subtitle: 'Try another status filter.',
-          ),
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.filter_alt_outlined,
+          title: 'No matching titles',
+          subtitle: 'Try another status filter.',
         ),
-      ];
+      );
     }
     return switch (_viewMode) {
       LibraryViewMode.grid => _buildGrid(context, entries),
@@ -293,7 +320,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     };
   }
 
-  List<Widget> _buildGrid(BuildContext context, List<LibraryEntry> entries) {
+  Widget _buildGrid(BuildContext context, List<LibraryEntry> entries) {
     final double screenWidth = MediaQuery.sizeOf(context).width;
     final int crossAxisCount = screenWidth >= 900
         ? 5
@@ -314,69 +341,64 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final double itemHeight = posterHeight + textHeight;
     final double childAspectRatio = cardWidth / itemHeight;
 
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(
-          horizontalPadding,
-          4,
-          horizontalPadding,
-          8,
-        ),
-        sliver: SliverGrid(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: crossAxisSpacing,
-            mainAxisSpacing: mainAxisSpacing,
-            childAspectRatio: childAspectRatio,
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        horizontalPadding,
+        4,
+        horizontalPadding,
+        8,
+      ),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        crossAxisSpacing: crossAxisSpacing,
+        mainAxisSpacing: mainAxisSpacing,
+        childAspectRatio: childAspectRatio,
+      ),
+      itemCount: entries.length,
+      itemBuilder: (BuildContext context, int index) {
+        final LibraryEntry entry = entries[index];
+        return MediaCard(
+          item: entry.toMediaSummary(),
+          width: cardWidth,
+          aspectRatio: aspectRatio,
+          enableHero: false,
+          onTap: () => _openEntry(entry),
+        );
+      },
+    );
+  }
+
+  Widget _buildList(List<LibraryEntry> entries) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      itemCount: entries.length,
+      itemBuilder: (BuildContext context, int index) {
+        final LibraryEntry entry = entries[index];
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: index == entries.length - 1 ? 0 : 12,
           ),
-          delegate: SliverChildBuilderDelegate((context, index) {
-            final LibraryEntry entry = entries[index];
-            return MediaCard(
-              item: entry.toMediaSummary(),
-              width: cardWidth,
-              aspectRatio: aspectRatio,
-              enableHero: false,
-              onTap: () => _openEntry(entry),
-            );
-          }, childCount: entries.length),
-        ),
-      ),
-    ];
+          child: _LibraryListTile(entry: entry, onTap: () => _openEntry(entry)),
+        );
+      },
+    );
   }
 
-  List<Widget> _buildList(List<LibraryEntry> entries) {
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        sliver: SliverList(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            final LibraryEntry entry = entries[index];
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: index == entries.length - 1 ? 0 : 12,
-              ),
-              child: _LibraryListTile(
-                entry: entry,
-                onTap: () => _openEntry(entry),
-              ),
-            );
-          }, childCount: entries.length),
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildCarousels(List<LibraryEntry> entries) {
+  Widget _buildCarousels(List<LibraryEntry> entries) {
     final Map<LibraryTrackingStatus, List<LibraryEntry>> groups =
         groupLibraryEntriesByStatus(entries);
     final Map<String, LibraryEntry> byKey = {
       for (final LibraryEntry entry in entries) entry.key: entry,
     };
-    return [
-      for (final MapEntry<LibraryTrackingStatus, List<LibraryEntry>> group
-          in groups.entries)
-        SliverToBoxAdapter(
-          child: MediaCarousel(
+    return Column(
+      children: [
+        for (final MapEntry<LibraryTrackingStatus, List<LibraryEntry>> group
+            in groups.entries)
+          MediaCarousel(
             title: group.key.labelFor(_domain),
             items: [
               for (final LibraryEntry entry in group.value)
@@ -395,8 +417,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               }
             },
           ),
-        ),
-    ];
+      ],
+    );
   }
 }
 
@@ -415,39 +437,50 @@ class _ViewModeSwitcher extends StatelessWidget {
         color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
-          for (final LibraryViewMode mode in LibraryViewMode.values)
-            Tooltip(
-              message: mode.tooltip,
-              child: InkWell(
-                onTap: () {
-                  if (mode != selected) {
-                    onChanged(mode);
-                  }
-                },
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            left: LibraryViewMode.values.indexOf(selected) * 38.0,
+            top: 0,
+            width: 38,
+            height: 34,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(11),
-                child: Container(
-                  width: 38,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: mode == selected
-                        ? scheme.secondaryContainer
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    _iconFor(mode),
-                    size: 19,
-                    color: mode == selected
-                        ? scheme.onSecondaryContainer
-                        : scheme.onSurfaceVariant,
-                  ),
-                ),
               ),
             ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final LibraryViewMode mode in LibraryViewMode.values)
+                Tooltip(
+                  message: mode.tooltip,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (mode != selected) {
+                        onChanged(mode);
+                      }
+                    },
+                    child: SizedBox(
+                      width: 38,
+                      height: 34,
+                      child: Icon(
+                        _iconFor(mode),
+                        size: 19,
+                        color: mode == selected
+                            ? scheme.onSecondaryContainer
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
