@@ -2,9 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../core/models.dart';
+import '../../theme/app_theme.dart';
 import 'anime4k.dart';
 import 'player_settings.dart';
 import '../../theme/tsuzuri_tokens.dart';
+
+ThemeData playerPanelTheme(ColorScheme base) {
+  return AppTheme.build(TsuzuriPlayerColors.panelScheme(base))
+      .copyWith(sliderTheme: TsuzuriPlayerColors.sliderTheme);
+}
 
 class FloatingPlayerPanel extends StatelessWidget {
   const FloatingPlayerPanel({
@@ -22,7 +28,6 @@ class FloatingPlayerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
 
     return Align(
@@ -72,24 +77,7 @@ class FloatingPlayerPanel extends StatelessWidget {
                   color: TsuzuriColors.onMedia.withValues(alpha: 0.1),
                   height: 1,
                 ),
-                Expanded(
-                  child: Theme(
-                    data: Theme.of(context).copyWith(
-                      brightness: Brightness.dark,
-                      colorScheme: scheme.copyWith(
-                        brightness: Brightness.dark,
-                        onSurface: TsuzuriColors.onMedia,
-                        onSurfaceVariant: TsuzuriColors.onMedia.withValues(
-                          alpha: 0.70,
-                        ),
-                        surfaceContainerHigh: TsuzuriPlayerColors.panelSurface,
-                        surfaceContainerHighest:
-                            TsuzuriPlayerColors.panelSurfaceHigh,
-                      ),
-                    ),
-                    child: child,
-                  ),
-                ),
+                Expanded(child: child),
               ],
             ),
           ),

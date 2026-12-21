@@ -159,7 +159,8 @@ All user-facing strings follow `STRINGS.md` without exception.
 ### Players and readers
 - Video player canvas is `TsuzuriColors.canvas`; media controls use `TsuzuriColors.onMedia` and alpha variants from token bases only.
 - Buffering loader is centered inside `SafeArea` and the center play/pause button is hidden while buffering; never show both in the same spot.
-- Floating player panels: radius `xxl`, background `TsuzuriPlayerColors.panelScrim`, border `onMedia` 10% alpha, panel surface tokens for nested dark content.
+- Player chrome is intentionally always dark in both app themes so overlays stay legible over arbitrary video; app shell screens follow the active light/dark theme.
+- Floating player panels: radius `xxl`, background `TsuzuriPlayerColors.panelScrim`, border `onMedia` 10% alpha, and a self-contained dark theme from `TsuzuriPlayerColors.panelScheme` + `AppTheme.build`, never the outer app light/dark scheme. Player sliders everywhere use `TsuzuriPlayerColors.sliderTheme` so tracks and thumbs stay readable on video and dark panels. Player panels animate in and out with an `AnimatedSwitcher` fade plus right-side slide using `TsuzuriMotion.medium` + `enter`/`exit`; panel contents must be built below the player theme (`Builder` in `playerPanelTheme` scope), never with the outer app theme.
 - Subtitles use `TsuzuriPlayerColors.subtitleWhite/Yellow/Cyan`; subtitle font scaling stays inline in `video_player_screen.dart` because it is rendering geometry.
 - Text reader palettes use only `TsuzuriReaderColors` and `ColorScheme.surface/onSurface` for `auto`.
 - Manga reader sample pages and painter output use only `TsuzuriReaderColors` and `TsuzuriRadii.rXxl`/`rPill`.

@@ -79,6 +79,52 @@ abstract final class TsuzuriPlayerColors {
   static const Color subtitleWhite = Color(0xFFFFFFFF);
   static const Color subtitleYellow = Color(0xFFFFE566);
   static const Color subtitleCyan = Color(0xFF7CE8FF);
+
+  static ColorScheme panelScheme(ColorScheme base) {
+    return base.copyWith(
+      brightness: Brightness.dark,
+      primary: TsuzuriColors.onMedia,
+      onPrimary: TsuzuriColors.canvas,
+      primaryContainer: TsuzuriColors.onMedia,
+      onPrimaryContainer: TsuzuriColors.canvas,
+      secondary: TsuzuriColors.onMedia,
+      onSecondary: TsuzuriColors.canvas,
+      secondaryContainer: TsuzuriColors.onMedia,
+      onSecondaryContainer: TsuzuriColors.canvas,
+      tertiary: TsuzuriColors.onMedia,
+      onTertiary: TsuzuriColors.canvas,
+      tertiaryContainer: panelSurfaceHigh,
+      onTertiaryContainer: TsuzuriColors.onMedia,
+      surface: panelSurface,
+      onSurface: TsuzuriColors.onMedia,
+      surfaceDim: panelSurface,
+      surfaceBright: panelSurfaceHigh,
+      surfaceContainerLowest: panel,
+      surfaceContainerLow: panelSurface,
+      surfaceContainer: panelSurface,
+      surfaceContainerHigh: panelSurface,
+      surfaceContainerHighest: panelSurfaceHigh,
+      onSurfaceVariant: TsuzuriColors.onMedia.withValues(alpha: 0.70),
+      outline: TsuzuriColors.onMedia.withValues(alpha: 0.38),
+      outlineVariant: TsuzuriColors.onMedia.withValues(alpha: 0.24),
+      inverseSurface: TsuzuriColors.onMedia,
+      onInverseSurface: TsuzuriColors.canvas,
+      inversePrimary: panelSurface,
+      shadow: TsuzuriColors.canvas,
+      scrim: TsuzuriColors.canvas,
+      surfaceTint: TsuzuriColors.onMedia,
+    );
+  }
+
+  static SliderThemeData get sliderTheme => SliderThemeData(
+    activeTrackColor: TsuzuriColors.onMedia,
+    inactiveTrackColor: TsuzuriColors.onMedia.withValues(alpha: 0.24),
+    secondaryActiveTrackColor: TsuzuriColors.onMedia.withValues(alpha: 0.54),
+    thumbColor: TsuzuriColors.onMedia,
+    overlayColor: TsuzuriColors.onMedia.withValues(alpha: 0.24),
+    trackHeight: 4,
+    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+  );
 }
 
 abstract final class TsuzuriReaderColors {

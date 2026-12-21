@@ -508,7 +508,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final PlayerSettings settings = ref.watch(playerSettingsProvider);
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     final List<AudioTrack> realAudioTracks = _tracks.audio
         .where((track) => track.id != 'auto' && track.id != 'no')
         .toList();
@@ -647,13 +646,51 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                       curve: TsuzuriMotion.enter,
                       child: _buildControlsOverlay(
                         context,
-                        scheme: scheme,
                         hasMultipleAudio: realAudioTracks.length > 1,
                       ),
                     ),
                   ),
-                if (_activePanel != _ActivePanel.none)
-                  SafeArea(child: _buildActivePanel(settings)),
+                SafeArea(
+                  child: AnimatedSwitcher(
+                    duration: TsuzuriMotion.medium,
+                    switchInCurve: TsuzuriMotion.enter,
+                    switchOutCurve: TsuzuriMotion.exit,
+                    transitionBuilder:
+                        (Widget child, Animation<double> animation) {
+                          final Animation<Offset> position =
+                              Tween<Offset>(
+                                begin: const Offset(0.12, 0),
+                                end: Offset.zero,
+                              ).animate(
+                                CurvedAnimation(
+                                  parent: animation,
+                                  curve: TsuzuriMotion.enter,
+                                  reverseCurve: TsuzuriMotion.exit,
+                                ),
+                              );
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: position,
+                              child: child,
+                            ),
+                          );
+                        },
+                    child: _activePanel == _ActivePanel.none
+                        ? const SizedBox.shrink(key: ValueKey<String>('none'))
+                        : KeyedSubtree(
+                            key: ValueKey<_ActivePanel>(_activePanel),
+                            child: Builder(
+                              builder: (BuildContext panelContext) => Theme(
+                                data: playerPanelTheme(
+                                  Theme.of(panelContext).colorScheme,
+                                ),
+                                child: _buildActivePanel(settings),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
               ],
             );
           },
@@ -668,7 +705,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   Widget _buildControlsOverlay(
     BuildContext context, {
-    required ColorScheme scheme,
     required bool hasMultipleAudio,
   }) {
     final double maxMs = _duration.inMilliseconds.toDouble();
@@ -827,21 +863,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                       ),
                       Expanded(
                         child: SliderTheme(
-                          data: SliderTheme.of(context).copyWith(
-                            activeTrackColor: scheme.primary,
-                            inactiveTrackColor: TsuzuriColors.onMedia
-                                .withValues(alpha: 0.24),
-                            secondaryActiveTrackColor: TsuzuriColors.onMedia
-                                .withValues(alpha: 0.54),
-                            thumbColor: scheme.primary,
-                            overlayColor: scheme.primary.withValues(
-                              alpha: 0.24,
-                            ),
-                            trackHeight: 4,
-                            thumbShape: const RoundSliderThumbShape(
-                              enabledThumbRadius: 7,
-                            ),
-                          ),
+                          data: TsuzuriPlayerColors.sliderTheme,
                           child: Slider(
                             value: maxMs > 0 ? currentMs.clamp(0, maxMs) : 0,
                             secondaryTrackValue: maxMs > 0
@@ -1136,7 +1158,14 @@ class _PlayerErrorOverlay extends StatelessWidget {
                   ),
                   child: const Text('Source'),
                 ),
-                FilledButton(onPressed: onRetry, child: const Text('Retry')),
+                FilledButton(
+                  onPressed: onRetry,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: TsuzuriColors.onMedia,
+                    foregroundColor: TsuzuriColors.canvas,
+                  ),
+                  child: const Text('Retry'),
+                ),
               ],
             ),
           ],
