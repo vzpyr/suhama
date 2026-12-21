@@ -339,11 +339,11 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
           child: IgnorePointer(
             ignoring: !_chromeVisible,
             child: AnimatedSlide(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              duration: Durations.medium1,
+              curve: Easing.emphasizedDecelerate,
               offset: _chromeVisible ? Offset.zero : const Offset(0, -1.2),
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 180),
+                duration: Durations.short4,
                 opacity: _chromeVisible ? 1 : 0,
                 child: Material(
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
@@ -460,11 +460,11 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
           child: IgnorePointer(
             ignoring: !_chromeVisible,
             child: AnimatedSlide(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              duration: Durations.medium1,
+              curve: Easing.emphasizedDecelerate,
               offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 180),
+                duration: Durations.short4,
                 opacity: _chromeVisible ? 1 : 0,
                 child: Material(
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),

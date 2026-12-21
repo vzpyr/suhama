@@ -1056,8 +1056,8 @@ class _EpisodeCard extends StatelessWidget {
                       if (description.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         AnimatedSize(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
+                          duration: Durations.medium1,
+                          curve: Easing.emphasizedDecelerate,
                           alignment: Alignment.topLeft,
                           child: Text(
                             description,

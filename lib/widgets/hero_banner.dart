@@ -94,8 +94,8 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
             children: List<Widget>.generate(featured.length, (index) {
               final bool active = index == safeIndex;
               return AnimatedContainer(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
+                duration: Durations.medium1,
+                curve: Easing.emphasizedDecelerate,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 width: active ? 24 : 7,
                 height: 7,
