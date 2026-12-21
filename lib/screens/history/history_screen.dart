@@ -123,7 +123,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
               ),
               child: TabBar(
                 controller: _tabController,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                isScrollable: true,
+                tabAlignment: TabAlignment.center,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 10),
                 indicator: BoxDecoration(
                   color: scheme.secondaryContainer,
                   borderRadius: TsuzuriRadii.pill,
