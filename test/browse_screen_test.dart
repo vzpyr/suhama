@@ -7,6 +7,7 @@ import 'package:suhama/core/enums.dart';
 import 'package:suhama/core/models.dart';
 import 'package:suhama/core/network.dart';
 import 'package:suhama/screens/browse/browse_screen.dart';
+import 'package:suhama/widgets/suhama_logo.dart';
 
 void _noop() {}
 
@@ -92,6 +93,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(SuhamaLogoPill), findsOneWidget);
+    expect(find.text('Suhama'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'one');
     await tester.pump(const Duration(milliseconds: 400));

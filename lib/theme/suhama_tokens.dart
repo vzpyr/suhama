@@ -33,6 +33,8 @@ abstract final class SuhamaSpacing {
 abstract final class SuhamaSizes {
   static const double searchHeight = 56;
   static const double headerHeight = 64;
+  static const double headerLogoWidth = 72;
+  static const double headerLogoHeight = 32;
   static const double iconTiny = 12;
   static const double iconSmall = 18;
   static const double icon = 22;

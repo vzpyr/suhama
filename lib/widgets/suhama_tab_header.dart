@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/config.dart';
 import '../theme/suhama_tokens.dart';
+import 'suhama_logo.dart';
 
 class SuhamaTabHeader extends StatelessWidget {
   const SuhamaTabHeader({
@@ -21,7 +23,11 @@ class SuhamaTabHeader extends StatelessWidget {
       snap: true,
       titleSpacing: SuhamaSpacing.lg,
       toolbarHeight: SuhamaSizes.headerHeight,
-      title: const Text('Suhama'),
+      title: Semantics(
+        header: true,
+        label: AppConfig.appName,
+        child: const SuhamaLogoPill(),
+      ),
       actions: [
         IconButton(
           tooltip: 'History',

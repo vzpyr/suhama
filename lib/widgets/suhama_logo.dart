@@ -30,6 +30,35 @@ class SuhamaLogo extends StatelessWidget {
   }
 }
 
+class SuhamaLogoPill extends StatelessWidget {
+  const SuhamaLogoPill({
+    super.key,
+    this.width = SuhamaSizes.headerLogoWidth,
+    this.height = SuhamaSizes.headerLogoHeight,
+  });
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: SuhamaLogoColors.background,
+      shape: RoundedRectangleBorder(
+        borderRadius: SuhamaRadii.pill,
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: const CustomPaint(painter: _SuhamaLogoPainter()),
+      ),
+    );
+  }
+}
+
 class _SuhamaLogoPainter extends CustomPainter {
   const _SuhamaLogoPainter();
 
