@@ -1,12 +1,22 @@
 name: suhama
-description: "Custom-themed Flutter discovery and reading client for anime, TV, manga, and light novels."
 publish_to: 'none'
 version: 1.0.0+1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/shaders/
+  fonts:
+    - family: GoogleSansFlex
+      fonts:
+        - asset: assets/fonts/GoogleSansFlex.ttf
 
 environment:
   sdk: ^3.14.0
 
 dependencies:
+  flutter:
+    sdk: flutter
   archive: ^4.7.1
   cached_network_image: ^4.1.2
   crypto: ^3.0.8
@@ -14,8 +24,6 @@ dependencies:
   dynamic_color: ^2.1.0
   encrypt: ^5.0.3
   file_picker: ^13.6.3
-  flutter:
-    sdk: flutter
   flutter_qjs_next: ^2.0.0
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
@@ -42,13 +50,3 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^6.0.0
-
-flutter:
-  uses-material-design: true
-  assets:
-    - assets/shaders/
-  fonts:
-    - family: GoogleSansFlex
-      fonts:
-        - asset: assets/fonts/GoogleSansFlex.ttf
