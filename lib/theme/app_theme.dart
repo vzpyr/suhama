@@ -85,18 +85,11 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
   static const String _keyFontId = 'theme_font_id';
   static const String _keyFontName = 'theme_font_name';
 
-  @override
-  ThemeSettings build() {
-    Future.microtask(_load);
-    return const ThemeSettings();
-  }
-
-  Future<void> _load() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
+  static ThemeSettings readFromPreferences(SharedPreferences prefs) {
     final String fontId = prefs.getString(_keyFontId) ?? '';
     final String fontName =
         prefs.getString(_keyFontName) ?? ThemeSettings.defaultFontName;
-    ThemeSettings settings = ThemeSettings(
+    return ThemeSettings(
       mode: _modeFromName(prefs.getString(_keyMode)),
       useDynamicColor: prefs.getBool(_keyDynamicColor) ?? true,
       paletteColor: SuhamaPaletteSwatch.fromName(
@@ -112,19 +105,64 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
       fontId: fontId,
       fontName: fontName,
     );
-    if (fontId.isNotEmpty) {
-      try {
-        await ref.read(customFontServiceProvider).loadFont(fontId);
-      } catch (_) {
-        settings = settings.copyWith(
-          fontId: '',
-          fontName: ThemeSettings.defaultFontName,
-        );
-        await prefs.remove(_keyFontId);
-        await prefs.remove(_keyFontName);
+  }
+
+  String? _pendingFontId;
+
+  @override
+  ThemeSettings build() {
+    _pendingFontId = null;
+    final ThemeSettings? initial = ref.read(initialThemeSettingsProvider);
+    if (initial != null) {
+      if (initial.fontId.isNotEmpty) {
+        final String fontId = initial.fontId;
+        _pendingFontId = fontId;
+        Future.microtask(() => _loadFont(fontId));
+        return initial.copyWith(fontId: '');
       }
+      return initial;
     }
-    state = settings;
+    Future.microtask(_load);
+    return const ThemeSettings();
+  }
+
+  Future<void> _load() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) {
+      return;
+    }
+    final ThemeSettings loaded = readFromPreferences(prefs);
+    if (loaded.fontId.isEmpty) {
+      state = loaded;
+      return;
+    }
+    final String fontId = loaded.fontId;
+    _pendingFontId = fontId;
+    state = loaded.copyWith(fontId: '');
+    await _loadFont(fontId);
+  }
+
+  Future<void> _loadFont(String fontId) async {
+    try {
+      await ref.read(customFontServiceProvider).loadFont(fontId);
+      if (!ref.mounted || _pendingFontId != fontId) {
+        return;
+      }
+      _pendingFontId = null;
+      state = state.copyWith(fontId: fontId);
+    } catch (_) {
+      if (!ref.mounted || _pendingFontId != fontId) {
+        return;
+      }
+      _pendingFontId = null;
+      state = state.copyWith(
+        fontId: '',
+        fontName: ThemeSettings.defaultFontName,
+      );
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_keyFontId);
+      await prefs.remove(_keyFontName);
+    }
   }
 
   Future<void> setMode(ThemeMode mode) async {
@@ -166,6 +204,7 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
   }
 
   Future<void> setCustomFont(String fontId, String fontName) async {
+    _pendingFontId = null;
     state = state.copyWith(fontId: fontId, fontName: fontName);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     if (fontId.isEmpty) {
@@ -177,7 +216,7 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
     }
   }
 
-  ThemeMode _modeFromName(String? value) {
+  static ThemeMode _modeFromName(String? value) {
     for (final ThemeMode mode in ThemeMode.values) {
       if (mode.name == value) {
         return mode;
@@ -186,7 +225,7 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
     return ThemeMode.system;
   }
 
-  DynamicSchemeVariant _variantFromName(String? value) {
+  static DynamicSchemeVariant _variantFromName(String? value) {
     for (final DynamicSchemeVariant variant in DynamicSchemeVariant.values) {
       if (variant.name == value) {
         return variant;
@@ -195,6 +234,8 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
     return DynamicSchemeVariant.tonalSpot;
   }
 }
+
+final initialThemeSettingsProvider = Provider<ThemeSettings?>((ref) => null);
 
 final themeSettingsProvider =
     NotifierProvider<ThemeSettingsNotifier, ThemeSettings>(

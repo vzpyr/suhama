@@ -1,11 +1,18 @@
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:suhama/app.dart';
+import 'package:suhama/catalogs/catalog_registry.dart';
+import 'package:suhama/core/catalog_provider.dart';
 import 'package:suhama/core/config.dart';
 import 'package:suhama/screens/settings/about_screen.dart';
 import 'package:suhama/screens/settings/settings_screen.dart';
 import 'package:suhama/theme/app_theme.dart';
+import 'package:suhama/theme/custom_font.dart';
 import 'package:suhama/theme/suhama_tokens.dart';
 import 'package:suhama/widgets/suhama_logo.dart';
 
@@ -94,4 +101,120 @@ void main() {
     expect(find.byType(SuhamaLogo), findsOneWidget);
     expect(find.text('Version ${AppConfig.appVersion}'), findsOneWidget);
   });
+
+  testWidgets(
+    'initial theme settings apply custom color before dynamic palette',
+    (WidgetTester tester) async {
+      const MethodChannel channel = MethodChannel(
+        'io.material.plugins/dynamic_color',
+      );
+      bool calledGetCorePalette = false;
+      final List<int> mono = List<int>.filled(5 * 13, 0xFF808080);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+            if (call.method == 'getCorePalette') {
+              calledGetCorePalette = true;
+              return Int64List.fromList(mono);
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final Color customColor = SuhamaPaletteSwatch.orange.color;
+      SharedPreferences.setMockInitialValues({
+        'theme_dynamic_color': false,
+        'theme_use_custom_color': true,
+        'theme_custom_color': customColor.toARGB32(),
+        'theme_mode': ThemeMode.dark.name,
+      });
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final ThemeSettings initial = ThemeSettingsNotifier.readFromPreferences(
+        prefs,
+      );
+      final Color expectedPrimary = ColorScheme.fromSeed(
+        seedColor: customColor,
+        brightness: Brightness.dark,
+        dynamicSchemeVariant: initial.paletteVariant,
+      ).primary;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            initialThemeSettingsProvider.overrideWithValue(initial),
+            browseFeedProvider.overrideWith(
+              (ref, args) async => const BrowseFeed(featured: [], sections: []),
+            ),
+          ],
+          child: const SuhamaApp(),
+        ),
+      );
+      final MaterialApp firstApp = tester.widget<MaterialApp>(
+        find.byType(MaterialApp),
+      );
+      expect(firstApp.themeMode, ThemeMode.dark);
+      expect(firstApp.darkTheme?.colorScheme.primary, expectedPrimary);
+
+      await tester.pump();
+      await tester.pump();
+      expect(calledGetCorePalette, isTrue);
+      final MaterialApp afterDynamic = tester.widget<MaterialApp>(
+        find.byType(MaterialApp),
+      );
+      expect(afterDynamic.darkTheme?.colorScheme.primary, expectedPrimary);
+    },
+  );
+
+  test(
+    'startup font load failure clears saved font without losing colors',
+    () async {
+      final Color customColor = SuhamaPaletteSwatch.teal.color;
+      SharedPreferences.setMockInitialValues({
+        'theme_dynamic_color': false,
+        'theme_use_custom_color': true,
+        'theme_custom_color': customColor.toARGB32(),
+        'theme_font_id': 'missing-font',
+        'theme_font_name': 'Missing Font',
+      });
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final ThemeSettings initial = ThemeSettingsNotifier.readFromPreferences(
+        prefs,
+      );
+      final ProviderContainer container = ProviderContainer(
+        overrides: [
+          initialThemeSettingsProvider.overrideWithValue(initial),
+          customFontServiceProvider.overrideWithValue(_FailingFontService()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final ThemeSettings immediate = container.read(themeSettingsProvider);
+      expect(immediate.useDynamicColor, isFalse);
+      expect(immediate.useCustomColor, isTrue);
+      expect(immediate.customColor, customColor);
+      expect(immediate.fontId, isEmpty);
+
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      final ThemeSettings settled = container.read(themeSettingsProvider);
+      expect(settled.useDynamicColor, isFalse);
+      expect(settled.customColor, customColor);
+      expect(settled.fontId, isEmpty);
+      expect(settled.fontName, ThemeSettings.defaultFontName);
+      expect(prefs.getString('theme_font_id'), isNull);
+      expect(prefs.getString('theme_font_name'), isNull);
+    },
+  );
+}
+
+class _FailingFontService implements CustomFontService {
+  @override
+  Future<void> loadFont(String id) async {
+    throw StateError('failed');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
