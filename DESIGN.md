@@ -152,7 +152,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Segmented controls full width inside the group with matching token padding.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
 - Main `SettingsScreen` has an `Appearance` section with `Color and theme` (pushes `ColorAndThemeScreen`) and `Font` (pushes `FontPickerScreen`) rows; theme mode, AMOLED dark mode, dynamic color, palette color, custom color, and palette style live on `ColorAndThemeScreen`.
-- The `About` section has a `Suhama` row that pushes `AboutScreen`, which shows the centered `SuhamaLogo` above the centered app name and version. Tapping the logo spins it once with `SuhamaMotion.loader` + `enter` through an ink surface with a `Spin logo` tooltip.
+- The `About` section has a `Suhama` row that pushes `AboutScreen`, which shows the centered `SuhamaLogo` above the centered app name and version. Tapping the logo spins it once with `SuhamaMotion.loader` + `enter` through an ink surface with a `Spin logo` tooltip. Tapping again while it spins adds another turn and restarts the eased spin from the current angle, accelerating it.
 - Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled and visibly locked while dynamic color is on.
 
 ### History

@@ -14,18 +14,12 @@ class AboutScreen extends StatefulWidget {
 class _AboutScreenState extends State<AboutScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _spinController;
-  late final Animation<double> _rotation;
+  double _spinTarget = 0;
 
   @override
   void initState() {
     super.initState();
-    _spinController = AnimationController(
-      vsync: this,
-      duration: SuhamaMotion.loader,
-    );
-    _rotation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _spinController, curve: SuhamaMotion.enter),
-    );
+    _spinController = AnimationController.unbounded(vsync: this);
   }
 
   @override
@@ -35,10 +29,12 @@ class _AboutScreenState extends State<AboutScreen>
   }
 
   void _spinLogo() {
-    if (_spinController.isAnimating) {
-      return;
-    }
-    _spinController.forward(from: 0);
+    _spinTarget += 1;
+    _spinController.animateTo(
+      _spinTarget,
+      duration: SuhamaMotion.loader,
+      curve: SuhamaMotion.enter,
+    );
   }
 
   @override
@@ -55,7 +51,7 @@ class _AboutScreenState extends State<AboutScreen>
               Tooltip(
                 message: 'Spin logo',
                 child: RotationTransition(
-                  turns: _rotation,
+                  turns: _spinController,
                   child: SuhamaLogo(
                     size: SuhamaSizes.aboutLogo,
                     onTap: _spinLogo,

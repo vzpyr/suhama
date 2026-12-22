@@ -59,9 +59,17 @@ void main() {
     await tester.tap(find.byType(SuhamaLogo));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(rotation.turns.value, greaterThan(0));
+    final double firstSpin = rotation.turns.value;
+    expect(firstSpin, greaterThan(0));
+    expect(firstSpin, lessThan(1));
+
+    await tester.tap(find.byType(SuhamaLogo));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final double secondSpin = rotation.turns.value;
+    expect(secondSpin - firstSpin, greaterThan(firstSpin));
 
     await tester.pumpAndSettle();
-    expect(rotation.turns.value, 1);
+    expect(rotation.turns.value, 2);
   });
 }
