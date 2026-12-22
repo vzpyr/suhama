@@ -14,6 +14,8 @@ import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
 import '../../tracker/anilist_entry_sheet.dart';
 import '../../tracker/anilist_tracker_providers.dart';
+import '../../tracker/simkl_entry_sheet.dart';
+import '../../tracker/simkl_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
@@ -86,15 +88,24 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
       }
     }
     final bool isSaved = savedEntry != null;
-    final bool supportsAniList = summary.domain != MediaDomain.tv;
-    final int? anilistMediaId = supportsAniList
-        ? int.tryParse(summary.id)
-        : null;
-    final bool isAniListTracked =
-        anilistMediaId != null &&
-        ref.watch(anilistEntryProvider(anilistMediaId)).value?.entry != null;
-    final int actionCount =
-        (supportsAniList ? 1 : 0) + 1 + (browserUrl != null ? 1 : 0);
+    final bool isSimklDomain = summary.domain == MediaDomain.tv;
+    final int? trackerMediaId = int.tryParse(summary.id);
+    final bool isTracked = isSimklDomain
+        ? (trackerMediaId != null &&
+              ref
+                      .watch(
+                        simklEntryProvider((
+                          simklId: trackerMediaId,
+                          isMovie: summary.isMovie,
+                        )),
+                      )
+                      .value !=
+                  null)
+        : (trackerMediaId != null &&
+              ref.watch(anilistEntryProvider(trackerMediaId)).value?.entry !=
+                  null);
+    final String trackerService = isSimklDomain ? 'Simkl' : 'AniList';
+    final int actionCount = 2 + (browserUrl != null ? 1 : 0);
 
     return Scaffold(
       body: NestedScrollView(
@@ -118,27 +129,33 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                 ),
               ),
               actions: [
-                if (supportsAniList)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: IconButton(
-                      tooltip: isAniListTracked
-                          ? 'Edit AniList entry'
-                          : 'Track on AniList',
-                      style: IconButton.styleFrom(
-                        backgroundColor: scheme.surface.withValues(alpha: 0.72),
-                        foregroundColor: scheme.onSurface,
-                      ),
-                      icon: Icon(
-                        isAniListTracked
-                            ? Icons.fact_check_rounded
-                            : Icons.fact_check_outlined,
-                        size: 20,
-                      ),
-                      onPressed: () =>
-                          showAniListEntrySheet(context, summary: summary),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: IconButton(
+                    tooltip: isTracked
+                        ? 'Edit $trackerService entry'
+                        : 'Track on $trackerService',
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.surface.withValues(alpha: 0.72),
+                      foregroundColor: scheme.onSurface,
                     ),
+                    icon: Icon(
+                      isTracked
+                          ? Icons.fact_check_rounded
+                          : Icons.fact_check_outlined,
+                      size: 20,
+                    ),
+                    onPressed: isSimklDomain
+                        ? () => showSimklEntrySheet(
+                            context,
+                            summary: summary,
+                            episodes: detail?.episodes ?? const [],
+                            totalEpisodes: detail?.episodeCount,
+                          )
+                        : () =>
+                              showAniListEntrySheet(context, summary: summary),
                   ),
+                ),
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: IconButton(

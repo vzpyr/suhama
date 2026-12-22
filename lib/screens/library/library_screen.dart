@@ -12,6 +12,9 @@ import '../../library/library_queries.dart';
 import '../../tracker/anilist_tracker_client.dart';
 import '../../tracker/anilist_tracker_models.dart';
 import '../../tracker/anilist_tracker_providers.dart';
+import '../../tracker/simkl_tracker_client.dart';
+import '../../tracker/simkl_tracker_models.dart';
+import '../../tracker/simkl_tracker_providers.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
@@ -50,7 +53,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   bool get _isMangaDomain =>
       _domain == MediaDomain.manga || _domain == MediaDomain.novels;
 
-  bool get _isRemoteSupported => _domain != MediaDomain.tv;
+  bool get _isSimklDomain => _domain == MediaDomain.tv;
 
   @override
   void initState() {
@@ -76,21 +79,30 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       libraryProvider,
     );
     final bool isRemote = _source == LibrarySource.remote;
-    final AsyncValue<AniListAuthState>? authAsync = isRemote
+    final bool isSimklRemote = isRemote && _isSimklDomain;
+    final bool isAniListRemote = isRemote && !_isSimklDomain;
+    final AsyncValue<AniListAuthState>? anilistAuthAsync = isAniListRemote
         ? ref.watch(anilistAuthProvider)
         : null;
-    final AniListAuthState auth =
-        authAsync?.value ?? AniListAuthState.loggedOut;
-    final bool showRemoteControls =
-        isRemote &&
-        _isRemoteSupported &&
-        auth.isLoggedIn &&
-        auth.viewer != null;
-    final bool showControls = !isRemote || showRemoteControls;
-    final AsyncValue<List<AniListCollectionItem>>? remoteAsync =
-        showRemoteControls
+    final AniListAuthState anilistAuth =
+        anilistAuthAsync?.value ?? AniListAuthState.loggedOut;
+    final AsyncValue<SimklAuthState>? simklAuthAsync = isSimklRemote
+        ? ref.watch(simklAuthProvider)
+        : null;
+    final SimklAuthState simklAuth =
+        simklAuthAsync?.value ?? SimklAuthState.loggedOut;
+    final bool showAniListControls =
+        isAniListRemote && anilistAuth.isLoggedIn && anilistAuth.viewer != null;
+    final bool showSimklControls =
+        isSimklRemote && simklAuth.isLoggedIn && simklAuth.viewer != null;
+    final bool showControls =
+        !isRemote || showAniListControls || showSimklControls;
+    final AsyncValue<List<AniListCollectionItem>>? anilistRemoteAsync =
+        showAniListControls
         ? ref.watch(anilistCollectionProvider(_isMangaDomain))
         : null;
+    final AsyncValue<List<SimklCollectionItem>>? simklRemoteAsync =
+        showSimklControls ? ref.watch(simklCollectionProvider) : null;
 
     return RefreshIndicator(
       color: scheme.primary,
@@ -301,7 +313,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   '${_source.name}|${_domain.name}|${_statusFilter?.name ?? 'all'}|${_sort.name}|${_viewMode.name}',
                 ),
                 child: isRemote
-                    ? _buildRemoteContent(context, authAsync!, remoteAsync)
+                    ? (isSimklRemote
+                          ? _buildSimklRemoteContent(
+                              context,
+                              simklAuthAsync!,
+                              simklRemoteAsync,
+                            )
+                          : _buildRemoteContent(
+                              context,
+                              anilistAuthAsync!,
+                              anilistRemoteAsync,
+                            ))
                     : _buildContent(context, libraryAsync),
               ),
             ),
@@ -329,7 +351,31 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       }
       return;
     }
-    if (!_isRemoteSupported) {
+    if (_isSimklDomain) {
+      final SimklAuthState auth =
+          ref.read(simklAuthProvider).value ?? SimklAuthState.loggedOut;
+      if (!auth.isLoggedIn) {
+        return;
+      }
+      if (auth.viewer == null) {
+        await ref.read(simklAuthProvider.notifier).refreshViewer();
+        return;
+      }
+      ref.invalidate(simklCollectionProvider);
+      try {
+        await ref.read(simklCollectionProvider.future);
+      } on SimklAuthException {
+        return;
+      } catch (error) {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not refresh: ${describeAppError(error)}'),
+          ),
+        );
+      }
       return;
     }
     final AniListAuthState auth =
@@ -441,9 +487,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     AsyncValue<AniListAuthState> authAsync,
     AsyncValue<List<AniListCollectionItem>>? remoteAsync,
   ) {
-    if (!_isRemoteSupported) {
-      return const SizedBox.shrink();
-    }
     if (authAsync.isLoading && !authAsync.hasValue) {
       return _stateView(
         const LoadingStateView(message: 'Loading remote library'),
@@ -622,6 +665,185 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             items: [
               for (final AniListCollectionItem item in group.value)
                 item.summary,
+            ],
+            enableHero: false,
+            onItemTap: _openSummary,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSimklRemoteContent(
+    BuildContext context,
+    AsyncValue<SimklAuthState> authAsync,
+    AsyncValue<List<SimklCollectionItem>>? remoteAsync,
+  ) {
+    if (authAsync.isLoading && !authAsync.hasValue) {
+      return _stateView(
+        const LoadingStateView(message: 'Loading remote library'),
+      );
+    }
+    final SimklAuthState auth = authAsync.value ?? SimklAuthState.loggedOut;
+    if (!auth.isLoggedIn) {
+      return _stateView(
+        _RemoteAuthPrompt(
+          title: auth.errorMessage ?? 'Simkl not connected',
+          message: auth.errorMessage != null
+              ? 'Log in again in settings to view your remote library.'
+              : 'Log in to Simkl in settings to view your remote library.',
+          onOpenSettings: _openTrackersSettings,
+        ),
+      );
+    }
+    if (auth.viewer == null) {
+      return _stateView(
+        ErrorStateView(
+          title: 'Could not load Simkl account',
+          message: auth.errorMessage ?? 'Network unavailable',
+          onRetry: () => ref.read(simklAuthProvider.notifier).refreshViewer(),
+        ),
+      );
+    }
+    if (remoteAsync == null ||
+        (remoteAsync.isLoading && !remoteAsync.hasValue)) {
+      return _stateView(
+        const LoadingStateView(message: 'Loading remote library'),
+      );
+    }
+    if (remoteAsync.hasError && !remoteAsync.hasValue) {
+      final Object error = remoteAsync.error!;
+      if (error is SimklAuthException) {
+        return _stateView(
+          _RemoteAuthPrompt(
+            title: 'Session expired or revoked',
+            message: 'Log in again in settings to view your remote library.',
+            onOpenSettings: _openTrackersSettings,
+          ),
+        );
+      }
+      return _stateView(
+        ErrorStateView(
+          title: 'Could not load remote library',
+          message: describeAppError(error),
+          onRetry: () => ref.invalidate(simklCollectionProvider),
+        ),
+      );
+    }
+    final List<SimklCollectionItem> all = remoteAsync.value ?? const [];
+    if (all.isEmpty) {
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.cloud_outlined,
+          title: 'Tracked titles appear here',
+          subtitle: 'Track titles from their details screen',
+        ),
+      );
+    }
+    final List<SimklCollectionItem> items = querySimklCollectionItems(
+      all,
+      status: _statusFilter,
+      sort: _sort,
+    );
+    if (items.isEmpty) {
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.filter_alt_outlined,
+          title: 'No matching titles',
+          subtitle: 'Try another status filter',
+        ),
+      );
+    }
+    return switch (_viewMode) {
+      LibraryViewMode.grid => _buildSimklGrid(context, items),
+      LibraryViewMode.list => _buildSimklList(items),
+      LibraryViewMode.carousels => _buildSimklCarousels(items),
+    };
+  }
+
+  Widget _buildSimklGrid(
+    BuildContext context,
+    List<SimklCollectionItem> items,
+  ) {
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final int crossAxisCount = screenWidth >= 900
+        ? 5
+        : screenWidth >= 640
+        ? 4
+        : 3;
+    const double horizontalPadding = 16;
+    const double crossAxisSpacing = 12;
+    const double mainAxisSpacing = 16;
+    const double aspectRatio = 0.68;
+    final double availableWidth =
+        screenWidth -
+        (horizontalPadding * 2) -
+        ((crossAxisCount - 1) * crossAxisSpacing);
+    final double cardWidth = availableWidth / crossAxisCount;
+    final double posterHeight = cardWidth / aspectRatio;
+    final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
+    final double itemHeight = posterHeight + textHeight;
+    final double childAspectRatio = cardWidth / itemHeight;
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        horizontalPadding,
+        4,
+        horizontalPadding,
+        8,
+      ),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        crossAxisSpacing: crossAxisSpacing,
+        mainAxisSpacing: mainAxisSpacing,
+        childAspectRatio: childAspectRatio,
+      ),
+      itemCount: items.length,
+      itemBuilder: (BuildContext context, int index) {
+        final SimklCollectionItem item = items[index];
+        return MediaCard(
+          item: item.summary,
+          width: cardWidth,
+          aspectRatio: aspectRatio,
+          enableHero: false,
+          onTap: () => _openSummary(item.summary),
+        );
+      },
+    );
+  }
+
+  Widget _buildSimklList(List<SimklCollectionItem> items) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      itemCount: items.length,
+      itemBuilder: (BuildContext context, int index) {
+        final SimklCollectionItem item = items[index];
+        return Padding(
+          padding: EdgeInsets.only(bottom: index == items.length - 1 ? 0 : 12),
+          child: _SimklRemoteListTile(
+            item: item,
+            onTap: () => _openSummary(item.summary),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSimklCarousels(List<SimklCollectionItem> items) {
+    final Map<LibraryTrackingStatus, List<SimklCollectionItem>> groups =
+        groupSimklItemsByStatus(items);
+    return Column(
+      children: [
+        for (final MapEntry<LibraryTrackingStatus, List<SimklCollectionItem>>
+            group
+            in groups.entries)
+          MediaCarousel(
+            title: group.key.labelFor(_domain),
+            items: [
+              for (final SimklCollectionItem item in group.value) item.summary,
             ],
             enableHero: false,
             onItemTap: _openSummary,
@@ -928,6 +1150,116 @@ class _RemoteListTile extends StatelessWidget {
           foreground: scheme.onSurface,
         ),
       if (entry.isPrivate)
+        _LibraryChip(
+          label: 'Private',
+          icon: Icons.lock_outline_rounded,
+          background: scheme.surfaceContainerHigh,
+          foreground: scheme.onSurfaceVariant,
+        ),
+    ];
+
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: SuhamaRadii.xl,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 62,
+                height: 88,
+                child: MediaImage(
+                  url: summary.coverUrl,
+                  width: 62,
+                  height: 88,
+                  memCacheWidth: 186,
+                  borderRadius: SuhamaRadii.md,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      summary.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
+                    ),
+                    if (metaParts.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        metaParts.join(' · '),
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (chips.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 6, runSpacing: 6, children: chips),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SimklRemoteListTile extends StatelessWidget {
+  const _SimklRemoteListTile({required this.item, required this.onTap});
+
+  final SimklCollectionItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    final MediaSummary summary = item.summary;
+    final SimklMediaListEntry entry = item.entry;
+    final List<String> metaParts = [
+      if (summary.year != null && summary.year! > 0) '${summary.year}',
+      if (summary.format != null && summary.format!.trim().isNotEmpty)
+        AppFormatters.humanizeEnum(summary.format!),
+    ];
+    final int watched = entry.watchedEpisodeCount;
+    final int? total = item.totalEpisodes;
+    final List<Widget> chips = [
+      _LibraryChip(
+        label: entry.status.label,
+        background: scheme.secondaryContainer,
+        foreground: scheme.onSecondaryContainer,
+      ),
+      if (entry.rating != null && entry.rating! > 0)
+        _LibraryChip(
+          label: '${entry.rating}/10',
+          icon: Icons.star_rounded,
+          background: scheme.primaryContainer,
+          foreground: scheme.onPrimaryContainer,
+        ),
+      if (!entry.isMovie && watched > 0)
+        _LibraryChip(
+          label: total != null && total > 0
+              ? '$watched/$total ep'
+              : '$watched ep',
+          background: scheme.surfaceContainerHigh,
+          foreground: scheme.onSurface,
+        ),
+      if (entry.memo != null && entry.memo!.isPrivate)
         _LibraryChip(
           label: 'Private',
           icon: Icons.lock_outline_rounded,

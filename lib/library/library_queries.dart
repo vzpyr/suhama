@@ -1,5 +1,6 @@
 import '../core/enums.dart';
 import '../tracker/anilist_tracker_models.dart';
+import '../tracker/simkl_tracker_models.dart';
 import 'library_models.dart';
 
 enum LibrarySource {
@@ -20,6 +21,16 @@ LibraryTrackingStatus libraryStatusFromAniList(AniListListStatus status) {
     AniListListStatus.completed => LibraryTrackingStatus.completed,
     AniListListStatus.dropped => LibraryTrackingStatus.dropped,
     AniListListStatus.repeating => LibraryTrackingStatus.repeating,
+  };
+}
+
+LibraryTrackingStatus libraryStatusFromSimkl(SimklListStatus status) {
+  return switch (status) {
+    SimklListStatus.plantowatch => LibraryTrackingStatus.planned,
+    SimklListStatus.watching => LibraryTrackingStatus.inProgress,
+    SimklListStatus.hold => LibraryTrackingStatus.paused,
+    SimklListStatus.completed => LibraryTrackingStatus.completed,
+    SimklListStatus.dropped => LibraryTrackingStatus.dropped,
   };
 }
 
@@ -285,4 +296,82 @@ int _compareNullableScore(double a, double b, {required bool descending}) {
     return -1;
   }
   return descending ? b.compareTo(a) : a.compareTo(b);
+}
+
+List<SimklCollectionItem> querySimklCollectionItems(
+  Iterable<SimklCollectionItem> items, {
+  LibraryTrackingStatus? status,
+  LibrarySort sort = LibrarySort.updated,
+}) {
+  final List<SimklCollectionItem> results = [
+    for (final SimklCollectionItem item in items)
+      if (status == null || libraryStatusFromSimkl(item.entry.status) == status)
+        item,
+  ];
+  results.sort(
+    (SimklCollectionItem a, SimklCollectionItem b) =>
+        _compareSimklItems(a, b, sort),
+  );
+  return results;
+}
+
+Map<LibraryTrackingStatus, List<SimklCollectionItem>> groupSimklItemsByStatus(
+  Iterable<SimklCollectionItem> items,
+) {
+  final Map<LibraryTrackingStatus, List<SimklCollectionItem>> grouped = {
+    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+      status: <SimklCollectionItem>[],
+  };
+  for (final SimklCollectionItem item in items) {
+    grouped[libraryStatusFromSimkl(item.entry.status)]!.add(item);
+  }
+  return {
+    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+      if (grouped[status]!.isNotEmpty) status: grouped[status]!,
+  };
+}
+
+int _compareSimklItems(
+  SimklCollectionItem a,
+  SimklCollectionItem b,
+  LibrarySort sort,
+) {
+  final DateTime? aDate = isSimklUnknownDate(a.entry.watchedAt)
+      ? null
+      : a.entry.watchedAt;
+  final DateTime? bDate = isSimklUnknownDate(b.entry.watchedAt)
+      ? null
+      : b.entry.watchedAt;
+  final int primary = switch (sort) {
+    LibrarySort.updated => _compareNullableDateTime(aDate, bDate),
+    LibrarySort.added => _compareNullableDateTime(
+      a.entry.addedAt,
+      b.entry.addedAt,
+    ),
+    LibrarySort.started => _compareNullableDateTime(aDate, bDate),
+    LibrarySort.completed => _compareNullableDateTime(aDate, bDate),
+    LibrarySort.titleAsc => _compareRawTitles(a.summary.title, b.summary.title),
+    LibrarySort.titleDesc => _compareRawTitles(
+      b.summary.title,
+      a.summary.title,
+    ),
+    LibrarySort.ratingHigh => _compareNullableInt(
+      a.entry.rating,
+      b.entry.rating,
+      descending: true,
+    ),
+    LibrarySort.ratingLow => _compareNullableInt(
+      a.entry.rating,
+      b.entry.rating,
+      descending: false,
+    ),
+  };
+  if (primary != 0) {
+    return primary;
+  }
+  final int titleCompare = _compareRawTitles(a.summary.title, b.summary.title);
+  if (titleCompare != 0) {
+    return titleCompare;
+  }
+  return a.entry.simklId.compareTo(b.entry.simklId);
 }

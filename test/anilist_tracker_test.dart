@@ -31,6 +31,20 @@ import 'package:suhama/tracker/anilist_token_storage.dart';
 import 'package:suhama/tracker/anilist_tracker_client.dart';
 import 'package:suhama/tracker/anilist_tracker_models.dart';
 import 'package:suhama/tracker/anilist_tracker_providers.dart';
+import 'package:suhama/tracker/simkl_token_storage.dart';
+import 'package:suhama/tracker/simkl_tracker_models.dart';
+import 'package:suhama/tracker/simkl_tracker_providers.dart';
+
+class _EmptySimklStore implements SimklTokenStore {
+  @override
+  Future<void> deleteSession() async {}
+
+  @override
+  Future<SimklSessionTokens?> readSession() async => null;
+
+  @override
+  Future<void> writeSession(SimklSessionTokens session) async {}
+}
 
 class _MemoryTokenStore implements AniListTokenStore {
   _MemoryTokenStore([this.token]);
@@ -504,6 +518,7 @@ void main() {
         overrides: [
           anilistTokenStoreProvider.overrideWithValue(store),
           anilistTrackerClientProvider.overrideWithValue(client),
+          simklTokenStoreProvider.overrideWithValue(_EmptySimklStore()),
         ],
         child: _app(const SettingsScreen()),
       ),
@@ -515,6 +530,7 @@ void main() {
 
     expect(find.byType(TrackersScreen), findsOneWidget);
     expect(find.text('AniList'), findsOneWidget);
+    expect(find.text('Simkl'), findsOneWidget);
     expect(find.text('SuhamaUser'), findsOneWidget);
     expect(find.text('Log out'), findsOneWidget);
 
@@ -524,7 +540,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.token, isNull);
-    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Log in'), findsNWidgets(2));
   });
 
   testWidgets('entry sheet shows settings prompt when logged out', (
@@ -683,7 +699,7 @@ void main() {
     expect(client.lastDeletedId, 88);
   });
 
-  testWidgets('detail screen shows tracking button only for AniList domains', (
+  testWidgets('detail screen shows tracking button for all domains', (
     WidgetTester tester,
   ) async {
     final _MemoryTokenStore store = _MemoryTokenStore();
@@ -712,17 +728,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final Finder trackFinder = find.byTooltip('Track on AniList');
-      if (domain == MediaDomain.tv) {
-        expect(trackFinder, findsNothing);
-      } else {
-        expect(trackFinder, findsOneWidget);
-        final Offset trackCenter = tester.getCenter(trackFinder);
-        final Offset bookmarkCenter = tester.getCenter(
-          find.byTooltip('Add to library'),
-        );
-        expect(trackCenter.dx, lessThan(bookmarkCenter.dx));
-      }
+      final Finder trackFinder = find.byTooltip(
+        domain == MediaDomain.tv ? 'Track on Simkl' : 'Track on AniList',
+      );
+      expect(trackFinder, findsOneWidget);
+      final Offset trackCenter = tester.getCenter(trackFinder);
+      final Offset bookmarkCenter = tester.getCenter(
+        find.byTooltip('Add to library'),
+      );
+      expect(trackCenter.dx, lessThan(bookmarkCenter.dx));
     }
   });
 
@@ -778,6 +792,7 @@ void main() {
         overrides: [
           anilistTokenStoreProvider.overrideWithValue(store),
           anilistTrackerClientProvider.overrideWithValue(client),
+          simklTokenStoreProvider.overrideWithValue(_EmptySimklStore()),
         ],
         child: _app(const TrackersScreen()),
       ),
@@ -785,7 +800,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.token, isNull);
-    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Log in'), findsNWidgets(2));
     expect(find.text('Session expired or revoked'), findsWidgets);
 
     final _MemoryTokenStore store2 = _MemoryTokenStore('active-token');
@@ -1025,6 +1040,7 @@ void main() {
           libraryStorageProvider.overrideWith((ref) async => libStorage),
           anilistTokenStoreProvider.overrideWithValue(store),
           anilistTrackerClientProvider.overrideWithValue(client),
+          simklTokenStoreProvider.overrideWithValue(_EmptySimklStore()),
         ],
         child: _app(
           Scaffold(
@@ -1056,7 +1072,7 @@ void main() {
     await tester.tap(find.text('TV and movies'));
     await tester.pumpAndSettle();
     expect(find.text('Remote Anime'), findsNothing);
-    expect(find.text('Tracked titles appear here'), findsNothing);
+    expect(find.text('Simkl not connected'), findsOneWidget);
 
     await tester.tap(find.text('Novels'));
     await tester.pumpAndSettle();

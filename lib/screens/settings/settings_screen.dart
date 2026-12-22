@@ -66,7 +66,7 @@ class SettingsScreen extends ConsumerWidget {
               SettingsRow(
                 icon: Icons.sync_rounded,
                 title: 'Trackers',
-                subtitle: 'AniList',
+                subtitle: 'AniList and Simkl',
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(context).push(

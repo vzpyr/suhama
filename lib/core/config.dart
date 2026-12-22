@@ -9,6 +9,10 @@ abstract final class AppConfig {
       '08eab29ed7846b2797fbe05ffb770ce957e1fa4c1e5e2fa0d9d795dad030f104';
   static const String simklApiBase = 'https://api.simkl.com';
   static const String simklDataBase = 'https://data.simkl.in';
+  static const String simklOAuthDeviceUrl = '$simklApiBase/oauth2/device';
+  static const String simklOAuthTokenUrl = '$simklApiBase/oauth2/token';
+  static const String simklOAuthScope = 'media:read media:write';
+  static const String simklPinUrl = 'https://simkl.com/pin';
   static const String anilistClientId = '25089';
   static const String anilistEndpoint = 'https://graphql.anilist.co';
   static const String anilistOAuthUrl =
