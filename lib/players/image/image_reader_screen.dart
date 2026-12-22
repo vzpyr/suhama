@@ -20,12 +20,16 @@ class ImageReaderScreen extends ConsumerStatefulWidget {
     required this.chapterLabel,
     this.sources = const [],
     this.initialSourceIndex = 0,
+    this.initialPageIndex = 0,
+    this.onProgressChanged,
   });
 
   final String title;
   final String chapterLabel;
   final List<ReaderChapterSource> sources;
   final int initialSourceIndex;
+  final int initialPageIndex;
+  final void Function(int pageIndex, int pageCount)? onProgressChanged;
 
   @override
   ConsumerState<ImageReaderScreen> createState() => _ImageReaderScreenState();
@@ -40,6 +44,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   int _zoomResetToken = 0;
   int _lastSyncedSpreadCount = -1;
   bool _lastSyncedDoublePage = false;
+  bool _didRestoreContinuousInitialPage = false;
 
   final Map<int, double> _aspectRatios = {};
   final Map<int, int> _retryTokens = {};
@@ -78,6 +83,10 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
         ? 0
         : widget.initialSourceIndex.clamp(0, _sources.length - 1);
     _seedKnownAspectRatios();
+    final int initialCount = _pages.length;
+    _currentPageIndex = initialCount == 0
+        ? 0
+        : widget.initialPageIndex.clamp(0, initialCount - 1);
 
     final ImageReaderSettings initialSettings = ref.read(
       imageReaderSettingsProvider,
@@ -85,8 +94,13 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
   }
 
+  void _emitProgress() {
+    widget.onProgressChanged?.call(_currentPageIndex, _pages.length);
+  }
+
   @override
   void dispose() {
+    _emitProgress();
     WakelockPlus.disable();
     _pageController.dispose();
     _scrollController.dispose();
@@ -202,6 +216,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       _isZoomed = false;
       _zoomResetToken += 1;
     });
+    _emitProgress();
 
     if (settings.layoutMode == ReaderLayoutMode.paged) {
       final int targetSpread = _spreadIndexForPage(spreads, clamped);
@@ -305,6 +320,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       setState(() {
         _currentPageIndex = bestIndex!;
       });
+      _emitProgress();
     }
   }
 
@@ -595,6 +611,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           _isZoomed = false;
           _zoomResetToken += 1;
         });
+        _emitProgress();
       },
       itemBuilder: (BuildContext context, int spreadIndex) {
         final ReaderSpread spread = spreads[spreadIndex];
@@ -1010,6 +1027,15 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
               cacheWidth,
             );
           } else {
+            if (!_didRestoreContinuousInitialPage && _currentPageIndex > 0) {
+              _didRestoreContinuousInitialPage = true;
+              final int restorePage = _currentPageIndex;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  _jumpToPage(restorePage, settings, spreads, viewportSize);
+                }
+              });
+            }
             body = _buildContinuousReader(settings, viewportSize, cacheWidth);
           }
 

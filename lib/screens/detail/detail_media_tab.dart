@@ -8,9 +8,17 @@ import '../../extensions/extension_mappers.dart';
 import '../../extensions/extension_models.dart';
 import '../../extensions/extension_providers.dart';
 import '../../extensions/extension_service.dart';
+import '../../library/library_models.dart';
+import '../../library/library_providers.dart';
 import '../../players/image/image_reader_screen.dart';
 import '../../players/text/text_reader_screen.dart';
 import '../../players/video/video_player_screen.dart';
+import '../../progress/playback_progress_models.dart';
+import '../../progress/playback_progress_providers.dart';
+import '../../tracker/anilist_tracker_models.dart';
+import '../../tracker/anilist_tracker_providers.dart';
+import '../../tracker/simkl_tracker_models.dart';
+import '../../tracker/simkl_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
@@ -38,8 +46,16 @@ class _DisplayEntry {
       : 'catalog_${episode.season ?? 0}_${episode.number}';
 }
 
+class _ContinueTarget {
+  const _ContinueTarget({required this.label, required this.display});
+
+  final String label;
+  final _DisplayEntry display;
+}
+
 class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
   int? _selectedSeason;
+  bool _newestFirst = false;
   final Set<String> _expandedEntries = {};
   ExtensionRecord? _selectedExtension;
   ExtensionDetail? _extensionDetail;
@@ -55,7 +71,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
   @override
   Widget build(BuildContext context) {
     final MediaDetail detail = widget.detail;
-    final MediaDomain domain = detail.summary.domain;
+    final MediaSummary summary = detail.summary;
+    final MediaDomain domain = summary.domain;
     final AsyncValue<List<ExtensionRecord>> installedAsync = ref.watch(
       installedExtensionsProvider,
     );
@@ -78,6 +95,42 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
         }
       });
     }
+
+    final List<LibraryEntry> libraryEntries =
+        ref.watch(libraryProvider).value ?? const [];
+    final String entryKey = libraryEntryKey(
+      domain: summary.domain,
+      provider: summary.provider,
+      catalogId: summary.id,
+    );
+    final PlaybackProgress? savedProgress = ref
+        .watch(playbackProgressProvider)
+        .value?[entryKey];
+    LibraryEntry? savedEntry;
+    for (final LibraryEntry entry in libraryEntries) {
+      if (entry.key == entryKey) {
+        savedEntry = entry;
+        break;
+      }
+    }
+    final bool isSimklDomain = summary.domain == MediaDomain.tv;
+    final int? trackerMediaId = int.tryParse(summary.id);
+    final AniListMediaListEntry? anilistEntry =
+        !isSimklDomain && trackerMediaId != null && !summary.isMovie
+        ? ref.watch(anilistEntryProvider(trackerMediaId)).value?.entry
+        : null;
+    final SimklMediaListEntry? simklEntry =
+        isSimklDomain && trackerMediaId != null
+        ? ref
+              .watch(
+                simklEntryProvider((
+                  simklId: trackerMediaId,
+                  isMovie: summary.isMovie,
+                )),
+              )
+              .value
+        : null;
+
     final ExtensionRecord? selectedExtension = _selectedExtension;
     final bool hasSelectedExtension = selectedExtension != null;
     final List<_DisplayEntry> entries = hasSelectedExtension
@@ -86,9 +139,12 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               : [
                   for (int i = 0; i < _extensionDetail!.entries.length; i++)
                     _DisplayEntry(
-                      episode: extensionEntryToEpisode(
-                        _extensionDetail!.entries[i],
-                        i,
+                      episode: _mergeCatalogEpisode(
+                        extensionEntryToEpisode(
+                          _extensionDetail!.entries[i],
+                          i,
+                        ),
+                        detail.episodes,
                       ),
                       entry: _extensionDetail!.entries[i],
                     ),
@@ -97,18 +153,86 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
             for (final EpisodeInfo episode in detail.episodes)
               _DisplayEntry(episode: episode),
           ];
-    final List<int> seasons = _collectSeasons(entries);
+    final List<_DisplayEntry> sortedEntries = [...entries]
+      ..sort((_DisplayEntry a, _DisplayEntry b) {
+        final int seasonCompare = (a.episode.season ?? 0).compareTo(
+          b.episode.season ?? 0,
+        );
+        if (seasonCompare != 0) {
+          return seasonCompare;
+        }
+        return a.episode.number.compareTo(b.episode.number);
+      });
+    final List<int> seasons = _collectSeasons(sortedEntries);
     final int? activeSeason =
         _selectedSeason != null && seasons.contains(_selectedSeason)
         ? _selectedSeason
         : null;
     final List<_DisplayEntry> filteredEntries = activeSeason == null
-        ? entries
-        : entries
+        ? sortedEntries
+        : sortedEntries
               .where(
                 (_DisplayEntry entry) => entry.episode.season == activeSeason,
               )
               .toList();
+    final List<_DisplayEntry> orderedEntries = _newestFirst
+        ? filteredEntries.reversed.toList()
+        : filteredEntries;
+    final bool hasMultipleSeasons = seasons.length > 1;
+    final int? localProgress =
+        savedEntry != null && savedEntry.tracking.progress > 0
+        ? savedEntry.tracking.progress
+        : null;
+    final int? anilistProgress =
+        anilistEntry != null && anilistEntry.progress > 0
+        ? anilistEntry.progress
+        : null;
+    final _ContinueTarget? localTarget =
+        summary.isMovie || localProgress == null
+        ? null
+        : _findLinearNextTarget(
+            label: 'Library',
+            entries: sortedEntries,
+            progress: localProgress,
+            hasMultipleSeasons: hasMultipleSeasons,
+          );
+    final _ContinueTarget? trackerTarget = summary.isMovie
+        ? null
+        : isSimklDomain
+        ? (simklEntry != null && simklEntry.watchedEpisodeCount > 0
+              ? (simklEntry.watchedEpisodes.isNotEmpty
+                    ? _findSimklNextTarget(
+                        label: 'Simkl',
+                        entries: sortedEntries,
+                        entry: simklEntry,
+                      )
+                    : _findLinearNextTarget(
+                        label: 'Simkl',
+                        entries: sortedEntries,
+                        progress: simklEntry.watchedEpisodeCount,
+                        hasMultipleSeasons: hasMultipleSeasons,
+                      ))
+              : null)
+        : (anilistProgress != null
+              ? _findLinearNextTarget(
+                  label: 'AniList',
+                  entries: sortedEntries,
+                  progress: anilistProgress,
+                  hasMultipleSeasons: hasMultipleSeasons,
+                )
+              : null);
+    final bool movieWatched =
+        summary.isMovie &&
+        (savedEntry != null
+            ? savedEntry.tracking.status == LibraryTrackingStatus.completed
+            : simklEntry?.status == SimklListStatus.completed);
+    final Set<String> upNextKeys = {
+      if (localTarget != null) localTarget.display.key,
+      if (trackerTarget != null) trackerTarget.display.key,
+    };
+    final Map<String, int> entryIndices = {
+      for (int i = 0; i < sortedEntries.length; i++) sortedEntries[i].key: i,
+    };
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
@@ -151,14 +275,25 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               message: _extensionError!,
               onRetry: _loadingExtension ? null : _retryExtension,
             )
-          else if (filteredEntries.isNotEmpty)
+          else if (orderedEntries.isNotEmpty)
             ..._buildEntriesSection(
               context,
               domain,
-              filteredEntries,
+              orderedEntries,
               seasons,
               activeSeason,
               isExtensionContent: true,
+              localTarget: localTarget,
+              trackerTarget: trackerTarget,
+              upNextKeys: upNextKeys,
+              entryIndices: entryIndices,
+              hasMultipleSeasons: hasMultipleSeasons,
+              localProgress: localProgress,
+              anilistProgress: anilistProgress,
+              simklEntry: simklEntry,
+              savedProgress: savedProgress,
+              isMovie: summary.isMovie,
+              movieWatched: movieWatched,
             )
           else
             EmptyStateView(
@@ -174,10 +309,21 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           ..._buildEntriesSection(
             context,
             domain,
-            filteredEntries,
+            orderedEntries,
             seasons,
             activeSeason,
             isExtensionContent: false,
+            localTarget: localTarget,
+            trackerTarget: trackerTarget,
+            upNextKeys: upNextKeys,
+            entryIndices: entryIndices,
+            hasMultipleSeasons: hasMultipleSeasons,
+            localProgress: localProgress,
+            anilistProgress: anilistProgress,
+            simklEntry: simklEntry,
+            savedProgress: savedProgress,
+            isMovie: summary.isMovie,
+            movieWatched: movieWatched,
           )
         else if (detail.summary.isMovie)
           _ReadyToPlayCard(domain: domain)
@@ -204,13 +350,53 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
   List<Widget> _buildEntriesSection(
     BuildContext context,
     MediaDomain domain,
-    List<_DisplayEntry> filteredEntries,
+    List<_DisplayEntry> orderedEntries,
     List<int> seasons,
     int? activeSeason, {
     required bool isExtensionContent,
+    required _ContinueTarget? localTarget,
+    required _ContinueTarget? trackerTarget,
+    required Set<String> upNextKeys,
+    required Map<String, int> entryIndices,
+    required bool hasMultipleSeasons,
+    required int? localProgress,
+    required int? anilistProgress,
+    required SimklMediaListEntry? simklEntry,
+    required PlaybackProgress? savedProgress,
+    required bool isMovie,
+    required bool movieWatched,
   }) {
     final bool isVideo = domain.medium == MediaMedium.video;
+    final bool hasContinue = localTarget != null || trackerTarget != null;
+    final String countLabel = isMovie
+        ? (orderedEntries.length == 1
+              ? 'Movie'
+              : '${orderedEntries.length} streams')
+        : orderedEntries.length == 1
+        ? '1 ${isVideo ? 'episode' : 'chapter'}'
+        : '${orderedEntries.length} ${domain.unitPlural.toLowerCase()}';
+    void openTarget(_DisplayEntry target) {
+      if (isExtensionContent) {
+        _openEntryContent(target);
+      } else {
+        _showSnackBar(
+          'Select an extension to ${domain.actionLabel.toLowerCase()}',
+        );
+      }
+    }
+
     return [
+      if (hasContinue) ...[
+        _ContinueBar(
+          domain: domain,
+          localTarget: localTarget,
+          trackerTarget: trackerTarget,
+          hasMultipleSeasons: hasMultipleSeasons,
+          loadingEntryId: isExtensionContent ? _loadingEntryId : null,
+          onTapTarget: openTarget,
+        ),
+        const SizedBox(height: SuhamaSpacing.lg),
+      ],
       if (seasons.length > 1) ...[
         SizedBox(
           height: 44,
@@ -249,38 +435,71 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: SuhamaSpacing.md),
       ],
       Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 12),
-        child: Text(
-          filteredEntries.length == 1
-              ? '1 ${isVideo ? 'episode' : 'chapter'}'
-              : '${filteredEntries.length} ${domain.unitPlural.toLowerCase()}',
-          style: Theme.of(context).textTheme.titleMedium,
+        padding: const EdgeInsets.only(left: 4, bottom: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                countLabel,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            if (orderedEntries.length > 1)
+              IconButton(
+                tooltip: _newestFirst ? 'Oldest first' : 'Newest first',
+                onPressed: () {
+                  setState(() {
+                    _newestFirst = !_newestFirst;
+                  });
+                },
+                icon: AnimatedSwitcher(
+                  duration: SuhamaMotion.label,
+                  switchInCurve: SuhamaMotion.enter,
+                  switchOutCurve: SuhamaMotion.exit,
+                  child: Icon(
+                    _newestFirst ? Icons.north_rounded : Icons.south_rounded,
+                    key: ValueKey<bool>(_newestFirst),
+                    size: SuhamaSizes.iconSmall,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
-      for (int i = 0; i < filteredEntries.length; i++) ...[
-        if (i > 0) const SizedBox(height: 14),
+      for (int i = 0; i < orderedEntries.length; i++) ...[
+        if (i > 0) const SizedBox(height: SuhamaSpacing.md),
         _EpisodeCard(
           domain: domain,
-          episode: filteredEntries[i].episode,
-          isExpanded: _expandedEntries.contains(filteredEntries[i].key),
+          episode: orderedEntries[i].episode,
+          isMovie: isMovie,
+          resumeLabel: _resumeLabelForEpisode(
+            domain: domain,
+            episode: orderedEntries[i].episode,
+            isMovie: isMovie,
+            savedProgress: savedProgress,
+          ),
+          isExpanded: _expandedEntries.contains(orderedEntries[i].key),
           isLoading:
               isExtensionContent &&
-              filteredEntries[i].entry != null &&
-              _loadingEntryId == filteredEntries[i].entry!.id,
-          onTap: () {
-            if (isExtensionContent) {
-              _openEntryContent(filteredEntries[i]);
-            } else {
-              _showSnackBar(
-                'Select an extension to ${domain.actionLabel.toLowerCase()}',
-              );
-            }
-          },
+              orderedEntries[i].entry != null &&
+              _loadingEntryId == orderedEntries[i].entry!.id,
+          isWatched: isMovie
+              ? movieWatched
+              : _isEntryWatched(
+                  orderedEntries[i],
+                  entryIndex: entryIndices[orderedEntries[i].key] ?? i,
+                  hasMultipleSeasons: hasMultipleSeasons,
+                  localProgress: localProgress,
+                  anilistProgress: anilistProgress,
+                  simklEntry: simklEntry,
+                ),
+          isUpNext: upNextKeys.contains(orderedEntries[i].key),
+          onTap: () => openTarget(orderedEntries[i]),
           onToggleExpand: () {
-            final String key = filteredEntries[i].key;
+            final String key = orderedEntries[i].key;
             setState(() {
               if (_expandedEntries.contains(key)) {
                 _expandedEntries.remove(key);
@@ -292,6 +511,178 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
         ),
       ],
     ];
+  }
+
+  String? _resumeLabelForEpisode({
+    required MediaDomain domain,
+    required EpisodeInfo episode,
+    required bool isMovie,
+    required PlaybackProgress? savedProgress,
+  }) {
+    if (savedProgress == null) {
+      return null;
+    }
+    final String episodeKey = playbackEpisodeKey(
+      season: episode.season,
+      number: episode.number,
+      isMovie: isMovie,
+    );
+    if (savedProgress.episodeKey != episodeKey) {
+      return null;
+    }
+    if (domain.medium == MediaMedium.video) {
+      if (savedProgress.position < 1000) {
+        return null;
+      }
+      final String current = formatPlaybackTimestamp(savedProgress.position);
+      final int? total = savedProgress.total;
+      if (total != null && total > 0) {
+        return '$current / ${formatPlaybackTimestamp(total)}';
+      }
+      return current;
+    }
+    if (savedProgress.position <= 0) {
+      return null;
+    }
+    final int? total = savedProgress.total;
+    if (total != null && total > 0) {
+      return 'Page ${savedProgress.position + 1}/$total';
+    }
+    return 'Page ${savedProgress.position + 1}';
+  }
+
+  _ContinueTarget? _findLinearNextTarget({
+    required String label,
+    required List<_DisplayEntry> entries,
+    required int progress,
+    required bool hasMultipleSeasons,
+  }) {
+    if (entries.isEmpty || progress <= 0) {
+      return null;
+    }
+    if (hasMultipleSeasons) {
+      if (progress < entries.length) {
+        return _ContinueTarget(label: label, display: entries[progress]);
+      }
+      return null;
+    }
+    for (final _DisplayEntry item in entries) {
+      if (item.episode.number > progress) {
+        return _ContinueTarget(label: label, display: item);
+      }
+    }
+    return null;
+  }
+
+  _ContinueTarget? _findSimklNextTarget({
+    required String label,
+    required List<_DisplayEntry> entries,
+    required SimklMediaListEntry entry,
+  }) {
+    if (entries.isEmpty) {
+      return null;
+    }
+    for (final _DisplayEntry item in entries) {
+      final int season = item.episode.season ?? 1;
+      if (!entry.isEpisodeWatched(season, item.episode.number)) {
+        return _ContinueTarget(label: label, display: item);
+      }
+    }
+    return null;
+  }
+
+  bool _isEntryWatched(
+    _DisplayEntry item, {
+    required int entryIndex,
+    required bool hasMultipleSeasons,
+    required int? localProgress,
+    required int? anilistProgress,
+    required SimklMediaListEntry? simklEntry,
+  }) {
+    if (localProgress != null && localProgress > 0) {
+      return hasMultipleSeasons
+          ? entryIndex < localProgress
+          : item.episode.number <= localProgress;
+    }
+    if (simklEntry != null && simklEntry.watchedEpisodeCount > 0) {
+      if (simklEntry.watchedEpisodes.isNotEmpty) {
+        return simklEntry.isEpisodeWatched(
+          item.episode.season ?? 1,
+          item.episode.number,
+        );
+      }
+      return hasMultipleSeasons
+          ? entryIndex < simklEntry.watchedEpisodeCount
+          : item.episode.number <= simklEntry.watchedEpisodeCount;
+    }
+    if (anilistProgress != null && anilistProgress > 0) {
+      return hasMultipleSeasons
+          ? entryIndex < anilistProgress
+          : item.episode.number <= anilistProgress;
+    }
+    return false;
+  }
+
+  EpisodeInfo _mergeCatalogEpisode(
+    EpisodeInfo extensionEpisode,
+    List<EpisodeInfo> catalogEpisodes,
+  ) {
+    if (catalogEpisodes.isEmpty) {
+      return extensionEpisode;
+    }
+    EpisodeInfo? match;
+    if (extensionEpisode.season != null) {
+      for (final EpisodeInfo candidate in catalogEpisodes) {
+        if (candidate.season == extensionEpisode.season &&
+            candidate.number == extensionEpisode.number) {
+          match = candidate;
+          break;
+        }
+      }
+    }
+    if (match == null) {
+      final List<EpisodeInfo> byNumber = [
+        for (final EpisodeInfo candidate in catalogEpisodes)
+          if (candidate.number == extensionEpisode.number) candidate,
+      ];
+      if (byNumber.length == 1 &&
+          (extensionEpisode.season == null || byNumber.first.season == null)) {
+        match = byNumber.first;
+      }
+    }
+    if (match == null) {
+      return extensionEpisode;
+    }
+    final String extTitle = extensionEpisode.title.trim();
+    final String badge = extensionEpisode.season != null
+        ? 'S${extensionEpisode.season} E${extensionEpisode.number}'
+        : 'Ep ${extensionEpisode.number}';
+    final bool useCatalogTitle =
+        extTitle.isEmpty ||
+        _isRedundantEpisodeTitle(extTitle, extensionEpisode.number, badge);
+    final String catTitle = match.title.trim();
+    final String mergedTitle = useCatalogTitle && catTitle.isNotEmpty
+        ? catTitle
+        : extTitle;
+    final String? extThumb = extensionEpisode.thumbnailUrl?.trim();
+    final String? catThumb = match.thumbnailUrl?.trim();
+    final String? extDesc = extensionEpisode.description?.trim();
+    final String? catDesc = match.description?.trim();
+    return EpisodeInfo(
+      number: extensionEpisode.number,
+      title: mergedTitle,
+      season: extensionEpisode.season ?? match.season,
+      description: (extDesc != null && extDesc.isNotEmpty) ? extDesc : catDesc,
+      thumbnailUrl: (extThumb != null && extThumb.isNotEmpty)
+          ? extThumb
+          : catThumb,
+      airDate: extensionEpisode.airDate ?? match.airDate,
+      runtimeMinutes: extensionEpisode.runtimeMinutes ?? match.runtimeMinutes,
+      rating: extensionEpisode.rating ?? match.rating,
+      isAired: extensionEpisode.airDate == null && match.airDate != null
+          ? match.isAired
+          : extensionEpisode.isAired,
+    );
   }
 
   ExtensionRecord? _findExtension(List<ExtensionRecord> records, String id) {
@@ -480,7 +871,21 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     if (record == null || entry == null || _loadingEntryId != null) {
       return;
     }
-    final MediaDomain domain = widget.detail.summary.domain;
+    final MediaSummary summary = widget.detail.summary;
+    final MediaDomain domain = summary.domain;
+    final String mediaKey = libraryEntryKey(
+      domain: summary.domain,
+      provider: summary.provider,
+      catalogId: summary.id,
+    );
+    final String episodeKey = playbackEpisodeKey(
+      season: display.episode.season,
+      number: display.episode.number,
+      isMovie: summary.isMovie,
+    );
+    final PlaybackProgressNotifier progressNotifier = ref.read(
+      playbackProgressProvider.notifier,
+    );
     setState(() {
       _loadingEntryId = entry.id;
     });
@@ -500,6 +905,17 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           if (content.sources.isEmpty) {
             throw const ExtensionException('No streams found');
           }
+          final PlaybackProgress? saved = ref
+              .read(playbackProgressProvider)
+              .value?[mediaKey];
+          Duration? initialPosition;
+          if (saved != null && saved.episodeKey == episodeKey) {
+            if (saved.position >= 1000) {
+              initialPosition = Duration(milliseconds: saved.position);
+            }
+          } else if (saved != null) {
+            progressNotifier.clearForMedia(mediaKey);
+          }
           final List<StreamOption> sources = streamOptionsFromVideoContent(
             content,
           );
@@ -513,7 +929,26 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => VideoPlayerScreen(
-                title: widget.detail.summary.title,
+                title: summary.title,
+                initialPosition: initialPosition,
+                onProgressChanged: (Duration position, Duration duration) {
+                  final int positionMs = position.inMilliseconds;
+                  if (positionMs < 1000) {
+                    progressNotifier.clearForMedia(mediaKey);
+                    return;
+                  }
+                  progressNotifier.save(
+                    PlaybackProgress(
+                      mediaKey: mediaKey,
+                      episodeKey: episodeKey,
+                      position: positionMs,
+                      total: duration > Duration.zero
+                          ? duration.inMilliseconds
+                          : null,
+                      updatedAt: DateTime.now().toUtc(),
+                    ),
+                  );
+                },
                 episodes: [
                   PlayerEpisodeItem(
                     number: episode.number,
@@ -536,6 +971,15 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           if (content.pages.isEmpty) {
             throw const ExtensionException('No pages found');
           }
+          final PlaybackProgress? saved = ref
+              .read(playbackProgressProvider)
+              .value?[mediaKey];
+          int initialPageIndex = 0;
+          if (saved != null && saved.episodeKey == episodeKey) {
+            initialPageIndex = saved.position;
+          } else if (saved != null) {
+            progressNotifier.clearForMedia(mediaKey);
+          }
           final String label = entry.title.trim().isNotEmpty
               ? entry.title.trim()
               : 'Chapter ${display.episode.number}';
@@ -548,8 +992,24 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => ImageReaderScreen(
-                title: widget.detail.summary.title,
+                title: summary.title,
                 chapterLabel: label,
+                initialPageIndex: initialPageIndex,
+                onProgressChanged: (int pageIndex, int pageCount) {
+                  if (pageIndex <= 0) {
+                    progressNotifier.clearForMedia(mediaKey);
+                    return;
+                  }
+                  progressNotifier.save(
+                    PlaybackProgress(
+                      mediaKey: mediaKey,
+                      episodeKey: episodeKey,
+                      position: pageIndex,
+                      total: pageCount > 0 ? pageCount : null,
+                      updatedAt: DateTime.now().toUtc(),
+                    ),
+                  );
+                },
                 sources: [chapter],
               ),
             ),
@@ -565,6 +1025,15 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           if (content.content.trim().isEmpty) {
             throw const ExtensionException('Chapter content is empty');
           }
+          final PlaybackProgress? saved = ref
+              .read(playbackProgressProvider)
+              .value?[mediaKey];
+          int initialPageIndex = 0;
+          if (saved != null && saved.episodeKey == episodeKey) {
+            initialPageIndex = saved.position;
+          } else if (saved != null) {
+            progressNotifier.clearForMedia(mediaKey);
+          }
           final String label = content.title?.trim().isNotEmpty == true
               ? content.title!.trim()
               : entry.title.trim().isNotEmpty
@@ -578,8 +1047,24 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => TextReaderScreen(
-                title: widget.detail.summary.title,
+                title: summary.title,
                 chapterLabel: label,
+                initialPageIndex: initialPageIndex,
+                onProgressChanged: (int pageIndex, int pageCount) {
+                  if (pageIndex <= 0) {
+                    progressNotifier.clearForMedia(mediaKey);
+                    return;
+                  }
+                  progressNotifier.save(
+                    PlaybackProgress(
+                      mediaKey: mediaKey,
+                      episodeKey: episodeKey,
+                      position: pageIndex,
+                      total: pageCount > 0 ? pageCount : null,
+                      updatedAt: DateTime.now().toUtc(),
+                    ),
+                  );
+                },
                 sources: [source],
               ),
             ),
@@ -798,20 +1283,243 @@ class _ReadyToPlayCard extends StatelessWidget {
   }
 }
 
+class _ContinueBar extends StatelessWidget {
+  const _ContinueBar({
+    required this.domain,
+    required this.localTarget,
+    required this.trackerTarget,
+    required this.hasMultipleSeasons,
+    required this.loadingEntryId,
+    required this.onTapTarget,
+  });
+
+  final MediaDomain domain;
+  final _ContinueTarget? localTarget;
+  final _ContinueTarget? trackerTarget;
+  final bool hasMultipleSeasons;
+  final String? loadingEntryId;
+  final ValueChanged<_DisplayEntry> onTapTarget;
+
+  bool _isLoading(_ContinueTarget target) {
+    final String? id = target.display.entry?.id;
+    return loadingEntryId != null && id != null && id == loadingEntryId;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _ContinueTarget? local = localTarget;
+    final _ContinueTarget? tracker = trackerTarget;
+    if (local == null && tracker == null) {
+      return const SizedBox.shrink();
+    }
+    if (local != null &&
+        tracker != null &&
+        local.display.key != tracker.display.key) {
+      return Row(
+        children: [
+          Expanded(
+            child: _ContinueCard(
+              domain: domain,
+              eyebrow: local.label,
+              episode: local.display.episode,
+              hasMultipleSeasons: hasMultipleSeasons,
+              compact: true,
+              emphasized: true,
+              isLoading: _isLoading(local),
+              onTap: () => onTapTarget(local.display),
+            ),
+          ),
+          const SizedBox(width: SuhamaSpacing.sm),
+          Expanded(
+            child: _ContinueCard(
+              domain: domain,
+              eyebrow: tracker.label,
+              episode: tracker.display.episode,
+              hasMultipleSeasons: hasMultipleSeasons,
+              compact: true,
+              emphasized: false,
+              isLoading: _isLoading(tracker),
+              onTap: () => onTapTarget(tracker.display),
+            ),
+          ),
+        ],
+      );
+    }
+    final _ContinueTarget single = local ?? tracker!;
+    final String eyebrow = local != null
+        ? 'Continue'
+        : 'Continue from ${tracker!.label}';
+    return _ContinueCard(
+      domain: domain,
+      eyebrow: eyebrow,
+      episode: single.display.episode,
+      hasMultipleSeasons: hasMultipleSeasons,
+      compact: false,
+      emphasized: true,
+      isLoading: _isLoading(single),
+      onTap: () => onTapTarget(single.display),
+    );
+  }
+}
+
+class _ContinueCard extends StatelessWidget {
+  const _ContinueCard({
+    required this.domain,
+    required this.eyebrow,
+    required this.episode,
+    required this.hasMultipleSeasons,
+    required this.compact,
+    required this.emphasized,
+    required this.isLoading,
+    required this.onTap,
+  });
+
+  final MediaDomain domain;
+  final String eyebrow;
+  final EpisodeInfo episode;
+  final bool hasMultipleSeasons;
+  final bool compact;
+  final bool emphasized;
+  final bool isLoading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    final bool isVideo = domain.medium == MediaMedium.video;
+    final Color container = emphasized
+        ? scheme.primaryContainer
+        : scheme.secondaryContainer;
+    final Color onContainer = emphasized
+        ? scheme.onPrimaryContainer
+        : scheme.onSecondaryContainer;
+    final String unitLabel = _episodeShortLabel(
+      episode,
+      isVideo: isVideo,
+      hasMultipleSeasons: hasMultipleSeasons,
+      full: !compact,
+    );
+    final String rawTitle = episode.title.trim();
+    final String badge = episode.season != null
+        ? (isVideo
+              ? 'S${episode.season} E${episode.number}'
+              : 'S${episode.season} Ch${episode.number}')
+        : (isVideo ? 'Ep ${episode.number}' : 'Ch ${episode.number}');
+    final bool showTitle =
+        !compact &&
+        rawTitle.isNotEmpty &&
+        !_isRedundantEpisodeTitle(rawTitle, episode.number, badge);
+    final String headline = showTitle ? '$unitLabel · $rawTitle' : unitLabel;
+
+    return Material(
+      color: container,
+      borderRadius: SuhamaRadii.xl,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: isLoading ? null : onTap,
+        borderRadius: SuhamaRadii.xl,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? SuhamaSpacing.md : SuhamaSpacing.lg,
+            vertical: SuhamaSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: SuhamaSizes.badgeSmall,
+                height: SuhamaSizes.badgeSmall,
+                decoration: BoxDecoration(
+                  color: onContainer.withValues(alpha: 0.14),
+                  borderRadius: SuhamaRadii.md,
+                ),
+                child: isLoading
+                    ? Center(
+                        child: ExpressiveLoader(size: 20, color: onContainer),
+                      )
+                    : Icon(
+                        isVideo
+                            ? Icons.play_arrow_rounded
+                            : Icons.menu_book_rounded,
+                        size: SuhamaSizes.icon,
+                        color: onContainer,
+                      ),
+              ),
+              const SizedBox(width: SuhamaSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      eyebrow,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelSmall?.copyWith(
+                        color: onContainer.withValues(alpha: 0.78),
+                      ),
+                    ),
+                    const SizedBox(height: SuhamaSpacing.xxs),
+                    Text(
+                      headline,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(
+                        color: onContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _episodeShortLabel(
+  EpisodeInfo episode, {
+  required bool isVideo,
+  required bool hasMultipleSeasons,
+  required bool full,
+}) {
+  if (hasMultipleSeasons && episode.season != null) {
+    return isVideo
+        ? 'S${episode.season} E${episode.number}'
+        : 'S${episode.season} Ch ${episode.number}';
+  }
+  if (full) {
+    return isVideo ? 'Episode ${episode.number}' : 'Chapter ${episode.number}';
+  }
+  return isVideo ? 'Ep ${episode.number}' : 'Ch ${episode.number}';
+}
+
 class _EpisodeCard extends StatelessWidget {
   const _EpisodeCard({
     required this.domain,
     required this.episode,
+    required this.isMovie,
+    required this.resumeLabel,
     required this.isExpanded,
     required this.isLoading,
+    required this.isWatched,
+    required this.isUpNext,
     required this.onTap,
     required this.onToggleExpand,
   });
 
   final MediaDomain domain;
   final EpisodeInfo episode;
+  final bool isMovie;
+  final String? resumeLabel;
   final bool isExpanded;
   final bool isLoading;
+  final bool isWatched;
+  final bool isUpNext;
   final VoidCallback onTap;
   final VoidCallback onToggleExpand;
 
@@ -821,7 +1529,9 @@ class _EpisodeCard extends StatelessWidget {
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
     final bool isVideo = domain.medium == MediaMedium.video;
-    final String badge = episode.season != null
+    final String badge = isMovie
+        ? 'Movie'
+        : episode.season != null
         ? (isVideo
               ? 'S${episode.season} E${episode.number}'
               : 'S${episode.season} Ch${episode.number}')
@@ -833,159 +1543,133 @@ class _EpisodeCard extends StatelessWidget {
         AppFormatters.runtime(episode.runtimeMinutes!),
     ];
     final String description = episode.description?.trim() ?? '';
-
     final String rawTitle = episode.title.trim();
     final bool hasThumbnail =
         episode.thumbnailUrl != null && episode.thumbnailUrl!.isNotEmpty;
     final bool showTitle =
         rawTitle.isNotEmpty &&
         !_isRedundantEpisodeTitle(rawTitle, episode.number, badge);
-    final bool hasBodyContent =
-        !hasThumbnail ||
-        showTitle ||
-        metaParts.isNotEmpty ||
-        description.isNotEmpty;
-
-    return Material(
-      color: scheme.surfaceContainerLow,
+    final RoundedRectangleBorder shape = RoundedRectangleBorder(
       borderRadius: SuhamaRadii.xl,
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          InkWell(
-            onTap: onTap,
+      side: isUpNext
+          ? BorderSide(color: scheme.primary, width: 1.5)
+          : BorderSide.none,
+    );
+
+    if (!hasThumbnail) {
+      final String fallbackTitle = isMovie
+          ? 'Full movie'
+          : isVideo
+          ? 'Episode ${episode.number}'
+          : 'Chapter ${episode.number}';
+      final String displayTitle = showTitle ? rawTitle : fallbackTitle;
+      final List<String> compactMeta = [
+        if (!isMovie && episode.season != null) 'Season ${episode.season}',
+        ...metaParts,
+      ];
+      final Color emblemColor = isUpNext
+          ? scheme.primaryContainer
+          : isWatched
+          ? scheme.surfaceContainerHigh
+          : scheme.secondaryContainer;
+      final Color onEmblemColor = isUpNext
+          ? scheme.onPrimaryContainer
+          : isWatched
+          ? scheme.onSurfaceVariant
+          : scheme.onSecondaryContainer;
+      final IconData trailingIcon = !episode.isAired
+          ? Icons.schedule_rounded
+          : isWatched
+          ? Icons.check_rounded
+          : isVideo
+          ? Icons.play_arrow_rounded
+          : Icons.menu_book_rounded;
+
+      return Material(
+        color: scheme.surfaceContainerLow,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: SuhamaRadii.xl,
+          child: Padding(
+            padding: const EdgeInsets.all(SuhamaSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (hasThumbnail)
-                  Stack(
-                    children: [
-                      AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: MediaImage(
-                          url: episode.thumbnailUrl,
-                          memCacheWidth: 720,
-                        ),
+                Row(
+                  children: [
+                    Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
                       ),
-                      Positioned(
-                        left: 12,
-                        bottom: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.surface.withValues(alpha: 0.9),
-                            borderRadius: SuhamaRadii.pill,
-                          ),
-                          child: Text(
-                            badge,
-                            style: text.labelMedium?.copyWith(
-                              color: scheme.onSurface,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SuhamaSpacing.sm,
                       ),
-                      if (score.isNotEmpty)
-                        Positioned(
-                          right: 12,
-                          top: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.surface.withValues(alpha: 0.9),
-                              borderRadius: SuhamaRadii.pill,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.star_rounded,
-                                  size: 14,
-                                  color: scheme.primary,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  score,
-                                  style: text.labelMedium?.copyWith(
-                                    color: scheme.onSurface,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      if (!episode.isAired)
-                        Positioned(
-                          left: 12,
-                          top: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.tertiaryContainer,
-                              borderRadius: SuhamaRadii.pill,
-                            ),
-                            child: Text(
-                              'Upcoming',
-                              style: text.labelMedium?.copyWith(
-                                color: scheme.onTertiaryContainer,
+                      decoration: BoxDecoration(
+                        color: emblemColor,
+                        borderRadius: SuhamaRadii.md,
+                      ),
+                      alignment: Alignment.center,
+                      child: isMovie
+                          ? Icon(
+                              Icons.movie_outlined,
+                              size: SuhamaSizes.icon,
+                              color: onEmblemColor,
+                            )
+                          : Text(
+                              '${episode.number}',
+                              style: text.titleMedium?.copyWith(
+                                color: onEmblemColor,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                          ),
-                        ),
-                    ],
-                  ),
-                if (hasBodyContent)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!hasThumbnail) ...[
+                    ),
+                    const SizedBox(width: SuhamaSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.secondaryContainer,
-                                  borderRadius: SuhamaRadii.pill,
-                                ),
+                              Flexible(
                                 child: Text(
-                                  badge,
-                                  style: text.labelMedium?.copyWith(
-                                    color: scheme.onSecondaryContainer,
-                                    fontWeight: FontWeight.w700,
+                                  displayTitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.titleSmall?.copyWith(
+                                    color: isWatched
+                                        ? scheme.onSurfaceVariant
+                                        : scheme.onSurface,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
-                              if (score.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                Icon(
-                                  Icons.star_rounded,
-                                  size: 15,
-                                  color: scheme.primary,
-                                ),
-                                const SizedBox(width: 3),
-                                Text(score, style: text.labelMedium),
-                              ],
-                              if (!episode.isAired) ...[
-                                const SizedBox(width: 8),
+                              if (isUpNext && episode.isAired) ...[
+                                const SizedBox(width: SuhamaSpacing.sm),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
+                                    horizontal: SuhamaSpacing.sm,
+                                    vertical: SuhamaSpacing.xxs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary,
+                                    borderRadius: SuhamaRadii.pill,
+                                  ),
+                                  child: Text(
+                                    'Up next',
+                                    style: text.labelSmall?.copyWith(
+                                      color: scheme.onPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ] else if (!episode.isAired) ...[
+                                const SizedBox(width: SuhamaSpacing.sm),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: SuhamaSpacing.sm,
+                                    vertical: SuhamaSpacing.xxs,
                                   ),
                                   decoration: BoxDecoration(
                                     color: scheme.tertiaryContainer,
@@ -1001,56 +1685,331 @@ class _EpisodeCard extends StatelessWidget {
                               ],
                             ],
                           ),
-                          if (showTitle ||
-                              metaParts.isNotEmpty ||
-                              description.isNotEmpty)
-                            const SizedBox(height: 8),
-                        ],
-                        if (showTitle) Text(rawTitle, style: text.titleMedium),
-                        if (metaParts.isNotEmpty) ...[
-                          if (showTitle) const SizedBox(height: 4),
-                          Text(
-                            metaParts.join(' · '),
-                            style: text.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                        if (description.isNotEmpty) ...[
-                          if (showTitle || metaParts.isNotEmpty)
-                            const SizedBox(height: 8),
-                          AnimatedSize(
-                            duration: SuhamaMotion.label,
-                            curve: SuhamaMotion.enter,
-                            alignment: Alignment.topLeft,
-                            child: Text(
-                              description,
-                              maxLines: isExpanded ? null : 2,
-                              overflow: isExpanded
-                                  ? TextOverflow.visible
-                                  : TextOverflow.ellipsis,
-                              style: text.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                height: 1.45,
-                              ),
-                            ),
-                          ),
-                          if (description.length > 110) ...[
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton(
-                                onPressed: onToggleExpand,
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                          if (compactMeta.isNotEmpty ||
+                              score.isNotEmpty ||
+                              resumeLabel != null) ...[
+                            const SizedBox(height: SuhamaSpacing.xxs),
+                            Row(
+                              children: [
+                                if (resumeLabel != null) ...[
+                                  Text(
+                                    resumeLabel!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.labelSmall?.copyWith(
+                                      color: scheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
-                                ),
-                                child: Text(
-                                  isExpanded ? 'Show less' : 'Show more',
-                                ),
+                                  if (compactMeta.isNotEmpty ||
+                                      score.isNotEmpty)
+                                    const SizedBox(width: SuhamaSpacing.sm),
+                                ],
+                                if (compactMeta.isNotEmpty)
+                                  Flexible(
+                                    child: Text(
+                                      compactMeta.join(' · '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.bodySmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                if (compactMeta.isNotEmpty && score.isNotEmpty)
+                                  const SizedBox(width: SuhamaSpacing.sm),
+                                if (score.isNotEmpty) ...[
+                                  Icon(
+                                    Icons.star_rounded,
+                                    size: SuhamaSizes.iconTiny + 2,
+                                    color: scheme.primary,
+                                  ),
+                                  const SizedBox(width: SuhamaSpacing.xxs),
+                                  Text(
+                                    score,
+                                    style: text.labelSmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: SuhamaSpacing.sm),
+                    SizedBox(
+                      width: SuhamaSizes.badgeSmall,
+                      height: SuhamaSizes.badgeSmall,
+                      child: Center(
+                        child: isLoading
+                            ? ExpressiveLoader(size: 22, color: scheme.primary)
+                            : Icon(
+                                trailingIcon,
+                                size: SuhamaSizes.icon,
+                                color: isUpNext
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: SuhamaSpacing.sm),
+                  _ExpandableEpisodeDescription(
+                    description: description,
+                    isExpanded: isExpanded,
+                    onToggleExpand: onToggleExpand,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final bool hasBodyContent =
+        showTitle ||
+        metaParts.isNotEmpty ||
+        description.isNotEmpty ||
+        resumeLabel != null;
+
+    return Material(
+      color: scheme.surfaceContainerLow,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          InkWell(
+            onTap: onTap,
+            borderRadius: SuhamaRadii.xl,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Stack(
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: MediaImage(
+                        url: episode.thumbnailUrl,
+                        memCacheWidth: 720,
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.45, 1.0],
+                            colors: [
+                              Colors.transparent,
+                              SuhamaColors.scrim.withValues(alpha: 0.68),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: SuhamaSpacing.md,
+                      bottom: SuhamaSpacing.md,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isUpNext
+                              ? scheme.primaryContainer
+                              : isWatched
+                              ? scheme.surfaceContainerHighest.withValues(
+                                  alpha: 0.94,
+                                )
+                              : scheme.surface.withValues(alpha: 0.9),
+                          borderRadius: SuhamaRadii.pill,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isWatched) ...[
+                              Icon(
+                                Icons.check_rounded,
+                                size: 14,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: SuhamaSpacing.xs),
+                            ],
+                            Text(
+                              badge,
+                              style: text.labelMedium?.copyWith(
+                                color: isUpNext
+                                    ? scheme.onPrimaryContainer
+                                    : isWatched
+                                    ? scheme.onSurfaceVariant
+                                    : scheme.onSurface,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                    ),
+                    if (episode.isAired)
+                      Positioned(
+                        right: SuhamaSpacing.md,
+                        bottom: SuhamaSpacing.md,
+                        child: Container(
+                          width: SuhamaSizes.badgeSmall,
+                          height: SuhamaSizes.badgeSmall,
+                          decoration: BoxDecoration(
+                            color: SuhamaColors.scrim.withValues(alpha: 0.64),
+                            borderRadius: SuhamaRadii.pill,
+                          ),
+                          child: Icon(
+                            isVideo
+                                ? Icons.play_arrow_rounded
+                                : Icons.menu_book_rounded,
+                            size: SuhamaSizes.icon,
+                            color: SuhamaColors.onMedia,
+                          ),
+                        ),
+                      ),
+                    if (score.isNotEmpty)
+                      Positioned(
+                        right: SuhamaSpacing.md,
+                        top: SuhamaSpacing.md,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.surface.withValues(alpha: 0.9),
+                            borderRadius: SuhamaRadii.pill,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.star_rounded,
+                                size: 14,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: SuhamaSpacing.xs),
+                              Text(
+                                score,
+                                style: text.labelMedium?.copyWith(
+                                  color: scheme.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (!episode.isAired)
+                      Positioned(
+                        left: SuhamaSpacing.md,
+                        top: SuhamaSpacing.md,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.tertiaryContainer,
+                            borderRadius: SuhamaRadii.pill,
+                          ),
+                          child: Text(
+                            'Upcoming',
+                            style: text.labelMedium?.copyWith(
+                              color: scheme.onTertiaryContainer,
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (isUpNext)
+                      Positioned(
+                        left: SuhamaSpacing.md,
+                        top: SuhamaSpacing.md,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            borderRadius: SuhamaRadii.pill,
+                          ),
+                          child: Text(
+                            'Up next',
+                            style: text.labelMedium?.copyWith(
+                              color: scheme.onPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (hasBodyContent)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (showTitle)
+                          Text(
+                            rawTitle,
+                            style: text.titleMedium?.copyWith(
+                              color: isWatched
+                                  ? scheme.onSurfaceVariant
+                                  : scheme.onSurface,
+                            ),
+                          ),
+                        if (metaParts.isNotEmpty || resumeLabel != null) ...[
+                          if (showTitle)
+                            const SizedBox(height: SuhamaSpacing.xs),
+                          Row(
+                            children: [
+                              if (resumeLabel != null) ...[
+                                Text(
+                                  resumeLabel!,
+                                  style: text.labelMedium?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (metaParts.isNotEmpty)
+                                  const SizedBox(width: SuhamaSpacing.sm),
+                              ],
+                              if (metaParts.isNotEmpty)
+                                Flexible(
+                                  child: Text(
+                                    metaParts.join(' · '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                        if (description.isNotEmpty) ...[
+                          if (showTitle ||
+                              metaParts.isNotEmpty ||
+                              resumeLabel != null)
+                            const SizedBox(height: SuhamaSpacing.sm),
+                          _ExpandableEpisodeDescription(
+                            description: description,
+                            isExpanded: isExpanded,
+                            onToggleExpand: onToggleExpand,
+                          ),
                         ],
                       ],
                     ),
@@ -1071,6 +2030,55 @@ class _EpisodeCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _ExpandableEpisodeDescription extends StatelessWidget {
+  const _ExpandableEpisodeDescription({
+    required this.description,
+    required this.isExpanded,
+    required this.onToggleExpand,
+  });
+
+  final String description;
+  final bool isExpanded;
+  final VoidCallback onToggleExpand;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnimatedSize(
+          duration: SuhamaMotion.label,
+          curve: SuhamaMotion.enter,
+          alignment: Alignment.topLeft,
+          child: Text(
+            description,
+            maxLines: isExpanded ? null : 2,
+            overflow: isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+            style: text.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.45,
+            ),
+          ),
+        ),
+        if (description.length > 110)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: onToggleExpand,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: Text(isExpanded ? 'Show less' : 'Show more'),
+            ),
+          ),
+      ],
     );
   }
 }

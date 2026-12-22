@@ -289,6 +289,16 @@ query (\$id: Int) {
       episode
       airingAt
     }
+    streamingEpisodes {
+      title
+      thumbnail
+    }
+    airingSchedule {
+      nodes {
+        episode
+        airingAt
+      }
+    }
     rankings {
       rank
       type
@@ -457,6 +467,12 @@ query (\$id: Int) {
     final AiringScheduleInfo? nextAiring = _parseNextAiring(
       _asMap(media['nextAiringEpisode']),
     );
+    final List<EpisodeInfo> episodes = resolvedDomain == MediaDomain.anime
+        ? _parseEpisodes(
+            streamingEpisodes: media['streamingEpisodes'],
+            airingSchedule: _asMap(media['airingSchedule']),
+          )
+        : const [];
     final List<MediaRanking> rankings = _parseRankings(media['rankings']);
     final Map<String, int> statusCounts = _parseStatusCounts(
       _asMap(media['stats']),
@@ -519,6 +535,7 @@ query (\$id: Int) {
       relations: relations,
       recommendations: recommendations,
       externalLinks: externalLinks,
+      episodes: episodes,
       trailerUrl: trailerUrl,
       nextAiring: nextAiring,
       externalIds: externalIds,
@@ -727,6 +744,120 @@ query (\$id: Int) {
         isUtc: true,
       ),
     );
+  }
+
+  List<EpisodeInfo> _parseEpisodes({
+    required dynamic streamingEpisodes,
+    required Map<String, dynamic>? airingSchedule,
+  }) {
+    final Map<int, ({String? title, String? thumbnailUrl})> streamingByNumber =
+        {};
+    final List<({String rawTitle, String? thumbnailUrl})> streamingItems = [];
+    if (streamingEpisodes is List) {
+      for (final dynamic entry in streamingEpisodes) {
+        final Map<String, dynamic>? map = _asMap(entry);
+        if (map == null) {
+          continue;
+        }
+        final String rawTitle = _cleanNullable(map['title']) ?? '';
+        final String? thumbnailUrl = _cleanNullable(map['thumbnail']);
+        if (rawTitle.isEmpty && thumbnailUrl == null) {
+          continue;
+        }
+        streamingItems.add((rawTitle: rawTitle, thumbnailUrl: thumbnailUrl));
+      }
+    }
+
+    for (final item in streamingItems) {
+      final ({int number, String title})? parsed = _parseStreamingEpisodeTitle(
+        item.rawTitle,
+      );
+      if (parsed == null) {
+        continue;
+      }
+      streamingByNumber.putIfAbsent(
+        parsed.number,
+        () => (
+          title: parsed.title.isEmpty ? null : parsed.title,
+          thumbnailUrl: item.thumbnailUrl,
+        ),
+      );
+    }
+
+    final Map<int, DateTime> airDatesByNumber = {};
+    final dynamic scheduleNodes = airingSchedule?['nodes'];
+    if (scheduleNodes is List) {
+      for (final dynamic node in scheduleNodes) {
+        final Map<String, dynamic>? map = _asMap(node);
+        final int? episode = _asInt(map?['episode']);
+        final int? airingAt = _asInt(map?['airingAt']);
+        if (episode == null || episode <= 0 || airingAt == null) {
+          continue;
+        }
+        airDatesByNumber[episode] = DateTime.fromMillisecondsSinceEpoch(
+          airingAt * 1000,
+          isUtc: true,
+        );
+      }
+    }
+
+    final Set<int> numbers = {
+      ...streamingByNumber.keys,
+      ...airDatesByNumber.keys,
+    };
+    if (numbers.isEmpty) {
+      return const [];
+    }
+
+    final DateTime nowUtc = DateTime.now().toUtc();
+    final List<int> sortedNumbers = numbers.toList()..sort();
+    return [
+      for (final int number in sortedNumbers)
+        EpisodeInfo(
+          number: number,
+          title: streamingByNumber[number]?.title ?? 'Episode $number',
+          thumbnailUrl: streamingByNumber[number]?.thumbnailUrl,
+          airDate: airDatesByNumber[number],
+          isAired:
+              airDatesByNumber[number] == null ||
+              !airDatesByNumber[number]!.isAfter(nowUtc),
+        ),
+    ];
+  }
+
+  ({int number, String title})? _parseStreamingEpisodeTitle(String rawTitle) {
+    final String trimmed = rawTitle.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    final RegExp decimalPattern = RegExp(
+      r'^(?:episode|ep\.?)\s*\d+\.\d+(?:\b|[\s:\-\u2013\u2014])',
+      caseSensitive: false,
+    );
+    if (decimalPattern.hasMatch(trimmed)) {
+      return null;
+    }
+    final RegExp prefixed = RegExp(
+      r'^(?:episode|ep\.?)\s*(\d+)(?:\s*[-:\u2013\u2014]\s*(.*))?$',
+      caseSensitive: false,
+    );
+    final RegExpMatch? prefixedMatch = prefixed.firstMatch(trimmed);
+    if (prefixedMatch != null) {
+      final int? number = int.tryParse(prefixedMatch.group(1) ?? '');
+      if (number != null && number > 0) {
+        final String title = (prefixedMatch.group(2) ?? '').trim();
+        return (number: number, title: title);
+      }
+    }
+    final RegExp bareNumber = RegExp(r'^(\d+)\s*[.:\-\u2013\u2014]\s*(.+)$');
+    final RegExpMatch? bareMatch = bareNumber.firstMatch(trimmed);
+    if (bareMatch != null) {
+      final int? number = int.tryParse(bareMatch.group(1) ?? '');
+      if (number != null && number > 0) {
+        return (number: number, title: (bareMatch.group(2) ?? '').trim());
+      }
+    }
+    return null;
   }
 
   List<MediaRanking> _parseRankings(dynamic raw) {

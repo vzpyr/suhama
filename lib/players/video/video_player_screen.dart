@@ -29,12 +29,16 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
     required this.episodes,
     this.initialEpisodeIndex = 0,
     this.initialSourceIndex = 0,
+    this.initialPosition,
+    this.onProgressChanged,
   });
 
   final String title;
   final List<PlayerEpisodeItem> episodes;
   final int initialEpisodeIndex;
   final int initialSourceIndex;
+  final Duration? initialPosition;
+  final void Function(Duration position, Duration duration)? onProgressChanged;
 
   @override
   ConsumerState<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
@@ -58,6 +62,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   Timer? _hideTimer;
   Timer? _seekFeedbackTimer;
   Timer? _gestureHudTimer;
+  Timer? _progressTimer;
+  Duration? _pendingResumePosition;
 
   int _seekFeedbackSeconds = 0;
   bool _seekFeedbackRight = true;
@@ -119,10 +125,37 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       ),
     );
 
+    final Duration? initialPosition = widget.initialPosition;
+    if (initialPosition != null && initialPosition > Duration.zero) {
+      _pendingResumePosition = initialPosition;
+      _position = initialPosition;
+    }
+
     _enterFullscreen();
     VolumeController.instance.showSystemUI = false;
     _attachStreams();
+    _scheduleProgressSave();
     Future.microtask(_bootPlayback);
+  }
+
+  void _scheduleProgressSave() {
+    _progressTimer?.cancel();
+    _progressTimer = Timer(const Duration(seconds: 5), () {
+      if (!mounted) {
+        return;
+      }
+      if (_isPlaying && !_isSeeking) {
+        _emitProgress();
+      }
+      _scheduleProgressSave();
+    });
+  }
+
+  void _emitProgress() {
+    if (_pendingResumePosition != null) {
+      return;
+    }
+    widget.onProgressChanged?.call(_position, _duration);
   }
 
   Future<void> _enterFullscreen() async {
@@ -148,6 +181,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           _scheduleAutoHide();
         } else {
           _hideTimer?.cancel();
+          _emitProgress();
         }
       }),
     );
@@ -160,6 +194,12 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _subscriptions.add(
       _player.stream.position.listen((position) {
         if (!mounted || _isSeeking) return;
+        if (_pendingResumePosition != null) {
+          if (position <= Duration.zero) {
+            return;
+          }
+          _pendingResumePosition = null;
+        }
         setState(() {
           _position = position;
           if (_isPlaying && _errorMessage != null) {
@@ -220,7 +260,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       await Anime4kShaderManager.instance.apply(_player, settings.anime4k);
     }
     if (_sources.isNotEmpty) {
-      await _openSource(_sourceIndex);
+      await _openSource(_sourceIndex, startAt: widget.initialPosition);
     }
     _scheduleAutoHide();
   }
@@ -284,6 +324,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   Future<void> _switchEpisode(int newIndex) async {
     if (newIndex < 0 || newIndex >= widget.episodes.length) return;
+    _pendingResumePosition = null;
     setState(() {
       _episodeIndex = newIndex;
       _sources = List<StreamOption>.from(_currentEpisode.sources);
@@ -293,6 +334,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _duration = Duration.zero;
       _activePanel = _ActivePanel.none;
     });
+    _emitProgress();
     if (_sources.isNotEmpty) {
       await _openSource(0);
     }
@@ -403,6 +445,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     final Duration delta = Duration(seconds: isRight ? seconds : -seconds);
     final Duration target = _clampDuration(_position + delta);
     await _player.seek(target);
+    _pendingResumePosition = null;
     HapticFeedback.selectionClick();
     _seekFeedbackTimer?.cancel();
     setState(() {
@@ -411,6 +454,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _seekFeedbackSeconds =
           (_seekFeedbackRight == isRight ? _seekFeedbackSeconds : 0) + seconds;
     });
+    _emitProgress();
     _seekFeedbackTimer = Timer(const Duration(milliseconds: 750), () {
       if (mounted) {
         setState(() => _seekFeedbackSeconds = 0);
@@ -500,9 +544,11 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   @override
   void dispose() {
+    _emitProgress();
     _hideTimer?.cancel();
     _seekFeedbackTimer?.cancel();
     _gestureHudTimer?.cancel();
+    _progressTimer?.cancel();
     for (final StreamSubscription<dynamic> sub in _subscriptions) {
       sub.cancel();
     }
@@ -907,10 +953,12 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                               );
                               await _player.seek(target);
                               if (!mounted) return;
+                              _pendingResumePosition = null;
                               setState(() {
                                 _isSeeking = false;
                                 _position = target;
                               });
+                              _emitProgress();
                               _scheduleAutoHide();
                             },
                           ),

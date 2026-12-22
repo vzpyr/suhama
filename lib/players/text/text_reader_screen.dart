@@ -18,12 +18,16 @@ class TextReaderScreen extends ConsumerStatefulWidget {
     required this.chapterLabel,
     this.sources = const [],
     this.initialSourceIndex = 0,
+    this.initialPageIndex = 0,
+    this.onProgressChanged,
   });
 
   final String title;
   final String chapterLabel;
   final List<ReaderTextSource> sources;
   final int initialSourceIndex;
+  final int initialPageIndex;
+  final void Function(int pageIndex, int pageCount)? onProgressChanged;
 
   @override
   ConsumerState<TextReaderScreen> createState() => _TextReaderScreenState();
@@ -65,14 +69,29 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     _activeSourceIndex = _sources.isEmpty
         ? 0
         : widget.initialSourceIndex.clamp(0, _sources.length - 1);
+    _currentPageIndex = widget.initialPageIndex < 0
+        ? 0
+        : widget.initialPageIndex;
     final TextReaderSettings initialSettings = ref.read(
       textReaderSettingsProvider,
     );
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
   }
 
+  void _emitProgress() {
+    final int pageCount = _layout?.pages.length ?? 0;
+    if (pageCount <= 0) {
+      return;
+    }
+    widget.onProgressChanged?.call(
+      _currentPageIndex.clamp(0, pageCount - 1),
+      pageCount,
+    );
+  }
+
   @override
   void dispose() {
+    _emitProgress();
     WakelockPlus.disable();
     _pageController.dispose();
     _layout?.dispose();
@@ -136,11 +155,19 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
         return;
       }
       final int targetSpread = _spreadIndexForPage(spreads, clamped);
-      final double? current = _pageController.page;
-      if (current == null) {
+      if (!_pageController.position.hasContentDimensions) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _pageController.hasClients) {
+            final int currentRound = _pageController.page?.round() ?? 0;
+            if (currentRound != targetSpread) {
+              _pageController.jumpToPage(targetSpread);
+            }
+          }
+        });
         return;
       }
-      if (current.round() != targetSpread) {
+      final double? current = _pageController.page;
+      if (current == null || current.round() != targetSpread) {
         _pageController.jumpToPage(targetSpread);
       }
     });
@@ -155,6 +182,7 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     setState(() {
       _currentPageIndex = clamped;
     });
+    _emitProgress();
     final int targetSpread = _spreadIndexForPage(spreads, clamped);
     if (_pageController.hasClients) {
       _pageController.jumpToPage(targetSpread);
@@ -314,6 +342,7 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
             setState(() {
               _currentPageIndex = firstPage;
             });
+            _emitProgress();
           }
         },
         itemBuilder: (BuildContext context, int spreadIndex) {
