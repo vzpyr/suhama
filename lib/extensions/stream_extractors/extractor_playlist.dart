@@ -46,6 +46,7 @@ Future<ExtractorResult> extractHls(
   final String base = response.url.isNotEmpty ? response.url : playlistUrl;
   final List<ExtractorTrack> tracks = List<ExtractorTrack>.from(subtitles);
   final List<String> lines = master.split(RegExp(r'\r?\n'));
+  bool hasSeparateAudio = false;
   for (final String rawLine in lines) {
     final String line = rawLine.trim();
     if (!line.startsWith('#EXT-X-MEDIA:')) {
@@ -54,10 +55,15 @@ Future<ExtractorResult> extractHls(
     final Map<String, String> attrs = _playlistAttributes(
       line.substring('#EXT-X-MEDIA:'.length),
     );
-    if (attrs['TYPE'] != 'SUBTITLES') {
+    final String? type = attrs['TYPE']?.toUpperCase();
+    final String? uri = attrs['URI'];
+    if (type == 'AUDIO' && uri != null && uri.isNotEmpty) {
+      hasSeparateAudio = true;
       continue;
     }
-    final String? uri = attrs['URI'];
+    if (type != 'SUBTITLES') {
+      continue;
+    }
     if (uri == null || uri.isEmpty) {
       continue;
     }
@@ -105,6 +111,26 @@ Future<ExtractorResult> extractHls(
         quality: quality == 'Video' ? null : quality,
         headers: videoHeaders,
       ),
+    );
+  }
+  if (hasSeparateAudio) {
+    final String? singleQuality = sources.length == 1
+        ? sources.first.quality
+        : null;
+    final String label = sources.length == 1
+        ? sources.first.label
+        : labelFor('Auto');
+    return ExtractorResult(
+      sources: [
+        ExtractorSource(
+          url: playlistUrl,
+          label: label,
+          hoster: hoster,
+          quality: singleQuality,
+          headers: masterHeaders,
+        ),
+      ],
+      subtitles: tracks,
     );
   }
   if (sources.isEmpty) {

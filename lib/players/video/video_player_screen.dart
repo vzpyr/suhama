@@ -74,6 +74,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   Tracks _tracks = const Tracks();
   Track _track = const Track();
   String? _errorMessage;
+  int _openToken = 0;
 
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
@@ -224,24 +225,35 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   Future<void> _openSource(int index, {Duration? startAt}) async {
     if (index < 0 || index >= _sources.length) return;
+    final int token = ++_openToken;
     final StreamOption source = _sources[index];
+    final Duration? resume = startAt != null && startAt > Duration.zero
+        ? startAt
+        : null;
     setState(() {
       _sourceIndex = index;
       _errorMessage = null;
       _isBuffering = true;
+      _buffer = Duration.zero;
+      _duration = Duration.zero;
+      _tracks = const Tracks();
+      _track = const Track();
     });
     try {
+      await _player.stop();
+      if (!mounted || token != _openToken) return;
       await _player.open(
         Media(
           source.url,
           httpHeaders: source.headers.isEmpty ? null : source.headers,
-          start: startAt,
+          start: resume,
         ),
       );
+      if (!mounted || token != _openToken) return;
       final PlayerSettings settings = ref.read(playerSettingsProvider);
       await _player.setRate(settings.playbackSpeed);
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || token != _openToken) return;
       setState(() {
         _errorMessage = 'Could not play video: $error';
         _isBuffering = false;

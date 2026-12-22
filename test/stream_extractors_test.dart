@@ -96,6 +96,39 @@ https://cdn.example/1080.m3u8
       );
     });
 
+    test(
+      'keeps master playlist when hls defines separate audio track',
+      () async {
+        final HttpServer server = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        addTearDown(server.close);
+        server.listen((HttpRequest request) {
+          if (request.uri.path == '/master.m3u8') {
+            request.response.write('''
+#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="default",DEFAULT=YES,URI="index-a1.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=3000,RESOLUTION=1280x720,AUDIO="audio0"
+index-v1.m3u8
+''');
+          }
+          request.response.close();
+        });
+        final String masterUrl = 'http://127.0.0.1:${server.port}/master.m3u8';
+        final ExtractorNetwork network = ExtractorNetwork(Dio(), CookieJar());
+        final ExtractorResult result = await extractHls(
+          network,
+          masterUrl,
+          hoster: 'VOE',
+          labelFor: (String quality) => 'VOE:$quality',
+        );
+        expect(result.sources.single.url, masterUrl);
+        expect(result.sources.single.label, 'VOE:720p');
+        expect(result.sources.single.quality, '720p');
+      },
+    );
+
     test('parses dash mpd video representations', () async {
       final HttpServer server = await HttpServer.bind(
         InternetAddress.loopbackIPv4,
