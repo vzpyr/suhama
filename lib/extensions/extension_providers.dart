@@ -8,6 +8,7 @@ import 'extension_models.dart';
 import 'extension_runtime.dart';
 import 'extension_service.dart';
 import 'extension_storage.dart';
+import 'mangayomi_translator.dart';
 
 final extensionStorageProvider = FutureProvider<ExtensionStorage>((ref) async {
   final Directory support = await getApplicationSupportDirectory();
@@ -54,6 +55,50 @@ class InstalledExtensionsNotifier extends AsyncNotifier<List<ExtensionRecord>> {
         fileName: fileName,
         bytes: bytes,
       );
+      state = AsyncData(await _loadInstalled());
+      return result;
+    } catch (error) {
+      if (error is ExtensionException) {
+        rethrow;
+      }
+      throw ExtensionException(cleanExtensionError(error));
+    }
+  }
+
+  Future<MangayomiInspectionResult> inspectMangayomi({
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
+    try {
+      final ExtensionService service = await ref.read(
+        extensionServiceProvider.future,
+      );
+      return await service.inspectMangayomi(fileName: fileName, bytes: bytes);
+    } catch (error) {
+      if (error is ExtensionException) {
+        rethrow;
+      }
+      throw ExtensionException(cleanExtensionError(error));
+    }
+  }
+
+  Future<ExtensionImportResult> importMangayomiExtension({
+    required String fileName,
+    required Uint8List bytes,
+    int sourceIndex = 0,
+    MangayomiInspectionResult? inspection,
+  }) async {
+    try {
+      final ExtensionService service = await ref.read(
+        extensionServiceProvider.future,
+      );
+      final ExtensionImportResult result = await service
+          .importMangayomiExtension(
+            fileName: fileName,
+            bytes: bytes,
+            sourceIndex: sourceIndex,
+            inspection: inspection,
+          );
       state = AsyncData(await _loadInstalled());
       return result;
     } catch (error) {

@@ -5,6 +5,7 @@ import 'extension_models.dart';
 import 'extension_runtime.dart';
 import 'extension_storage.dart';
 import 'extension_validation.dart';
+import 'mangayomi_translator.dart';
 
 class ExtensionImportResult {
   const ExtensionImportResult({required this.record, required this.updated});
@@ -14,28 +15,52 @@ class ExtensionImportResult {
 }
 
 class ExtensionService {
-  const ExtensionService({required this.storage, required this.runtime});
+  const ExtensionService({
+    required this.storage,
+    required this.runtime,
+    this.translator = const MangayomiTranslator(),
+  });
 
   final ExtensionStorage storage;
   final ExtensionRuntime runtime;
+  final MangayomiTranslator translator;
+
+  Future<MangayomiInspectionResult> inspectMangayomi({
+    required String fileName,
+    required Uint8List bytes,
+  }) {
+    return _guard(() async {
+      final String source = _decodeSourceFile(fileName: fileName, bytes: bytes);
+      return translator.inspect(source);
+    });
+  }
+
+  Future<ExtensionImportResult> importMangayomiExtension({
+    required String fileName,
+    required Uint8List bytes,
+    int sourceIndex = 0,
+    MangayomiInspectionResult? inspection,
+  }) {
+    return _guard(() async {
+      final String source = _decodeSourceFile(fileName: fileName, bytes: bytes);
+      final MangayomiTranslationResult translated = await translator.translate(
+        source,
+        sourceIndex: sourceIndex,
+        inspection: inspection,
+      );
+      return importExtension(
+        fileName: translated.suggestedFileName,
+        bytes: Uint8List.fromList(utf8.encode(translated.source)),
+      );
+    });
+  }
 
   Future<ExtensionImportResult> importExtension({
     required String fileName,
     required Uint8List bytes,
   }) {
     return _guard(() async {
-      if (!fileName.trim().toLowerCase().endsWith('.js')) {
-        throw const ExtensionException('file must have a .js extension');
-      }
-      String source;
-      try {
-        source = utf8.decode(bytes, allowMalformed: false);
-      } on FormatException {
-        throw const ExtensionException('file is not valid UTF-8');
-      }
-      if (source.trim().isEmpty) {
-        throw const ExtensionException('file is empty');
-      }
+      final String source = _decodeSourceFile(fileName: fileName, bytes: bytes);
       final Object? descriptor = await runtime.inspectSource(source);
       final ExtensionMetadata metadata = validateExtensionInspection(
         descriptor,
@@ -51,6 +76,25 @@ class ExtensionService {
       await storage.save(record, source);
       return ExtensionImportResult(record: record, updated: existing != null);
     });
+  }
+
+  String _decodeSourceFile({
+    required String fileName,
+    required Uint8List bytes,
+  }) {
+    if (!fileName.trim().toLowerCase().endsWith('.js')) {
+      throw const ExtensionException('file must have a .js extension');
+    }
+    String source;
+    try {
+      source = utf8.decode(bytes, allowMalformed: false);
+    } on FormatException {
+      throw const ExtensionException('file is not valid UTF-8');
+    }
+    if (source.trim().isEmpty) {
+      throw const ExtensionException('file is empty');
+    }
+    return source;
   }
 
   Future<void> deleteExtension(ExtensionRecord record) {
