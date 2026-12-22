@@ -229,6 +229,7 @@ class ColorAndThemeScreen extends ConsumerWidget {
                   for (final DynamicSchemeVariant variant
                       in DynamicSchemeVariant.values)
                     ListTile(
+                      selected: variant == current,
                       leading: Icon(
                         variant == current
                             ? Icons.radio_button_checked_rounded

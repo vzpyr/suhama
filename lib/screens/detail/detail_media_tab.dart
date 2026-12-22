@@ -1074,16 +1074,17 @@ class _EpisodeCard extends StatelessWidget {
                           ),
                         ),
                         if (description.length > 110) ...[
-                          const SizedBox(height: 2),
-                          GestureDetector(
-                            onTap: onToggleExpand,
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 4),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: onToggleExpand,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                              ),
                               child: Text(
                                 isExpanded ? 'Show less' : 'Show more',
-                                style: text.labelMedium?.copyWith(
-                                  color: scheme.primary,
-                                ),
                               ),
                             ),
                           ),

@@ -216,7 +216,6 @@ class _AnimatedBottomNavBar extends StatelessWidget {
                           child: Semantics(
                             button: true,
                             selected: i == safeIndex,
-                            label: destinations[i].label,
                             child: Material(
                               type: MaterialType.transparency,
                               child: InkWell(

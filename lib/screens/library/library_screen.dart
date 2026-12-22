@@ -180,7 +180,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                           ),
                       ],
                       child: Container(
-                        height: 40,
+                        height: SuhamaSizes.controlHeight,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerHigh,
@@ -457,7 +457,7 @@ class _ViewModeSwitcher extends StatelessWidget {
       borderRadius: SuhamaRadii.md,
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.symmetric(horizontal: SuhamaSpacing.xs),
         child: Stack(
           children: [
             AnimatedPositioned(
@@ -466,9 +466,12 @@ class _ViewModeSwitcher extends StatelessWidget {
               left:
                   LibraryViewMode.values.indexOf(selected) *
                   SuhamaSizes.switcherSegmentWidth,
-              top: 0,
+              top:
+                  (SuhamaSizes.switcherSegmentHeight -
+                      SuhamaSizes.switcherIndicatorHeight) /
+                  2,
               width: SuhamaSizes.switcherSegmentWidth,
-              height: SuhamaSizes.switcherSegmentHeight,
+              height: SuhamaSizes.switcherIndicatorHeight,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: scheme.secondaryContainer,
@@ -482,22 +485,29 @@ class _ViewModeSwitcher extends StatelessWidget {
                 for (final LibraryViewMode mode in LibraryViewMode.values)
                   Tooltip(
                     message: mode.tooltip,
-                    child: InkWell(
-                      borderRadius: SuhamaRadii.sm,
-                      onTap: () {
-                        if (mode != selected) {
-                          onChanged(mode);
-                        }
-                      },
-                      child: SizedBox(
-                        width: SuhamaSizes.switcherSegmentWidth,
-                        height: SuhamaSizes.switcherSegmentHeight,
-                        child: Icon(
-                          _iconFor(mode),
-                          size: SuhamaSizes.switcherIcon,
-                          color: mode == selected
-                              ? scheme.onSecondaryContainer
-                              : scheme.onSurfaceVariant,
+                    child: Semantics(
+                      button: true,
+                      selected: mode == selected,
+                      label: mode.tooltip,
+                      excludeSemantics: true,
+                      onTap: mode == selected ? null : () => onChanged(mode),
+                      child: InkWell(
+                        borderRadius: SuhamaRadii.sm,
+                        onTap: () {
+                          if (mode != selected) {
+                            onChanged(mode);
+                          }
+                        },
+                        child: SizedBox(
+                          width: SuhamaSizes.switcherSegmentWidth,
+                          height: SuhamaSizes.switcherSegmentHeight,
+                          child: Icon(
+                            _iconFor(mode),
+                            size: SuhamaSizes.switcherIcon,
+                            color: mode == selected
+                                ? scheme.onSecondaryContainer
+                                : scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),

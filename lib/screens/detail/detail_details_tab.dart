@@ -99,7 +99,6 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                         },
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
-                          visualDensity: VisualDensity.compact,
                         ),
                         child: Text(
                           _synopsisExpanded ? 'Show less' : 'Show more',

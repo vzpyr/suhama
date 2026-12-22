@@ -784,25 +784,38 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                 if (_isBuffering)
                   const SizedBox(width: 72, height: 72)
                 else
-                  Material(
-                    color: SuhamaColors.onMedia.withValues(alpha: 0.18),
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
+                  Tooltip(
+                    message: _isPlaying ? 'Pause' : 'Play',
+                    child: Semantics(
+                      button: true,
+                      label: _isPlaying ? 'Pause' : 'Play',
+                      excludeSemantics: true,
                       onTap: () async {
                         HapticFeedback.selectionClick();
                         await _player.playOrPause();
                         _scheduleAutoHide();
                       },
-                      child: SizedBox(
-                        width: 72,
-                        height: 72,
-                        child: Icon(
-                          _isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          size: 42,
-                          color: SuhamaColors.onMedia,
+                      child: Material(
+                        color: SuhamaColors.onMedia.withValues(alpha: 0.18),
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () async {
+                            HapticFeedback.selectionClick();
+                            await _player.playOrPause();
+                            _scheduleAutoHide();
+                          },
+                          child: SizedBox(
+                            width: 72,
+                            height: 72,
+                            child: Icon(
+                              _isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 42,
+                              color: SuhamaColors.onMedia,
+                            ),
+                          ),
                         ),
                       ),
                     ),

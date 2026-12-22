@@ -105,7 +105,6 @@ class _SuhamaSearchFieldState extends State<SuhamaSearchField> {
           if (widget.controller.text.isNotEmpty)
             IconButton(
               tooltip: 'Clear search',
-              visualDensity: VisualDensity.compact,
               onPressed: widget.onClear,
               icon: const Icon(Icons.close_rounded),
             ),

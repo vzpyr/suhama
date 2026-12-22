@@ -153,7 +153,6 @@ class PlayerSettingsPanel extends StatelessWidget {
                 TextButton(
                   onPressed: () => onSpeedChanged(1.0),
                   style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                   child: const Text('Reset'),

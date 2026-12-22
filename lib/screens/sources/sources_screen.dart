@@ -326,7 +326,6 @@ class _ExtensionCard extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: 'Delete extension',
-                        visualDensity: VisualDensity.compact,
                         onPressed: onDelete,
                         icon: const Icon(Icons.delete_outline_rounded),
                       ),

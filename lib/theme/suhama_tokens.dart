@@ -47,8 +47,9 @@ abstract final class SuhamaSizes {
   static const double navIcon = 24;
   static const double navLabel = 12;
   static const double rowVerticalPadding = 14;
+  static const double controlHeight = 48;
   static const double switcherSegmentWidth = 48;
-  static const double switcherSegmentHeight = 48;
+  static const double switcherSegmentHeight = controlHeight;
   static const double switcherIndicatorHeight = 40;
   static const double switcherIcon = 20;
   static const double heroHeight = 360;
