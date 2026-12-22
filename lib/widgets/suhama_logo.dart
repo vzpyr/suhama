@@ -13,7 +13,9 @@ class SuhamaLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget glyph = SizedBox.square(
       dimension: size,
-      child: const CustomPaint(painter: _SuhamaLogoPainter()),
+      child: const CustomPaint(
+        painter: _SuhamaLogoPainter(color: SuhamaLogoColors.foreground),
+      ),
     );
     return Material(
       color: SuhamaLogoColors.background,
@@ -44,7 +46,7 @@ class SuhamaLogoPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Material(
-      color: SuhamaLogoColors.background,
+      color: scheme.surfaceContainerHigh,
       shape: RoundedRectangleBorder(
         borderRadius: SuhamaRadii.pill,
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
@@ -53,14 +55,18 @@ class SuhamaLogoPill extends StatelessWidget {
       child: SizedBox(
         width: width,
         height: height,
-        child: const CustomPaint(painter: _SuhamaLogoPainter()),
+        child: CustomPaint(
+          painter: _SuhamaLogoPainter(color: scheme.onSurface),
+        ),
       ),
     );
   }
 }
 
 class _SuhamaLogoPainter extends CustomPainter {
-  const _SuhamaLogoPainter();
+  const _SuhamaLogoPainter({required this.color});
+
+  final Color color;
 
   static const String _leftPath =
       'M37.35 65.84 34.76 63.68Q35.66 62.7 36.29 61.65Q36.91 60.59 37.3 59.29Q37.69 57.98 37.86 56.24Q38.04 54.5 38.04 52.16V42.52H41.24V53.49Q41.24 56.41 40.82 58.66Q40.39 60.92 39.54 62.67Q38.69 64.41 37.35 65.84ZM31.86 65.66 29.13 64Q30 62.28 30.79 60.18Q31.58 58.09 32.13 55.99L34.94 57.09Q34.59 58.58 34.1 60.11Q33.6 61.64 33.03 63.06Q32.46 64.48 31.86 65.66ZM33.29 54.37Q32.29 53.37 31.15 52.37Q30.01 51.36 28.75 50.35L30.69 48.12Q31.96 49.09 33.11 50.08Q34.27 51.07 35.27 52.06ZM36.43 57.25 33.93 56.62Q34.48 54.54 34.88 52.41Q35.27 50.29 35.52 48.13L37.99 48.49Q37.77 50.88 37.37 53.08Q36.98 55.28 36.43 57.25ZM33.64 47.97Q32.74 47.06 31.69 46.14Q30.63 45.22 29.49 44.3L31.44 42.16Q32.59 43.05 33.65 43.96Q34.71 44.87 35.61 45.75ZM42.56 56.76Q42.31 55.61 41.96 54.21Q41.61 52.81 41.22 51.41Q40.83 50.01 40.46 48.88L42.7 48.04Q43.07 49.17 43.46 50.57Q43.85 51.97 44.2 53.37Q44.55 54.77 44.8 55.92ZM44.01 64.07V43.24H47.2V64.07ZM48.51 56.76Q48.26 55.61 47.91 54.21Q47.56 52.81 47.17 51.41Q46.78 50.01 46.41 48.88L48.65 48.04Q49.02 49.17 49.41 50.57Q49.8 51.97 50.15 53.37Q50.5 54.77 50.75 55.92ZM49.97 65.58V42.52H53.25V65.58Z';
@@ -69,23 +75,24 @@ class _SuhamaLogoPainter extends CustomPainter {
 
   static final Path _left = parseSvgPathData(_leftPath);
   static final Path _right = parseSvgPathData(_rightPath);
-  static final Paint _paint = Paint()
-    ..color = SuhamaLogoColors.foreground
-    ..style = PaintingStyle.fill
-    ..isAntiAlias = true;
 
   @override
   void paint(Canvas canvas, Size size) {
     final double scale = size.width / 72;
+    final Paint paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(scale);
     canvas.translate(-54, -54);
-    canvas.drawPath(_left, _paint);
-    canvas.drawPath(_right, _paint);
+    canvas.drawPath(_left, paint);
+    canvas.drawPath(_right, paint);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _SuhamaLogoPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SuhamaLogoPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
