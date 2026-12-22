@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
@@ -42,8 +43,11 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen>
     with SingleTickerProviderStateMixin {
+  static const String _sourcePrefKey = 'library_source';
+
   late final TabController _tabController;
   LibrarySource _source = LibrarySource.local;
+  bool _sourceChosen = false;
   MediaDomain _domain = MediaDomain.anime;
   LibraryTrackingStatus? _statusFilter;
   LibrarySort _sort = LibrarySort.updated;
@@ -62,6 +66,28 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       length: MediaDomain.values.length,
       vsync: this,
     );
+    _loadSavedSource();
+  }
+
+  Future<void> _loadSavedSource() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String? saved = prefs.getString(_sourcePrefKey);
+    if (!mounted || _sourceChosen || saved == null) {
+      return;
+    }
+    for (final LibrarySource source in LibrarySource.values) {
+      if (source.name == saved && source != _source) {
+        setState(() {
+          _source = source;
+        });
+        return;
+      }
+    }
+  }
+
+  Future<void> _saveSource(LibrarySource source) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_sourcePrefKey, source.name);
   }
 
   @override
@@ -136,10 +162,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     return;
                   }
                   HapticFeedback.selectionClick();
+                  _sourceChosen = true;
                   setState(() {
                     _slideDirection = next == LibrarySource.remote ? 1 : -1;
                     _source = next;
                   });
+                  _saveSource(next);
                 },
               ),
             ),
