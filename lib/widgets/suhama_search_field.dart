@@ -94,11 +94,19 @@ class _SuhamaSearchFieldState extends State<SuhamaSearchField> {
               textInputAction: TextInputAction.search,
               onChanged: widget.onChanged,
               onSubmitted: widget.onSubmitted,
-              decoration: InputDecoration.collapsed(
+              decoration: InputDecoration(
                 hintText: widget.hintText,
                 hintStyle: theme.textTheme.bodyLarge?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                isCollapsed: true,
+                contentPadding: EdgeInsets.zero,
               ),
             ),
           ),
