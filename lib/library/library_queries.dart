@@ -1,5 +1,27 @@
 import '../core/enums.dart';
+import '../tracker/anilist_tracker_models.dart';
 import 'library_models.dart';
+
+enum LibrarySource {
+  local,
+  remote;
+
+  String get label => switch (this) {
+    LibrarySource.local => 'Local',
+    LibrarySource.remote => 'Remote',
+  };
+}
+
+LibraryTrackingStatus libraryStatusFromAniList(AniListListStatus status) {
+  return switch (status) {
+    AniListListStatus.planning => LibraryTrackingStatus.planned,
+    AniListListStatus.current => LibraryTrackingStatus.inProgress,
+    AniListListStatus.paused => LibraryTrackingStatus.paused,
+    AniListListStatus.completed => LibraryTrackingStatus.completed,
+    AniListListStatus.dropped => LibraryTrackingStatus.dropped,
+    AniListListStatus.repeating => LibraryTrackingStatus.repeating,
+  };
+}
 
 enum LibrarySort {
   updated,
@@ -139,6 +161,127 @@ int _compareNullableInt(int? a, int? b, {required bool descending}) {
     return 1;
   }
   if (b == null) {
+    return -1;
+  }
+  return descending ? b.compareTo(a) : a.compareTo(b);
+}
+
+List<AniListCollectionItem> queryRemoteCollectionItems(
+  Iterable<AniListCollectionItem> items, {
+  required MediaDomain domain,
+  LibraryTrackingStatus? status,
+  LibrarySort sort = LibrarySort.updated,
+}) {
+  final List<AniListCollectionItem> results = [
+    for (final AniListCollectionItem item in items)
+      if (item.summary.domain == domain &&
+          (status == null ||
+              libraryStatusFromAniList(item.entry.status) == status))
+        item,
+  ];
+  results.sort(
+    (AniListCollectionItem a, AniListCollectionItem b) =>
+        _compareRemoteItems(a, b, sort),
+  );
+  return results;
+}
+
+Map<LibraryTrackingStatus, List<AniListCollectionItem>>
+groupRemoteItemsByStatus(Iterable<AniListCollectionItem> items) {
+  final Map<LibraryTrackingStatus, List<AniListCollectionItem>> grouped = {
+    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+      status: <AniListCollectionItem>[],
+  };
+  for (final AniListCollectionItem item in items) {
+    grouped[libraryStatusFromAniList(item.entry.status)]!.add(item);
+  }
+  return {
+    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+      if (grouped[status]!.isNotEmpty) status: grouped[status]!,
+  };
+}
+
+int _compareRemoteItems(
+  AniListCollectionItem a,
+  AniListCollectionItem b,
+  LibrarySort sort,
+) {
+  final int primary = switch (sort) {
+    LibrarySort.updated => _compareNullableDateTime(
+      a.entry.updatedAt,
+      b.entry.updatedAt,
+    ),
+    LibrarySort.added => _compareNullableDateTime(
+      a.entry.createdAt,
+      b.entry.createdAt,
+    ),
+    LibrarySort.started => _compareNullableInt(
+      a.entry.startedAt.sortKey,
+      b.entry.startedAt.sortKey,
+      descending: true,
+    ),
+    LibrarySort.completed => _compareNullableInt(
+      a.entry.completedAt.sortKey,
+      b.entry.completedAt.sortKey,
+      descending: true,
+    ),
+    LibrarySort.titleAsc => _compareRawTitles(a.summary.title, b.summary.title),
+    LibrarySort.titleDesc => _compareRawTitles(
+      b.summary.title,
+      a.summary.title,
+    ),
+    LibrarySort.ratingHigh => _compareNullableScore(
+      a.entry.score,
+      b.entry.score,
+      descending: true,
+    ),
+    LibrarySort.ratingLow => _compareNullableScore(
+      a.entry.score,
+      b.entry.score,
+      descending: false,
+    ),
+  };
+  if (primary != 0) {
+    return primary;
+  }
+  final int titleCompare = _compareRawTitles(a.summary.title, b.summary.title);
+  if (titleCompare != 0) {
+    return titleCompare;
+  }
+  return a.entry.mediaId.compareTo(b.entry.mediaId);
+}
+
+int _compareRawTitles(String a, String b) {
+  final int compare = a.toLowerCase().compareTo(b.toLowerCase());
+  if (compare != 0) {
+    return compare;
+  }
+  return a.compareTo(b);
+}
+
+int _compareNullableDateTime(DateTime? a, DateTime? b) {
+  if (a == null && b == null) {
+    return 0;
+  }
+  if (a == null) {
+    return 1;
+  }
+  if (b == null) {
+    return -1;
+  }
+  return b.compareTo(a);
+}
+
+int _compareNullableScore(double a, double b, {required bool descending}) {
+  final bool aEmpty = a <= 0;
+  final bool bEmpty = b <= 0;
+  if (aEmpty && bEmpty) {
+    return 0;
+  }
+  if (aEmpty) {
+    return 1;
+  }
+  if (bEmpty) {
     return -1;
   }
   return descending ? b.compareTo(a) : a.compareTo(b);

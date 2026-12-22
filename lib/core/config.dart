@@ -5,12 +5,12 @@ abstract final class AppConfig {
   static const String packageId = 'me.suhama';
   static const String userAgent = 'suhama/0.1.0';
 
-  static const String simklClientId = String.fromEnvironment(
-    'SIMKL_CLIENT_ID',
-    defaultValue:
-        '08eab29ed7846b2797fbe05ffb770ce957e1fa4c1e5e2fa0d9d795dad030f104',
-  );
+  static const String simklClientId =
+      '08eab29ed7846b2797fbe05ffb770ce957e1fa4c1e5e2fa0d9d795dad030f104';
   static const String simklApiBase = 'https://api.simkl.com';
   static const String simklDataBase = 'https://data.simkl.in';
+  static const String anilistClientId = '25089';
   static const String anilistEndpoint = 'https://graphql.anilist.co';
+  static const String anilistOAuthUrl =
+      'https://anilist.co/api/v2/oauth/authorize?client_id=$anilistClientId&response_type=token';
 }

@@ -12,6 +12,8 @@ import '../../history/history_providers.dart';
 import '../../library/library_entry_sheet.dart';
 import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
+import '../../tracker/anilist_entry_sheet.dart';
+import '../../tracker/anilist_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
@@ -84,6 +86,15 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
       }
     }
     final bool isSaved = savedEntry != null;
+    final bool supportsAniList = summary.domain != MediaDomain.tv;
+    final int? anilistMediaId = supportsAniList
+        ? int.tryParse(summary.id)
+        : null;
+    final bool isAniListTracked =
+        anilistMediaId != null &&
+        ref.watch(anilistEntryProvider(anilistMediaId)).value?.entry != null;
+    final int actionCount =
+        (supportsAniList ? 1 : 0) + 1 + (browserUrl != null ? 1 : 0);
 
     return Scaffold(
       body: NestedScrollView(
@@ -107,6 +118,27 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                 ),
               ),
               actions: [
+                if (supportsAniList)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: IconButton(
+                      tooltip: isAniListTracked
+                          ? 'Edit AniList entry'
+                          : 'Track on AniList',
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.surface.withValues(alpha: 0.72),
+                        foregroundColor: scheme.onSurface,
+                      ),
+                      icon: Icon(
+                        isAniListTracked
+                            ? Icons.fact_check_rounded
+                            : Icons.fact_check_outlined,
+                        size: 20,
+                      ),
+                      onPressed: () =>
+                          showAniListEntrySheet(context, summary: summary),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: IconButton(
@@ -157,7 +189,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                     collapseMode: CollapseMode.pin,
                     titlePadding: EdgeInsetsDirectional.only(
                       start: 60,
-                      end: browserUrl != null ? 112 : 60,
+                      end: actionCount * 52.0 + 8,
                       bottom: 16,
                     ),
                     title: Opacity(

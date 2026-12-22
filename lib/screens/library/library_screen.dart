@@ -9,6 +9,9 @@ import '../../core/network.dart';
 import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
 import '../../library/library_queries.dart';
+import '../../tracker/anilist_tracker_client.dart';
+import '../../tracker/anilist_tracker_models.dart';
+import '../../tracker/anilist_tracker_providers.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
@@ -16,6 +19,7 @@ import '../../widgets/state_views.dart';
 import '../../widgets/suhama_tab_header.dart';
 import '../../theme/suhama_tokens.dart';
 import '../detail/detail_screen.dart';
+import '../settings/trackers_screen.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({
@@ -36,11 +40,17 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  LibrarySource _source = LibrarySource.local;
   MediaDomain _domain = MediaDomain.anime;
   LibraryTrackingStatus? _statusFilter;
   LibrarySort _sort = LibrarySort.updated;
   LibraryViewMode _viewMode = LibraryViewMode.grid;
   int _slideDirection = 1;
+
+  bool get _isMangaDomain =>
+      _domain == MediaDomain.manga || _domain == MediaDomain.novels;
+
+  bool get _isRemoteSupported => _domain != MediaDomain.tv;
 
   @override
   void initState() {
@@ -65,6 +75,22 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final AsyncValue<List<LibraryEntry>> libraryAsync = ref.watch(
       libraryProvider,
     );
+    final bool isRemote = _source == LibrarySource.remote;
+    final AsyncValue<AniListAuthState>? authAsync = isRemote
+        ? ref.watch(anilistAuthProvider)
+        : null;
+    final AniListAuthState auth =
+        authAsync?.value ?? AniListAuthState.loggedOut;
+    final bool showRemoteControls =
+        isRemote &&
+        _isRemoteSupported &&
+        auth.isLoggedIn &&
+        auth.viewer != null;
+    final bool showControls = !isRemote || showRemoteControls;
+    final AsyncValue<List<AniListCollectionItem>>? remoteAsync =
+        showRemoteControls
+        ? ref.watch(anilistCollectionProvider(_isMangaDomain))
+        : null;
 
     return RefreshIndicator(
       color: scheme.primary,
@@ -82,6 +108,29 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             onOpenHistory: widget.onOpenHistory,
             onOpenExtensions: widget.onOpenExtensions,
             onOpenSettings: widget.onOpenSettings,
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SuhamaSpacing.lg,
+                SuhamaSpacing.xs,
+                SuhamaSpacing.lg,
+                SuhamaSpacing.sm,
+              ),
+              child: _SourceSwitcher(
+                selected: _source,
+                onChanged: (LibrarySource next) {
+                  if (next == _source) {
+                    return;
+                  }
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _slideDirection = next == LibrarySource.remote ? 1 : -1;
+                    _source = next;
+                  });
+                },
+              ),
+            ),
           ),
           SliverToBoxAdapter(
             child: Padding(
@@ -122,108 +171,110 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               ),
             ),
           ),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 48,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
+          if (showControls) ...[
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 48,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  itemCount: LibraryTrackingStatus.values.length + 1,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (BuildContext context, int index) {
+                    final LibraryTrackingStatus? status = index == 0
+                        ? null
+                        : LibraryTrackingStatus.values[index - 1];
+                    final bool selected = status == _statusFilter;
+                    final String label = status == null
+                        ? 'All'
+                        : status.labelFor(_domain);
+                    return ChoiceChip(
+                      label: Text(label),
+                      selected: selected,
+                      showCheckmark: false,
+                      chipAnimationStyle: SuhamaMotion.instant,
+                      onSelected: (_) {
+                        if (selected) {
+                          return;
+                        }
+                        HapticFeedback.selectionClick();
+                        setState(() => _statusFilter = status);
+                      },
+                    );
+                  },
                 ),
-                itemCount: LibraryTrackingStatus.values.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (BuildContext context, int index) {
-                  final LibraryTrackingStatus? status = index == 0
-                      ? null
-                      : LibraryTrackingStatus.values[index - 1];
-                  final bool selected = status == _statusFilter;
-                  final String label = status == null
-                      ? 'All'
-                      : status.labelFor(_domain);
-                  return ChoiceChip(
-                    label: Text(label),
-                    selected: selected,
-                    showCheckmark: false,
-                    chipAnimationStyle: SuhamaMotion.instant,
-                    onSelected: (_) {
-                      if (selected) {
-                        return;
-                      }
-                      HapticFeedback.selectionClick();
-                      setState(() => _statusFilter = status);
-                    },
-                  );
-                },
               ),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: PopupMenuButton<LibrarySort>(
-                      initialValue: _sort,
-                      tooltip: '',
-                      onSelected: (LibrarySort sort) {
-                        HapticFeedback.selectionClick();
-                        setState(() => _sort = sort);
-                      },
-                      itemBuilder: (BuildContext context) => [
-                        for (final LibrarySort sort in LibrarySort.values)
-                          PopupMenuItem<LibrarySort>(
-                            value: sort,
-                            child: Text(sort.label),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: PopupMenuButton<LibrarySort>(
+                        initialValue: _sort,
+                        tooltip: '',
+                        onSelected: (LibrarySort sort) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _sort = sort);
+                        },
+                        itemBuilder: (BuildContext context) => [
+                          for (final LibrarySort sort in LibrarySort.values)
+                            PopupMenuItem<LibrarySort>(
+                              value: sort,
+                              child: Text(sort.label),
+                            ),
+                        ],
+                        child: Container(
+                          height: SuhamaSizes.controlHeight,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: SuhamaRadii.md,
                           ),
-                      ],
-                      child: Container(
-                        height: SuhamaSizes.controlHeight,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHigh,
-                          borderRadius: SuhamaRadii.md,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.sort_rounded,
-                              size: 18,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _sort.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelLarge,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.sort_rounded,
+                                size: 18,
+                                color: scheme.onSurfaceVariant,
                               ),
-                            ),
-                            Icon(
-                              Icons.expand_more_rounded,
-                              size: 18,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _sort.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelLarge,
+                                ),
+                              ),
+                              Icon(
+                                Icons.expand_more_rounded,
+                                size: 18,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  _ViewModeSwitcher(
-                    selected: _viewMode,
-                    onChanged: (LibraryViewMode mode) {
-                      HapticFeedback.selectionClick();
-                      setState(() => _viewMode = mode);
-                    },
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    _ViewModeSwitcher(
+                      selected: _viewMode,
+                      onChanged: (LibraryViewMode mode) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _viewMode = mode);
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
           SliverToBoxAdapter(
             child: AnimatedSwitcher(
               duration: SuhamaMotion.slide,
@@ -247,9 +298,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               },
               child: KeyedSubtree(
                 key: ValueKey<String>(
-                  '${_domain.name}|${_statusFilter?.name ?? 'all'}|${_sort.name}|${_viewMode.name}',
+                  '${_source.name}|${_domain.name}|${_statusFilter?.name ?? 'all'}|${_sort.name}|${_viewMode.name}',
                 ),
-                child: _buildContent(context, libraryAsync),
+                child: isRemote
+                    ? _buildRemoteContent(context, authAsync!, remoteAsync)
+                    : _buildContent(context, libraryAsync),
               ),
             ),
           ),
@@ -260,9 +313,40 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   Future<void> _refresh() async {
-    ref.invalidate(libraryProvider);
+    if (_source == LibrarySource.local) {
+      ref.invalidate(libraryProvider);
+      try {
+        await ref.read(libraryProvider.future);
+      } catch (error) {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not refresh: ${describeAppError(error)}'),
+          ),
+        );
+      }
+      return;
+    }
+    if (!_isRemoteSupported) {
+      return;
+    }
+    final AniListAuthState auth =
+        ref.read(anilistAuthProvider).value ?? AniListAuthState.loggedOut;
+    if (!auth.isLoggedIn) {
+      return;
+    }
+    if (auth.viewer == null) {
+      await ref.read(anilistAuthProvider.notifier).refreshViewer();
+      return;
+    }
+    final bool isManga = _isMangaDomain;
+    ref.invalidate(anilistCollectionProvider(isManga));
     try {
-      await ref.read(libraryProvider.future);
+      await ref.read(anilistCollectionProvider(isManga).future);
+    } on AniListAuthException {
+      return;
     } catch (error) {
       if (!mounted) {
         return;
@@ -281,6 +365,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         builder: (_) => DetailScreen(summary: entry.toMediaSummary()),
       ),
     );
+  }
+
+  void _openSummary(MediaSummary summary) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => DetailScreen(summary: summary)),
+    );
+  }
+
+  void _openTrackersSettings() {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const TrackersScreen()));
   }
 
   Widget _stateView(Widget child) {
@@ -339,6 +434,200 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       LibraryViewMode.list => _buildList(entries),
       LibraryViewMode.carousels => _buildCarousels(entries),
     };
+  }
+
+  Widget _buildRemoteContent(
+    BuildContext context,
+    AsyncValue<AniListAuthState> authAsync,
+    AsyncValue<List<AniListCollectionItem>>? remoteAsync,
+  ) {
+    if (!_isRemoteSupported) {
+      return const SizedBox.shrink();
+    }
+    if (authAsync.isLoading && !authAsync.hasValue) {
+      return _stateView(
+        const LoadingStateView(message: 'Loading remote library'),
+      );
+    }
+    final AniListAuthState auth = authAsync.value ?? AniListAuthState.loggedOut;
+    if (!auth.isLoggedIn) {
+      return _stateView(
+        _RemoteAuthPrompt(
+          title: auth.errorMessage ?? 'AniList not connected',
+          message: auth.errorMessage != null
+              ? 'Log in again in settings to view your remote library.'
+              : 'Log in to AniList in settings to view your remote library.',
+          onOpenSettings: _openTrackersSettings,
+        ),
+      );
+    }
+    if (auth.viewer == null) {
+      return _stateView(
+        ErrorStateView(
+          title: 'Could not load AniList account',
+          message: auth.errorMessage ?? 'Network unavailable',
+          onRetry: () => ref.read(anilistAuthProvider.notifier).refreshViewer(),
+        ),
+      );
+    }
+    if (remoteAsync == null ||
+        (remoteAsync.isLoading && !remoteAsync.hasValue)) {
+      return _stateView(
+        const LoadingStateView(message: 'Loading remote library'),
+      );
+    }
+    if (remoteAsync.hasError && !remoteAsync.hasValue) {
+      final Object error = remoteAsync.error!;
+      if (error is AniListAuthException) {
+        return _stateView(
+          _RemoteAuthPrompt(
+            title: 'Session expired or revoked',
+            message: 'Log in again in settings to view your remote library.',
+            onOpenSettings: _openTrackersSettings,
+          ),
+        );
+      }
+      return _stateView(
+        ErrorStateView(
+          title: 'Could not load remote library',
+          message: describeAppError(error),
+          onRetry: () =>
+              ref.invalidate(anilistCollectionProvider(_isMangaDomain)),
+        ),
+      );
+    }
+    final List<AniListCollectionItem> all = remoteAsync.value ?? const [];
+    final bool hasDomainItems = all.any(
+      (AniListCollectionItem item) => item.summary.domain == _domain,
+    );
+    if (!hasDomainItems) {
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.cloud_outlined,
+          title: 'Tracked titles appear here',
+          subtitle: 'Track titles from their details screen',
+        ),
+      );
+    }
+    final List<AniListCollectionItem> items = queryRemoteCollectionItems(
+      all,
+      domain: _domain,
+      status: _statusFilter,
+      sort: _sort,
+    );
+    if (items.isEmpty) {
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.filter_alt_outlined,
+          title: 'No matching titles',
+          subtitle: 'Try another status filter',
+        ),
+      );
+    }
+    final AniListScoreFormat scoreFormat =
+        auth.viewer!.mediaListOptions.scoreFormat;
+    return switch (_viewMode) {
+      LibraryViewMode.grid => _buildRemoteGrid(context, items),
+      LibraryViewMode.list => _buildRemoteList(items, scoreFormat),
+      LibraryViewMode.carousels => _buildRemoteCarousels(items),
+    };
+  }
+
+  Widget _buildRemoteGrid(
+    BuildContext context,
+    List<AniListCollectionItem> items,
+  ) {
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final int crossAxisCount = screenWidth >= 900
+        ? 5
+        : screenWidth >= 640
+        ? 4
+        : 3;
+    const double horizontalPadding = 16;
+    const double crossAxisSpacing = 12;
+    const double mainAxisSpacing = 16;
+    const double aspectRatio = 0.68;
+    final double availableWidth =
+        screenWidth -
+        (horizontalPadding * 2) -
+        ((crossAxisCount - 1) * crossAxisSpacing);
+    final double cardWidth = availableWidth / crossAxisCount;
+    final double posterHeight = cardWidth / aspectRatio;
+    final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
+    final double itemHeight = posterHeight + textHeight;
+    final double childAspectRatio = cardWidth / itemHeight;
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        horizontalPadding,
+        4,
+        horizontalPadding,
+        8,
+      ),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        crossAxisSpacing: crossAxisSpacing,
+        mainAxisSpacing: mainAxisSpacing,
+        childAspectRatio: childAspectRatio,
+      ),
+      itemCount: items.length,
+      itemBuilder: (BuildContext context, int index) {
+        final AniListCollectionItem item = items[index];
+        return MediaCard(
+          item: item.summary,
+          width: cardWidth,
+          aspectRatio: aspectRatio,
+          enableHero: false,
+          onTap: () => _openSummary(item.summary),
+        );
+      },
+    );
+  }
+
+  Widget _buildRemoteList(
+    List<AniListCollectionItem> items,
+    AniListScoreFormat scoreFormat,
+  ) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      itemCount: items.length,
+      itemBuilder: (BuildContext context, int index) {
+        final AniListCollectionItem item = items[index];
+        return Padding(
+          padding: EdgeInsets.only(bottom: index == items.length - 1 ? 0 : 12),
+          child: _RemoteListTile(
+            item: item,
+            scoreFormat: scoreFormat,
+            onTap: () => _openSummary(item.summary),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildRemoteCarousels(List<AniListCollectionItem> items) {
+    final Map<LibraryTrackingStatus, List<AniListCollectionItem>> groups =
+        groupRemoteItemsByStatus(items);
+    return Column(
+      children: [
+        for (final MapEntry<LibraryTrackingStatus, List<AniListCollectionItem>>
+            group
+            in groups.entries)
+          MediaCarousel(
+            title: group.key.labelFor(_domain),
+            items: [
+              for (final AniListCollectionItem item in group.value)
+                item.summary,
+            ],
+            enableHero: false,
+            onItemTap: _openSummary,
+          ),
+      ],
+    );
   }
 
   Widget _buildGrid(BuildContext context, List<LibraryEntry> entries) {
@@ -439,6 +728,270 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             },
           ),
       ],
+    );
+  }
+}
+
+class _SourceSwitcher extends StatelessWidget {
+  const _SourceSwitcher({required this.selected, required this.onChanged});
+
+  final LibrarySource selected;
+  final ValueChanged<LibrarySource> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final int selectedIndex = LibrarySource.values.indexOf(selected);
+
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: SuhamaRadii.pill,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(SuhamaSpacing.xs),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double segmentWidth =
+                constraints.maxWidth / LibrarySource.values.length;
+            return Stack(
+              children: [
+                AnimatedPositioned(
+                  duration: SuhamaMotion.medium,
+                  curve: SuhamaMotion.enter,
+                  left: selectedIndex * segmentWidth,
+                  top: 0,
+                  bottom: 0,
+                  width: segmentWidth,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: SuhamaRadii.pill,
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    for (final LibrarySource source in LibrarySource.values)
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: SuhamaRadii.pill,
+                          onTap: () => onChanged(source),
+                          child: SizedBox(
+                            height: 36,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  source == LibrarySource.local
+                                      ? (source == selected
+                                            ? Icons.bookmark_rounded
+                                            : Icons.bookmark_border_rounded)
+                                      : (source == selected
+                                            ? Icons.cloud_rounded
+                                            : Icons.cloud_outlined),
+                                  size: SuhamaSizes.iconSmall,
+                                  color: source == selected
+                                      ? scheme.onSecondaryContainer
+                                      : scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: SuhamaSpacing.sm),
+                                Text(
+                                  source.label,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: source == selected
+                                        ? scheme.onSecondaryContainer
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _RemoteAuthPrompt extends StatelessWidget {
+  const _RemoteAuthPrompt({
+    required this.title,
+    required this.message,
+    required this.onOpenSettings,
+  });
+
+  final String title;
+  final String message;
+  final VoidCallback onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: SuhamaSpacing.xxxl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_outlined,
+              size: 40,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: SuhamaSpacing.md),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: SuhamaSpacing.xs),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: SuhamaSpacing.lg),
+            FilledButton(
+              onPressed: onOpenSettings,
+              child: const Text('Go to settings'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RemoteListTile extends StatelessWidget {
+  const _RemoteListTile({
+    required this.item,
+    required this.scoreFormat,
+    required this.onTap,
+  });
+
+  final AniListCollectionItem item;
+  final AniListScoreFormat scoreFormat;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    final MediaSummary summary = item.summary;
+    final AniListMediaListEntry entry = item.entry;
+    final List<String> metaParts = [
+      if (summary.year != null && summary.year! > 0) '${summary.year}',
+      if (summary.format != null && summary.format!.trim().isNotEmpty)
+        AppFormatters.humanizeEnum(summary.format!),
+    ];
+    final bool isVideo = summary.domain.medium == MediaMedium.video;
+    final String scoreLabel = scoreFormat.formatScoreBadge(entry.score);
+    final int? totalProgress = item.totalProgress;
+    final List<Widget> chips = [
+      _LibraryChip(
+        label: entry.status.labelFor(summary.domain),
+        background: scheme.secondaryContainer,
+        foreground: scheme.onSecondaryContainer,
+      ),
+      if (scoreLabel.isNotEmpty)
+        _LibraryChip(
+          label: scoreLabel,
+          icon: Icons.star_rounded,
+          background: scheme.primaryContainer,
+          foreground: scheme.onPrimaryContainer,
+        ),
+      if (entry.progress > 0)
+        _LibraryChip(
+          label: totalProgress != null && totalProgress > 0
+              ? '${entry.progress}/$totalProgress ${isVideo ? 'ep' : 'ch'}'
+              : '${entry.progress} ${isVideo ? 'ep' : 'ch'}',
+          background: scheme.surfaceContainerHigh,
+          foreground: scheme.onSurface,
+        ),
+      if (!isVideo &&
+          entry.progressVolumes != null &&
+          entry.progressVolumes! > 0)
+        _LibraryChip(
+          label: '${entry.progressVolumes} vol',
+          background: scheme.surfaceContainerHigh,
+          foreground: scheme.onSurface,
+        ),
+      if (entry.isPrivate)
+        _LibraryChip(
+          label: 'Private',
+          icon: Icons.lock_outline_rounded,
+          background: scheme.surfaceContainerHigh,
+          foreground: scheme.onSurfaceVariant,
+        ),
+    ];
+
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: SuhamaRadii.xl,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 62,
+                height: 88,
+                child: MediaImage(
+                  url: summary.coverUrl,
+                  width: 62,
+                  height: 88,
+                  memCacheWidth: 186,
+                  borderRadius: SuhamaRadii.md,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      summary.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
+                    ),
+                    if (metaParts.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        metaParts.join(' · '),
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (chips.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 6, runSpacing: 6, children: chips),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

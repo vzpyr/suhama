@@ -8,6 +8,7 @@ import 'about_screen.dart';
 import 'color_and_theme_screen.dart';
 import 'font_picker_screen.dart';
 import 'settings_widgets.dart';
+import 'trackers_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -52,6 +53,25 @@ class SettingsScreen extends ConsumerWidget {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const FontPickerScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: SuhamaSpacing.xxl),
+          const SettingsSectionHeader(title: 'Tracking'),
+          SettingsGroup(
+            children: [
+              SettingsRow(
+                icon: Icons.sync_rounded,
+                title: 'Trackers',
+                subtitle: 'AniList',
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TrackersScreen(),
                     ),
                   );
                 },
