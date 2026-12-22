@@ -126,6 +126,10 @@ class InstalledExtensionsNotifier extends AsyncNotifier<List<ExtensionRecord>> {
     }
   }
 
+  Future<void> reload() async {
+    state = AsyncData(await _loadInstalled());
+  }
+
   Future<List<ExtensionRecord>> _loadInstalled() async {
     final ExtensionStorage storage = await ref.read(
       extensionStorageProvider.future,

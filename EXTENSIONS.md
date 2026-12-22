@@ -337,3 +337,58 @@ Imported extensions appear under their declared domain in the Extensions screen.
 New optional metadata fields, optional methods, and host context helpers are additive within API version `1`. Breaking contract changes require a new `apiVersion`.
 
 New explicit hoster extractors can be added under `ctx.extractors` without changing existing extensions.
+
+## Extension repositories
+
+Repositories are hosted raw JSON files added from the Extensions screen. Individual extension files remain self-contained `.js` modules.
+
+### Suhama repository manifest
+
+A Suhama repository is a JSON object with `schemaVersion: 1`. Every field is required except `sha256`. String fields marked as allowing empty values must still be present (`""`). All four domain arrays must be present (and may be `[]`).
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "Example extensions",
+  "description": "",
+  "iconUrl": "",
+  "extensions": {
+    "anime": [
+      {
+        "apiVersion": 1,
+        "id": "com.example.site",
+        "title": "Example site",
+        "version": "1.2.0",
+        "versionCode": 4,
+        "format": "suhama",
+        "url": "anime/example.js",
+        "iconUrl": "icons/example.png",
+        "language": "en",
+        "description": "",
+        "nsfw": false,
+        "sha256": "optional 64-character hex digest"
+      }
+    ],
+    "tv": [],
+    "manga": [],
+    "novels": []
+  }
+}
+```
+
+- `url` and `iconUrl` accept absolute `http` or `https` URLs or relative paths resolved against the manifest URL.
+- `format` must be `suhama` or `mangayomi`.
+- `apiVersion` lives on each entry. Entries with an unsupported `apiVersion` appear disabled in the UI.
+- `versionCode` is a positive integer used for deduplication and update checks; `version` is for display.
+- `sha256` is the only optional field. When provided, downloaded script bytes must match the digest before installation.
+- Unknown extra fields are ignored.
+
+### Mangayomi repositories
+
+A raw Mangayomi `index.json` array URL can also be added directly. The host auto-detects arrays as Mangayomi repositories and derives the display name as `user/repo` from GitHub URLs (or the host when unavailable).
+
+- Only JavaScript entries (`sourceCodeLanguage == 1`, or `.js` `sourceCodeUrl` when `sourceCodeLanguage` is omitted) are imported.
+- Domains map from `itemType` (`0` = `manga`, `1` = `anime`, `2` = `novels`, or `isManga == true` = `manga`).
+- Entry IDs are prefixed with `mangayomi.` and `versionCode` is computed using the same version mapping as manual Mangayomi imports.
+- Entries are translated through the built-in Mangayomi translator on install and update.
+- Across all repositories, entries are deduplicated by `id` using the highest `versionCode` (preferring `suhama` on ties).
