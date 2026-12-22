@@ -634,19 +634,6 @@ class _ExtensionSelectorCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
-              borderRadius: SuhamaRadii.md,
-            ),
-            child: Icon(
-              Icons.extension_outlined,
-              color: scheme.onSecondaryContainer,
-            ),
-          ),
-          const SizedBox(width: SuhamaSpacing.md),
           Expanded(
             child: DropdownButtonFormField<String>(
               key: ValueKey<String?>(validSelectedId),
