@@ -6,6 +6,7 @@ import '../../catalogs/catalog_registry.dart';
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
+import '../../core/network.dart';
 import '../../history/history_models.dart';
 import '../../history/history_providers.dart';
 import '../../library/library_entry_sheet.dart';
@@ -237,11 +238,13 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
             controller: _tabController,
             children: [
               ErrorStateView(
-                message: 'Could not load details: $error',
+                title: 'Could not load details',
+                message: describeAppError(error),
                 onRetry: () => ref.invalidate(mediaDetailProvider(record)),
               ),
               ErrorStateView(
-                message: 'Could not load details: $error',
+                title: 'Could not load details',
+                message: describeAppError(error),
                 onRetry: () => ref.invalidate(mediaDetailProvider(record)),
               ),
             ],

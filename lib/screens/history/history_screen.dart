@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
+import '../../core/network.dart';
 import '../../history/history_models.dart';
 import '../../history/history_providers.dart';
 import '../../theme/suhama_tokens.dart';
@@ -60,6 +61,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
               child: const Text('Cancel'),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Clear'),
             ),
@@ -196,7 +201,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
     if (historyAsync.hasError && !historyAsync.hasValue) {
       return _stateView(
         ErrorStateView(
-          message: 'Could not load history: ${historyAsync.error}',
+          title: 'Could not load history',
+          message: describeAppError(historyAsync.error!),
           onRetry: () => ref.invalidate(historyProvider),
         ),
       );

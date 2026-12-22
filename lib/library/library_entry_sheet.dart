@@ -171,6 +171,7 @@ class _LibraryEntrySheetState extends State<LibraryEntrySheet> {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: Form(
               key: _formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -178,7 +179,6 @@ class _LibraryEntrySheetState extends State<LibraryEntrySheet> {
                     initialValue: _status,
                     decoration: const InputDecoration(
                       labelText: 'Status',
-                      border: OutlineInputBorder(),
                       isDense: true,
                     ),
                     items: [
@@ -199,11 +199,11 @@ class _LibraryEntrySheetState extends State<LibraryEntrySheet> {
                   TextFormField(
                     controller: _ratingController,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
                       labelText: 'Rating',
                       hintText: '1 to 10',
-                      border: OutlineInputBorder(),
                       isDense: true,
                     ),
                     validator: (String? value) {
@@ -225,10 +225,10 @@ class _LibraryEntrySheetState extends State<LibraryEntrySheet> {
                     TextFormField(
                       controller: _progressController,
                       keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: InputDecoration(
                         labelText: _progressLabel,
-                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                       validator: (String? value) {
@@ -245,10 +245,10 @@ class _LibraryEntrySheetState extends State<LibraryEntrySheet> {
                     TextFormField(
                       controller: _progressVolumesController,
                       keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Volumes read',
-                        border: OutlineInputBorder(),
                         isDense: true,
                       ),
                       validator: (String? value) {
@@ -285,10 +285,10 @@ class _LibraryEntrySheetState extends State<LibraryEntrySheet> {
                     TextFormField(
                       controller: _repeatCountController,
                       keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: InputDecoration(
                         labelText: _repeatCountLabel,
-                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                       validator: (String? value) {
@@ -312,7 +312,6 @@ class _LibraryEntrySheetState extends State<LibraryEntrySheet> {
                     textCapitalization: TextCapitalization.sentences,
                     decoration: const InputDecoration(
                       labelText: 'Notes',
-                      border: OutlineInputBorder(),
                       alignLabelWithHint: true,
                     ),
                     validator: (String? value) {
@@ -454,6 +453,10 @@ class _LibraryEntrySheetState extends State<LibraryEntrySheet> {
               child: const Text('Cancel'),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Remove'),
             ),
@@ -493,7 +496,6 @@ class _LibraryDateField extends StatelessWidget {
         isEmpty: value == null,
         decoration: InputDecoration(
           labelText: label,
-          border: const OutlineInputBorder(),
           isDense: true,
           suffixIcon: value != null
               ? IconButton(

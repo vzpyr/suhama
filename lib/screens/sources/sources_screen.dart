@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/enums.dart';
+import '../../core/network.dart';
 import '../../extensions/extension_models.dart';
 import '../../extensions/extension_providers.dart';
 import '../../extensions/extension_service.dart';
@@ -95,7 +96,8 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen>
       body: installedAsync.when(
         loading: () => const LoadingStateView(message: 'Loading extensions'),
         error: (Object error, StackTrace stackTrace) => ErrorStateView(
-          message: 'Could not load extensions: $error',
+          title: 'Could not load extensions',
+          message: describeAppError(error),
           onRetry: () => ref.invalidate(installedExtensionsProvider),
         ),
         data: (List<ExtensionRecord> extensions) => TabBarView(
@@ -182,6 +184,10 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen>
               child: const Text('Cancel'),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Delete'),
             ),

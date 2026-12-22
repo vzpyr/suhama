@@ -8,6 +8,7 @@ import '../../catalogs/catalog_registry.dart';
 import '../../core/catalog_provider.dart';
 import '../../core/enums.dart';
 import '../../core/models.dart';
+import '../../core/network.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/hero_banner.dart';
 import '../../widgets/media_card.dart';
@@ -105,7 +106,16 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         ref.invalidate(searchResultsProvider(key));
         await ref.read(searchResultsProvider(key).future);
       }
-    } catch (_) {}
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not refresh: ${describeAppError(error)}'),
+        ),
+      );
+    }
   }
 
   @override
@@ -216,7 +226,8 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         SliverFillRemaining(
           hasScrollBody: false,
           child: ErrorStateView(
-            message: 'Could not load data: ${feedAsync.error}',
+            title: 'Could not load catalog',
+            message: describeAppError(feedAsync.error!),
             onRetry: () => ref.invalidate(browseFeedProvider(key)),
           ),
         ),
@@ -309,7 +320,8 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         SliverFillRemaining(
           hasScrollBody: false,
           child: ErrorStateView(
-            message: 'Could not load data: ${searchAsync.error}',
+            title: 'Could not search catalog',
+            message: describeAppError(searchAsync.error!),
             onRetry: () => ref.invalidate(searchResultsProvider(key)),
           ),
         ),

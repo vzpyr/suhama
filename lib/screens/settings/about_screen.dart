@@ -43,37 +43,51 @@ class _AboutScreenState extends State<AboutScreen>
     return Scaffold(
       appBar: AppBar(title: const Text('About')),
       body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Tooltip(
-                message: 'Spin logo',
-                child: RotationTransition(
-                  turns: _spinController,
-                  child: SuhamaLogo(
-                    size: SuhamaSizes.aboutLogo,
-                    onTap: _spinLogo,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double minHeight =
+                constraints.maxHeight > SuhamaSpacing.xxl * 2
+                ? constraints.maxHeight - SuhamaSpacing.xxl * 2
+                : 0;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(SuhamaSpacing.xxl),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Tooltip(
+                        message: 'Spin logo',
+                        child: RotationTransition(
+                          turns: _spinController,
+                          child: SuhamaLogo(
+                            size: SuhamaSizes.aboutLogo,
+                            onTap: _spinLogo,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: SuhamaSpacing.xxl),
+                      Text(
+                        AppConfig.appName,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: SuhamaSpacing.xs),
+                      Text(
+                        'Version ${AppConfig.appVersion}',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: SuhamaSpacing.xxl),
-              Text(
-                AppConfig.appName,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium,
-              ),
-              const SizedBox(height: SuhamaSpacing.xs),
-              Text(
-                'Version ${AppConfig.appVersion}',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

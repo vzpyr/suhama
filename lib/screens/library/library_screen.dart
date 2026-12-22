@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
+import '../../core/network.dart';
 import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
 import '../../library/library_queries.dart';
@@ -262,7 +263,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     ref.invalidate(libraryProvider);
     try {
       await ref.read(libraryProvider.future);
-    } catch (_) {}
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not refresh: ${describeAppError(error)}'),
+        ),
+      );
+    }
   }
 
   void _openEntry(LibraryEntry entry) {
@@ -290,7 +300,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     if (libraryAsync.hasError && !libraryAsync.hasValue) {
       return _stateView(
         ErrorStateView(
-          message: 'Could not load library: ${libraryAsync.error}',
+          title: 'Could not load library',
+          message: describeAppError(libraryAsync.error!),
           onRetry: () => ref.invalidate(libraryProvider),
         ),
       );

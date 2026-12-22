@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'expressive_loader.dart';
+import '../core/network.dart';
 import '../theme/suhama_tokens.dart';
+import 'expressive_loader.dart';
 
 class LoadingStateView extends StatelessWidget {
   const LoadingStateView({super.key, this.message});
@@ -38,10 +39,12 @@ class LoadingStateView extends StatelessWidget {
 class ErrorStateView extends StatelessWidget {
   const ErrorStateView({
     super.key,
+    this.title = 'Could not load data',
     required this.message,
     required this.onRetry,
   });
 
+  final String title;
   final String message;
   final VoidCallback onRetry;
 
@@ -49,9 +52,9 @@ class ErrorStateView extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final String cleaned = message.trim();
+    final String cleaned = cleanErrorText(message);
     final String displayMessage = cleaned.isEmpty
-        ? 'Could not load data'
+        ? 'Try again in a moment'
         : cleaned;
 
     return Center(
@@ -76,7 +79,7 @@ class ErrorStateView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Could not load data',
+              title,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,

@@ -361,6 +361,7 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     return AlertDialog(
+      scrollable: true,
       title: const Text('Custom color'),
       content: SizedBox(
         width: 320,

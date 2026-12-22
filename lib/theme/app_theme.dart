@@ -388,6 +388,51 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(borderRadius: SuhamaRadii.xxl),
       ),
+      inputDecorationTheme: InputDecorationThemeData(
+        border: OutlineInputBorder(
+          borderRadius: SuhamaRadii.md,
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: SuhamaRadii.md,
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: SuhamaRadii.md,
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: SuhamaRadii.md,
+          borderSide: BorderSide(color: scheme.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: SuhamaRadii.md,
+          borderSide: BorderSide(color: scheme.error, width: 2),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: SuhamaRadii.md,
+          borderSide: BorderSide(
+            color: scheme.onSurface.withValues(alpha: 0.12),
+          ),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: SuhamaSpacing.lg,
+          vertical: SuhamaSpacing.md,
+        ),
+        labelStyle: tunedText.bodyLarge?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+        floatingLabelStyle: tunedText.bodySmall?.copyWith(
+          color: scheme.primary,
+        ),
+        hintStyle: tunedText.bodyLarge?.copyWith(
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+        ),
+        errorStyle: tunedText.bodySmall?.copyWith(color: scheme.error),
+        helperStyle: tunedText.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: scheme.inverseSurface,

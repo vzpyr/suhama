@@ -23,6 +23,29 @@ Dio createAppDio() {
   );
 }
 
+String describeAppError(Object error) {
+  return cleanErrorText(describeDioError(error));
+}
+
+String cleanErrorText(String raw) {
+  String message = raw.trim();
+  final int newline = message.indexOf('\n');
+  if (newline >= 0) {
+    message = message.substring(0, newline).trim();
+  }
+  for (int i = 0; i < 3; i++) {
+    final String cleaned = message
+        .replaceFirst(RegExp(r'^[A-Za-z]+Exception:\s*'), '')
+        .replaceFirst(RegExp(r'^Could not [^:]+:\s*'), '')
+        .trim();
+    if (cleaned == message) {
+      break;
+    }
+    message = cleaned;
+  }
+  return message;
+}
+
 String describeDioError(Object error) {
   if (error is AppNetworkException) {
     return error.message;

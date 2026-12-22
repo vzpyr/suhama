@@ -692,7 +692,6 @@ class _SourceSelectorCard extends StatelessWidget {
                   decoration: const InputDecoration(
                     labelText: 'Extension',
                     hintText: 'Select extension',
-                    border: OutlineInputBorder(),
                     isDense: true,
                   ),
                   items: [
@@ -1287,7 +1286,11 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
       return const LoadingStateView(message: 'Searching');
     }
     if (_error != null && _items.isEmpty) {
-      return ErrorStateView(message: _error!, onRetry: _loadFirstPage);
+      return ErrorStateView(
+        title: 'Could not search',
+        message: _error!,
+        onRetry: _loadFirstPage,
+      );
     }
     if (_items.isEmpty) {
       return const EmptyStateView(

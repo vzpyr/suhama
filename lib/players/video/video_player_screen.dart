@@ -286,39 +286,13 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   }
 
   Future<void> _openStreamUrlDialog() async {
-    final TextEditingController controller = TextEditingController();
     final String? url = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Open stream URL'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            labelText: 'Stream URL',
-            hintText: 'https://example.com/video.m3u8',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Open'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) => const _StreamUrlDialog(),
     );
-    controller.dispose();
     if (url == null || url.isEmpty || !mounted) return;
     final StreamOption option = StreamOption(
-      label: Uri.tryParse(url)?.host.isNotEmpty == true
-          ? Uri.parse(url).host
-          : 'Custom stream',
+      label: Uri.parse(url).host,
       url: url,
       hoster: 'Custom URL',
     );
@@ -1171,6 +1145,75 @@ class _PlayerErrorOverlay extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _StreamUrlDialog extends StatefulWidget {
+  const _StreamUrlDialog();
+
+  @override
+  State<_StreamUrlDialog> createState() => _StreamUrlDialogState();
+}
+
+class _StreamUrlDialogState extends State<_StreamUrlDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_formKey.currentState?.validate() != true) {
+      return;
+    }
+    Navigator.of(context).pop(_controller.text.trim());
+  }
+
+  String? _validate(String? raw) {
+    final String value = raw?.trim() ?? '';
+    if (value.isEmpty) {
+      return 'Enter a stream URL';
+    }
+    final Uri? uri = Uri.tryParse(value);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      return 'Enter a valid http or https URL';
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Open stream URL'),
+      content: Form(
+        key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          textInputAction: TextInputAction.go,
+          decoration: const InputDecoration(
+            labelText: 'Stream URL',
+            hintText: 'https://example.com/video.m3u8',
+          ),
+          validator: _validate,
+          onFieldSubmitted: (_) => _submit(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Open')),
+      ],
     );
   }
 }

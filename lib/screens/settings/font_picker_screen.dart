@@ -233,7 +233,8 @@ class _FontResultsSliver extends ConsumerWidget {
       error: (Object error, StackTrace stackTrace) => SliverFillRemaining(
         hasScrollBody: false,
         child: ErrorStateView(
-          message: 'Could not load fonts: $error',
+          title: 'Could not load fonts',
+          message: describeAppError(error),
           onRetry: () => ref.invalidate(bunnyFontsProvider),
         ),
       ),
