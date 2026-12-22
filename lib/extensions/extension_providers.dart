@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../core/network_settings.dart';
 import 'extension_models.dart';
 import 'extension_runtime.dart';
 import 'extension_service.dart';
@@ -18,7 +19,8 @@ final extensionStorageProvider = FutureProvider<ExtensionStorage>((ref) async {
 });
 
 final extensionRuntimeProvider = Provider<ExtensionRuntime>((ref) {
-  return const ExtensionRuntime();
+  final NetworkSettings networkSettings = ref.watch(networkSettingsProvider);
+  return ExtensionRuntime(networkSettings: networkSettings);
 });
 
 final extensionServiceProvider = FutureProvider<ExtensionService>((ref) async {

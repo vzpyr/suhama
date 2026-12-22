@@ -31,7 +31,6 @@ class SimklTrackerClient {
     'Accept': 'application/json',
     'Authorization': 'Bearer ${accessToken.trim()}',
     'simkl-api-key': AppConfig.simklClientId,
-    'User-Agent': AppConfig.userAgent,
   };
 
   Future<SimklDeviceCode> requestDeviceCode() async {
@@ -45,10 +44,7 @@ class SimklTrackerClient {
         },
         options: Options(
           contentType: Headers.formUrlEncodedContentType,
-          headers: const {
-            'Accept': 'application/json',
-            'User-Agent': AppConfig.userAgent,
-          },
+          headers: const {'Accept': 'application/json'},
         ),
       );
     } on DioException catch (error) {
@@ -76,10 +72,7 @@ class SimklTrackerClient {
         },
         options: Options(
           contentType: Headers.formUrlEncodedContentType,
-          headers: const {
-            'Accept': 'application/json',
-            'User-Agent': AppConfig.userAgent,
-          },
+          headers: const {'Accept': 'application/json'},
           validateStatus: (int? status) => status != null && status < 500,
         ),
       );
@@ -123,10 +116,7 @@ class SimklTrackerClient {
         },
         options: Options(
           contentType: Headers.formUrlEncodedContentType,
-          headers: const {
-            'Accept': 'application/json',
-            'User-Agent': AppConfig.userAgent,
-          },
+          headers: const {'Accept': 'application/json'},
         ),
       );
     } on DioException catch (error) {

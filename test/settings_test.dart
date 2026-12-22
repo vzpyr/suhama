@@ -33,6 +33,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text(AppConfig.appName), 120);
+    await tester.pumpAndSettle();
     expect(find.text(AppConfig.appName), findsOneWidget);
     await tester.tap(find.text(AppConfig.appName));
     await tester.pumpAndSettle();

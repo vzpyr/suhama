@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/network.dart';
 import '../theme/suhama_tokens.dart';
 
 class MediaImage extends StatelessWidget {
@@ -39,6 +40,7 @@ class MediaImage extends StatelessWidget {
     } else {
       content = CachedNetworkImage(
         imageUrl: cleanUrl,
+        httpHeaders: {'User-Agent': activeNetworkSettings.resolvedUserAgent},
         fit: fit,
         width: width,
         height: height,

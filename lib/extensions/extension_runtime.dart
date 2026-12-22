@@ -5,8 +5,8 @@ import 'dart:isolate';
 import 'package:dio/dio.dart';
 import 'package:flutter_qjs_next/flutter_qjs_next.dart';
 
-import '../core/config.dart';
 import '../core/network.dart';
+import '../core/network_settings.dart';
 import 'cookie_jar.dart';
 import 'extension_models.dart';
 import 'html_bridge.dart';
@@ -26,7 +26,9 @@ typedef ExtensionRuntimeRequest = ({
 });
 
 class ExtensionRuntime {
-  const ExtensionRuntime();
+  const ExtensionRuntime({this.networkSettings = const NetworkSettings()});
+
+  final NetworkSettings networkSettings;
 
   Future<Object?> inspectSource(String source) {
     return _execute((
@@ -57,6 +59,7 @@ class ExtensionRuntime {
       'operation': request.operation,
       'cookiePath': request.cookiePath,
       'args': request.args,
+      'networkSettings': networkSettings.toIsolateMap(),
     };
     String raw;
     try {
@@ -96,7 +99,11 @@ Future<String> _extensionIsolateEntry(Map<String, Object?> request) async {
     final CookieJar jar = CookieJar(storagePath: cookiePath);
     await jar.load();
     final HtmlBridge htmlBridge = HtmlBridge();
-    final Dio dio = createAppDio();
+    final NetworkSettings networkSettings = NetworkSettings.fromIsolateMap(
+      request['networkSettings'],
+    );
+    installNetworkOverrides(networkSettings);
+    final Dio dio = createAppDio(settings: networkSettings);
     final Duration awaitTimeout = operation == 'inspect'
         ? extensionRuntimeInspectTimeout
         : extensionRuntimeOperationTimeout;
@@ -131,7 +138,7 @@ Future<String> _extensionIsolateEntry(Map<String, Object?> request) async {
 
     js.onMessage('ext_http', (dynamic payload) async {
       try {
-        return await _handleHttpRequest(payload, dio, jar);
+        return await _handleHttpRequest(payload, dio, jar, networkSettings);
       } catch (error) {
         throw JsError(_isolateErrorMessage(error));
       }
@@ -139,7 +146,7 @@ Future<String> _extensionIsolateEntry(Map<String, Object?> request) async {
 
     js.onMessage('ext_extract', (dynamic payload) async {
       try {
-        return await _handleStreamExtractor(payload, dio, jar);
+        return await _handleStreamExtractor(payload, dio, jar, networkSettings);
       } catch (error) {
         throw JsError(_isolateErrorMessage(error));
       }
@@ -192,6 +199,7 @@ Future<String> _handleHttpRequest(
   Object? payload,
   Dio dio,
   CookieJar jar,
+  NetworkSettings networkSettings,
 ) async {
   final Map<Object?, Object?> request = _decodeRequestMap(
     payload,
@@ -248,12 +256,9 @@ Future<String> _handleHttpRequest(
     body = bodyRaw;
   }
 
-  final Map<String, String> requestHeaders = {...headers};
-  if (!requestHeaders.keys.any(
-    (String key) => key.toLowerCase() == 'user-agent',
-  )) {
-    requestHeaders['User-Agent'] = AppConfig.userAgent;
-  }
+  final Map<String, String> requestHeaders = networkSettings.applyUserAgent(
+    headers,
+  );
   final String cookieHeader = jar.headerFor(uri);
   if (cookieHeader.isNotEmpty &&
       !requestHeaders.keys.any((String key) => key.toLowerCase() == 'cookie')) {
@@ -313,6 +318,7 @@ Future<String> _handleStreamExtractor(
   Object? payload,
   Dio dio,
   CookieJar jar,
+  NetworkSettings networkSettings,
 ) async {
   final Map<Object?, Object?> request = _decodeRequestMap(
     payload,
@@ -339,7 +345,11 @@ Future<String> _handleStreamExtractor(
   final ExtractorOptions options = ExtractorOptions.fromJson(
     request['options'],
   );
-  final ExtractorNetwork network = ExtractorNetwork(dio, jar);
+  final ExtractorNetwork network = ExtractorNetwork(
+    dio,
+    jar,
+    networkSettings: networkSettings,
+  );
   final ExtractorResult result = await runStreamExtractor(
     name: nameRaw.trim().toLowerCase(),
     url: url,

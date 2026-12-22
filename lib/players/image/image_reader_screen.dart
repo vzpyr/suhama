@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/network.dart';
 import '../../widgets/state_views.dart';
 import 'image_page_model.dart';
 import 'image_reader_panels.dart';
@@ -320,7 +321,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     final ImageProvider<Object> base = switch (page.kind) {
       MangaPageKind.network => CachedNetworkImageProvider(
         page.uri,
-        headers: page.headers,
+        headers: activeNetworkSettings.applyUserAgent(page.headers),
         cacheKey: retryToken == 0 ? null : '${page.id}_retry_$retryToken',
       ),
       MangaPageKind.file => FileImage(File(page.uri)),
@@ -436,7 +437,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       return CachedNetworkImage(
         key: ValueKey('${page.id}_$retryToken'),
         imageUrl: page.uri,
-        httpHeaders: page.headers,
+        httpHeaders: activeNetworkSettings.applyUserAgent(page.headers),
         cacheKey: retryToken == 0 ? null : '${page.id}_retry_$retryToken',
         memCacheWidth: cacheWidth,
         fit: fit,

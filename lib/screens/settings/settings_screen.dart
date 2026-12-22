@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config.dart';
+import '../../core/network_settings.dart';
 import '../../security/app_lock_models.dart';
 import '../../security/app_lock_providers.dart';
 import '../../theme/app_theme.dart';
@@ -10,6 +11,7 @@ import 'about_screen.dart';
 import 'app_lock_screen.dart';
 import 'color_and_theme_screen.dart';
 import 'font_picker_screen.dart';
+import 'network_screen.dart';
 import 'settings_widgets.dart';
 import 'trackers_screen.dart';
 
@@ -20,6 +22,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeSettings settings = ref.watch(themeSettingsProvider);
     final AppLockState appLockState = ref.watch(appLockProvider);
+    final NetworkSettings networkSettings = ref.watch(networkSettingsProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -95,6 +98,26 @@ class SettingsScreen extends ConsumerWidget {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const AppLockScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: SuhamaSpacing.xxl),
+          const SettingsSectionHeader(title: 'Network'),
+          SettingsGroup(
+            children: [
+              SettingsRow(
+                icon: Icons.dns_outlined,
+                title: 'DNS and user agent',
+                subtitle:
+                    '${networkSettings.dohSummary} · ${networkSettings.userAgentSummary}',
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NetworkScreen(),
                     ),
                   );
                 },

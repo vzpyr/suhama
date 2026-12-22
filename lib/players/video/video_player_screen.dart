@@ -10,6 +10,8 @@ import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
 
 import '../../core/models.dart';
+import '../../core/network.dart';
+import '../../core/network_settings.dart';
 import '../../widgets/expressive_loader.dart';
 import 'anime4k.dart';
 import 'player_panels.dart';
@@ -242,10 +244,29 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     try {
       await _player.stop();
       if (!mounted || token != _openToken) return;
+      final NetworkSettings networkSettings = ref.read(networkSettingsProvider);
+      final Map<String, String> headers = networkSettings.applyUserAgent(
+        source.headers,
+      );
+      final dynamic platform = _player.platform;
+      if (platform is NativePlayer) {
+        final Uri? uri = Uri.tryParse(source.url.trim());
+        final bool isNetworkUrl =
+            uri != null &&
+            uri.isAbsolute &&
+            (uri.scheme == 'http' || uri.scheme == 'https');
+        if (networkSettings.isDohEnabled && isNetworkUrl) {
+          final String proxyUrl = await appDohProxy.ensureStarted();
+          if (!mounted || token != _openToken) return;
+          await platform.setProperty('http-proxy', proxyUrl);
+        } else {
+          await platform.setProperty('http-proxy', '');
+        }
+      }
       await _player.open(
         Media(
           source.url,
-          httpHeaders: source.headers.isEmpty ? null : source.headers,
+          httpHeaders: headers.isEmpty ? null : headers,
           start: resume,
         ),
       );

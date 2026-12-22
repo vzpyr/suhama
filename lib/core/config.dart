@@ -1,9 +1,20 @@
 abstract final class AppConfig {
   static const String appName = 'Suhama';
   static const String appSlug = 'suhama';
-  static const String appVersion = '0.1.0';
   static const String packageId = 'me.suhama';
-  static const String userAgent = 'suhama/0.1.0';
+
+  static String _appVersion = '0.0.0';
+
+  static String get appVersion => _appVersion;
+
+  static String get userAgent => '$appSlug/$_appVersion';
+
+  static void setAppVersion(String version) {
+    final String trimmed = version.trim();
+    if (trimmed.isNotEmpty) {
+      _appVersion = trimmed;
+    }
+  }
 
   static const String simklClientId =
       '08eab29ed7846b2797fbe05ffb770ce957e1fa4c1e5e2fa0d9d795dad030f104';

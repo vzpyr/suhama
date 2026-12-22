@@ -1,14 +1,19 @@
 import 'package:dio/dio.dart';
 
-import '../../core/config.dart';
+import '../../core/network_settings.dart';
 import '../cookie_jar.dart';
 import 'extractor_models.dart';
 
 class ExtractorNetwork {
-  ExtractorNetwork(this._dio, this._jar);
+  ExtractorNetwork(
+    this._dio,
+    this._jar, {
+    this.networkSettings = const NetworkSettings(),
+  });
 
   final Dio _dio;
   final CookieJar _jar;
+  final NetworkSettings networkSettings;
 
   Future<ExtractorResponse> get(
     String url, {
@@ -49,12 +54,9 @@ class ExtractorNetwork {
     Map<String, String>? form,
   }) async {
     final Uri uri = Uri.parse(url);
-    final Map<String, String> requestHeaders = {...headers};
-    if (!requestHeaders.keys.any(
-      (String key) => key.toLowerCase() == 'user-agent',
-    )) {
-      requestHeaders['User-Agent'] = AppConfig.userAgent;
-    }
+    final Map<String, String> requestHeaders = networkSettings.applyUserAgent(
+      headers,
+    );
     if (form != null &&
         !requestHeaders.keys.any(
           (String key) => key.toLowerCase() == 'content-type',

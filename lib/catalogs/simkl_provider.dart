@@ -29,7 +29,7 @@ class SimklCatalogProvider implements CatalogProvider {
     CatalogFilter.movies,
   ];
 
-  Map<String, dynamic> get _publicParams => const {
+  Map<String, dynamic> get _publicParams => {
     'client_id': AppConfig.simklClientId,
     'app-name': AppConfig.appSlug,
     'app-version': AppConfig.appVersion,
