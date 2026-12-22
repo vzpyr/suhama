@@ -11,8 +11,10 @@ import '../../extensions/extension_service.dart';
 import '../../players/image/image_reader_screen.dart';
 import '../../players/text/text_reader_screen.dart';
 import '../../players/video/video_player_screen.dart';
+import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/suhama_search_field.dart';
 import '../extensions/extensions_screen.dart';
 import '../../theme/suhama_tokens.dart';
 
@@ -42,8 +44,10 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
   ExtensionRecord? _selectedExtension;
   ExtensionDetail? _extensionDetail;
   ExtensionPagedResult? _searchResult;
+  String? _searchQuery;
   String? _selectedItemId;
   bool _loadingExtension = false;
+  bool _didAutoSelectExtension = false;
   String? _extensionError;
   String? _loadingEntryId;
   int _loadToken = 0;
@@ -62,6 +66,18 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
             )
             .toList() ??
         const [];
+    if (!installedAsync.isLoading &&
+        !_didAutoSelectExtension &&
+        _selectedExtension == null &&
+        domainExtensions.isNotEmpty) {
+      _didAutoSelectExtension = true;
+      final ExtensionRecord firstExtension = domainExtensions.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _selectedExtension == null) {
+          _selectExtension(firstExtension);
+        }
+      });
+    }
     final ExtensionRecord? selectedExtension = _selectedExtension;
     final bool hasSelectedExtension = selectedExtension != null;
     final List<_DisplayEntry> entries = hasSelectedExtension
@@ -304,6 +320,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       _selectedExtension = record;
       _extensionDetail = null;
       _searchResult = null;
+      _searchQuery = null;
       _selectedItemId = null;
       _extensionError = null;
       _loadingExtension = true;
@@ -420,7 +437,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     if (record == null) {
       return;
     }
-    final String query = widget.detail.summary.title.trim();
+    final String initialQuery =
+        _searchQuery ?? widget.detail.summary.title.trim();
     final ExtensionPagedResult? initial =
         (_searchResult?.items.isNotEmpty ?? false) ? _searchResult : null;
     final ExtensionMediaItem? selected =
@@ -431,9 +449,16 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           builder: (BuildContext sheetContext) {
             return _SearchResultsSheet(
               extension: record,
-              query: query,
+              query: initialQuery,
               initialResult: initial,
-              loadPage: (int page) async {
+              onSearchUpdated: (String query, ExtensionPagedResult result) {
+                if (mounted &&
+                    _selectedExtension?.metadata.id == record.metadata.id) {
+                  _searchQuery = query;
+                  _searchResult = result;
+                }
+              },
+              loadPage: (String query, int page) async {
                 final ExtensionService service = await ref.read(
                   extensionServiceProvider.future,
                 );
@@ -809,6 +834,18 @@ class _EpisodeCard extends StatelessWidget {
     ];
     final String description = episode.description?.trim() ?? '';
 
+    final String rawTitle = episode.title.trim();
+    final bool hasThumbnail =
+        episode.thumbnailUrl != null && episode.thumbnailUrl!.isNotEmpty;
+    final bool showTitle =
+        rawTitle.isNotEmpty &&
+        !_isRedundantEpisodeTitle(rawTitle, episode.number, badge);
+    final bool hasBodyContent =
+        !hasThumbnail ||
+        showTitle ||
+        metaParts.isNotEmpty ||
+        description.isNotEmpty;
+
     return Material(
       color: scheme.surfaceContainerLow,
       borderRadius: SuhamaRadii.xl,
@@ -820,8 +857,7 @@ class _EpisodeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (episode.thumbnailUrl != null &&
-                    episode.thumbnailUrl!.isNotEmpty)
+                if (hasThumbnail)
                   Stack(
                     children: [
                       AspectRatio(
@@ -908,116 +944,117 @@ class _EpisodeCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (episode.thumbnailUrl == null ||
-                          episode.thumbnailUrl!.isEmpty) ...[
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: scheme.secondaryContainer,
-                                borderRadius: SuhamaRadii.pill,
-                              ),
-                              child: Text(
-                                badge,
-                                style: text.labelMedium?.copyWith(
-                                  color: scheme.onSecondaryContainer,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            if (score.isNotEmpty) ...[
-                              const SizedBox(width: 8),
-                              Icon(
-                                Icons.star_rounded,
-                                size: 15,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(score, style: text.labelMedium),
-                            ],
-                            if (!episode.isAired) ...[
-                              const SizedBox(width: 8),
+                if (hasBodyContent)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!hasThumbnail) ...[
+                          Row(
+                            children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: scheme.tertiaryContainer,
+                                  color: scheme.secondaryContainer,
                                   borderRadius: SuhamaRadii.pill,
                                 ),
                                 child: Text(
-                                  'Upcoming',
-                                  style: text.labelSmall?.copyWith(
-                                    color: scheme.onTertiaryContainer,
+                                  badge,
+                                  style: text.labelMedium?.copyWith(
+                                    color: scheme.onSecondaryContainer,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
+                              if (score.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 15,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(score, style: text.labelMedium),
+                              ],
+                              if (!episode.isAired) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.tertiaryContainer,
+                                    borderRadius: SuhamaRadii.pill,
+                                  ),
+                                  child: Text(
+                                    'Upcoming',
+                                    style: text.labelSmall?.copyWith(
+                                      color: scheme.onTertiaryContainer,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      Text(
-                        episode.title.isNotEmpty ? episode.title : badge,
-                        style: text.titleMedium,
-                      ),
-                      if (metaParts.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          metaParts.join(' · '),
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
                           ),
-                        ),
-                      ],
-                      if (description.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        AnimatedSize(
-                          duration: SuhamaMotion.label,
-                          curve: SuhamaMotion.enter,
-                          alignment: Alignment.topLeft,
-                          child: Text(
-                            description,
-                            maxLines: isExpanded ? null : 2,
-                            overflow: isExpanded
-                                ? TextOverflow.visible
-                                : TextOverflow.ellipsis,
+                          if (showTitle ||
+                              metaParts.isNotEmpty ||
+                              description.isNotEmpty)
+                            const SizedBox(height: 8),
+                        ],
+                        if (showTitle) Text(rawTitle, style: text.titleMedium),
+                        if (metaParts.isNotEmpty) ...[
+                          if (showTitle) const SizedBox(height: 4),
+                          Text(
+                            metaParts.join(' · '),
                             style: text.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
-                              height: 1.45,
-                            ),
-                          ),
-                        ),
-                        if (description.length > 110) ...[
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton(
-                              onPressed: onToggleExpand,
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                              ),
-                              child: Text(
-                                isExpanded ? 'Show less' : 'Show more',
-                              ),
                             ),
                           ),
                         ],
+                        if (description.isNotEmpty) ...[
+                          if (showTitle || metaParts.isNotEmpty)
+                            const SizedBox(height: 8),
+                          AnimatedSize(
+                            duration: SuhamaMotion.label,
+                            curve: SuhamaMotion.enter,
+                            alignment: Alignment.topLeft,
+                            child: Text(
+                              description,
+                              maxLines: isExpanded ? null : 2,
+                              overflow: isExpanded
+                                  ? TextOverflow.visible
+                                  : TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                          if (description.length > 110) ...[
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: onToggleExpand,
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                ),
+                                child: Text(
+                                  isExpanded ? 'Show less' : 'Show more',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -1027,7 +1064,7 @@ class _EpisodeCard extends StatelessWidget {
                 child: ColoredBox(
                   color: scheme.surface.withValues(alpha: 0.52),
                   child: Center(
-                    child: CircularProgressIndicator(color: scheme.primary),
+                    child: ExpressiveLoader(size: 32, color: scheme.primary),
                   ),
                 ),
               ),
@@ -1038,18 +1075,32 @@ class _EpisodeCard extends StatelessWidget {
   }
 }
 
+bool _isRedundantEpisodeTitle(String title, int number, String badge) {
+  final String normalized = title.trim().toLowerCase();
+  if (normalized.isEmpty || normalized == badge.toLowerCase()) {
+    return true;
+  }
+  final RegExp pattern = RegExp(
+    r'^(?:ep\.?|episode|ch\.?|chapter)\s*0*' + number.toString() + r'$',
+  );
+  return pattern.hasMatch(normalized);
+}
+
 class _SearchResultsSheet extends StatefulWidget {
   const _SearchResultsSheet({
     required this.extension,
     required this.query,
     required this.initialResult,
     required this.loadPage,
+    required this.onSearchUpdated,
   });
 
   final ExtensionRecord extension;
   final String query;
   final ExtensionPagedResult? initialResult;
-  final Future<ExtensionPagedResult> Function(int page) loadPage;
+  final Future<ExtensionPagedResult> Function(String query, int page) loadPage;
+  final void Function(String query, ExtensionPagedResult result)
+  onSearchUpdated;
 
   @override
   State<_SearchResultsSheet> createState() => _SearchResultsSheetState();
@@ -1058,6 +1109,10 @@ class _SearchResultsSheet extends StatefulWidget {
 class _SearchResultsSheetState extends State<_SearchResultsSheet> {
   final List<ExtensionMediaItem> _items = [];
   final ScrollController _scrollController = ScrollController();
+  late final TextEditingController _queryController;
+  final FocusNode _queryFocusNode = FocusNode();
+  late String _activeQuery;
+  int _requestToken = 0;
   int _page = 0;
   bool _hasMore = false;
   bool _loading = false;
@@ -1067,13 +1122,15 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
   @override
   void initState() {
     super.initState();
+    _activeQuery = widget.query.trim();
+    _queryController = TextEditingController(text: _activeQuery);
     _scrollController.addListener(_onScroll);
     final ExtensionPagedResult? initial = widget.initialResult;
     if (initial != null) {
       _items.addAll(initial.items);
       _page = 1;
       _hasMore = initial.hasMore;
-    } else {
+    } else if (_activeQuery.isNotEmpty) {
       _loading = true;
       Future.microtask(_loadFirstPage);
     }
@@ -1083,6 +1140,8 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
   void dispose() {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _queryController.dispose();
+    _queryFocusNode.dispose();
     super.dispose();
   }
 
@@ -1096,7 +1155,26 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
     }
   }
 
+  void _submitSearch(String raw) {
+    final String trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    _queryFocusNode.unfocus();
+    _activeQuery = trimmed;
+    _items.clear();
+    _page = 0;
+    _hasMore = false;
+    _loadingMore = false;
+    _loadFirstPage();
+  }
+
   Future<void> _loadFirstPage() async {
+    final String query = _activeQuery;
+    if (query.isEmpty) {
+      return;
+    }
+    final int token = ++_requestToken;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -1104,10 +1182,11 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
       });
     }
     try {
-      final ExtensionPagedResult result = await widget.loadPage(1);
-      if (!mounted) {
+      final ExtensionPagedResult result = await widget.loadPage(query, 1);
+      if (!mounted || token != _requestToken) {
         return;
       }
+      widget.onSearchUpdated(query, result);
       setState(() {
         _items
           ..clear()
@@ -1118,7 +1197,7 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
         _error = null;
       });
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || token != _requestToken) {
         return;
       }
       setState(() {
@@ -1129,17 +1208,22 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
   }
 
   Future<void> _loadMore() async {
-    if (_loading || _loadingMore || !_hasMore) {
+    if (_loading || _loadingMore || !_hasMore || _activeQuery.isEmpty) {
       return;
     }
+    final String query = _activeQuery;
+    final int token = _requestToken;
     setState(() {
       _loadingMore = true;
       _error = null;
     });
     final int nextPage = _page + 1;
     try {
-      final ExtensionPagedResult result = await widget.loadPage(nextPage);
-      if (!mounted) {
+      final ExtensionPagedResult result = await widget.loadPage(
+        query,
+        nextPage,
+      );
+      if (!mounted || token != _requestToken) {
         return;
       }
       setState(() {
@@ -1150,7 +1234,7 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
         _error = null;
       });
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || token != _requestToken) {
         return;
       }
       setState(() {
@@ -1163,46 +1247,70 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.82,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 10, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Search results',
-                        style: theme.textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${widget.extension.metadata.title} · ${widget.query}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+    final double viewInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: viewInset),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.82,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 10, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Search results',
+                          style: theme.textTheme.headlineSmall,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: SuhamaSpacing.xxs),
+                        Text(
+                          widget.extension.metadata.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const Divider(height: 1),
-          Expanded(child: _buildBody()),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SuhamaSpacing.lg,
+                0,
+                SuhamaSpacing.lg,
+                SuhamaSpacing.md,
+              ),
+              child: SuhamaSearchField(
+                controller: _queryController,
+                focusNode: _queryFocusNode,
+                hintText: 'Search',
+                onChanged: (_) => setState(() {}),
+                onSubmitted: _submitSearch,
+                onClear: () {
+                  _queryController.clear();
+                  _queryFocusNode.requestFocus();
+                  setState(() {});
+                },
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(child: _buildBody()),
+          ],
+        ),
       ),
     );
   }
@@ -1248,13 +1356,7 @@ class _SearchResultsSheetState extends State<_SearchResultsSheet> {
     if (_loadingMore) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 14),
-        child: Center(
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-        ),
+        child: Center(child: ExpressiveLoader(size: 28)),
       );
     }
     if (_error != null) {
