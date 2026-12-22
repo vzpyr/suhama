@@ -13,7 +13,7 @@ import '../../players/text/text_reader_screen.dart';
 import '../../players/video/video_player_screen.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
-import '../sources/sources_screen.dart';
+import '../extensions/extensions_screen.dart';
 import '../../theme/suhama_tokens.dart';
 
 class DetailMediaTab extends ConsumerStatefulWidget {
@@ -43,8 +43,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
   ExtensionDetail? _extensionDetail;
   ExtensionPagedResult? _searchResult;
   String? _selectedItemId;
-  bool _loadingSource = false;
-  String? _sourceError;
+  bool _loadingExtension = false;
+  String? _extensionError;
   String? _loadingEntryId;
   int _loadToken = 0;
 
@@ -97,7 +97,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: [
-        _SourceSelectorCard(
+        _ExtensionSelectorCard(
           domain: domain,
           extensions: domainExtensions,
           selectedExtension: selectedExtension,
@@ -122,19 +122,19 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   )
               ? _openSearchResults
               : null,
-          onManageSources: () => _openSources(context),
+          onManageExtensions: () => _openExtensions(context),
         ),
         const SizedBox(height: 20),
         if (hasSelectedExtension) ...[
-          if (_loadingSource ||
-              (_extensionDetail == null && _sourceError == null))
+          if (_loadingExtension ||
+              (_extensionDetail == null && _extensionError == null))
             LoadingStateView(
               message: 'Loading from ${selectedExtension.metadata.title}',
             )
-          else if (_sourceError != null)
-            _SourceErrorCard(
-              message: _sourceError!,
-              onRetry: _loadingSource ? null : _retrySource,
+          else if (_extensionError != null)
+            _ExtensionErrorCard(
+              message: _extensionError!,
+              onRetry: _loadingExtension ? null : _retryExtension,
             )
           else if (filteredEntries.isNotEmpty)
             ..._buildEntriesSection(
@@ -154,8 +154,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   ? 'No episodes loaded'
                   : 'No chapters loaded',
               subtitle: 'Choose another extension to load content',
-              actionLabel: 'Manage sources',
-              onAction: () => _openSources(context),
+              actionLabel: 'Manage extensions',
+              onAction: () => _openExtensions(context),
             ),
         ] else if (detail.episodes.isNotEmpty)
           ..._buildEntriesSection(
@@ -169,7 +169,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
         else if (detail.summary.isMovie)
           _ReadyToPlayCard(
             domain: domain,
-            onManageSources: () => _openSources(context),
+            onManageExtensions: () => _openExtensions(context),
           )
         else
           Padding(
@@ -185,8 +185,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   : 'No chapters loaded',
               subtitle:
                   'Select an extension above to load ${domain.unitPlural.toLowerCase()} for this title',
-              actionLabel: 'Manage sources',
-              onAction: () => _openSources(context),
+              actionLabel: 'Manage extensions',
+              onAction: () => _openExtensions(context),
             ),
           ),
       ],
@@ -313,8 +313,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       _extensionDetail = null;
       _searchResult = null;
       _selectedItemId = null;
-      _sourceError = null;
-      _loadingSource = true;
+      _extensionError = null;
+      _loadingExtension = true;
       _selectedSeason = null;
       _expandedEntries.clear();
     });
@@ -336,8 +336,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           _searchResult = paged;
           _selectedItemId = null;
           _extensionDetail = null;
-          _sourceError = 'No results found';
-          _loadingSource = false;
+          _extensionError = 'No results found';
+          _loadingExtension = false;
         });
         return;
       }
@@ -353,8 +353,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       }
       setState(() {
         _extensionDetail = null;
-        _sourceError = _reason(error);
-        _loadingSource = false;
+        _extensionError = _reason(error);
+        _loadingExtension = false;
       });
     }
   }
@@ -367,8 +367,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     setState(() {
       _selectedItemId = itemId;
       _extensionDetail = null;
-      _sourceError = null;
-      _loadingSource = true;
+      _extensionError = null;
+      _loadingExtension = true;
       _selectedSeason = null;
       _expandedEntries.clear();
     });
@@ -386,8 +386,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           : 'No chapters found';
       setState(() {
         _extensionDetail = detail;
-        _loadingSource = false;
-        _sourceError = detail.entries.isEmpty ? emptyMessage : null;
+        _loadingExtension = false;
+        _extensionError = detail.entries.isEmpty ? emptyMessage : null;
       });
     } catch (error) {
       if (!mounted || token != _loadToken) {
@@ -395,13 +395,13 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       }
       setState(() {
         _extensionDetail = null;
-        _sourceError = _reason(error);
-        _loadingSource = false;
+        _extensionError = _reason(error);
+        _loadingExtension = false;
       });
     }
   }
 
-  Future<void> _retrySource() async {
+  Future<void> _retryExtension() async {
     final ExtensionRecord? record = _selectedExtension;
     if (record == null) {
       return;
@@ -415,8 +415,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     setState(() {
       _extensionDetail = null;
       _searchResult = null;
-      _sourceError = null;
-      _loadingSource = true;
+      _extensionError = null;
+      _loadingExtension = true;
       _selectedSeason = null;
       _expandedEntries.clear();
     });
@@ -598,21 +598,22 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     return message.replaceFirst(RegExp(r'\.+$'), '');
   }
 
-  void _openSources(BuildContext context) {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen()));
+  void _openExtensions(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ExtensionsScreen()));
   }
 }
 
-class _SourceSelectorCard extends StatelessWidget {
-  const _SourceSelectorCard({
+class _ExtensionSelectorCard extends StatelessWidget {
+  const _ExtensionSelectorCard({
     required this.domain,
     required this.extensions,
     required this.selectedExtension,
     required this.loadingExtensions,
     required this.onSelectExtension,
     required this.onOpenSearchResults,
-    required this.onManageSources,
+    required this.onManageExtensions,
   });
 
   final MediaDomain domain;
@@ -621,7 +622,7 @@ class _SourceSelectorCard extends StatelessWidget {
   final bool loadingExtensions;
   final ValueChanged<String?> onSelectExtension;
   final VoidCallback? onOpenSearchResults;
-  final VoidCallback onManageSources;
+  final VoidCallback onManageExtensions;
 
   @override
   Widget build(BuildContext context) {
@@ -665,7 +666,7 @@ class _SourceSelectorCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Source', style: text.titleSmall),
+                    Text('Extension', style: text.titleSmall),
                     const SizedBox(height: 2),
                     Text(
                       selectedExtension == null
@@ -734,8 +735,8 @@ class _SourceSelectorCard extends StatelessWidget {
                   ),
                 ),
                 TextButton(
-                  onPressed: onManageSources,
-                  child: const Text('Manage sources'),
+                  onPressed: onManageExtensions,
+                  child: const Text('Manage extensions'),
                 ),
               ],
             ),
@@ -746,8 +747,8 @@ class _SourceSelectorCard extends StatelessWidget {
   }
 }
 
-class _SourceErrorCard extends StatelessWidget {
-  const _SourceErrorCard({required this.message, required this.onRetry});
+class _ExtensionErrorCard extends StatelessWidget {
+  const _ExtensionErrorCard({required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback? onRetry;
@@ -793,10 +794,13 @@ class _SourceErrorCard extends StatelessWidget {
 }
 
 class _ReadyToPlayCard extends StatelessWidget {
-  const _ReadyToPlayCard({required this.domain, required this.onManageSources});
+  const _ReadyToPlayCard({
+    required this.domain,
+    required this.onManageExtensions,
+  });
 
   final MediaDomain domain;
-  final VoidCallback onManageSources;
+  final VoidCallback onManageExtensions;
 
   @override
   Widget build(BuildContext context) {
@@ -839,8 +843,8 @@ class _ReadyToPlayCard extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           FilledButton.tonal(
-            onPressed: onManageSources,
-            child: const Text('Manage sources'),
+            onPressed: onManageExtensions,
+            child: const Text('Manage extensions'),
           ),
         ],
       ),

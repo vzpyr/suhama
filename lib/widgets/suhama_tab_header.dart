@@ -8,12 +8,12 @@ class SuhamaTabHeader extends StatelessWidget {
   const SuhamaTabHeader({
     super.key,
     required this.onOpenHistory,
-    required this.onOpenSources,
+    required this.onOpenExtensions,
     required this.onOpenSettings,
   });
 
   final VoidCallback onOpenHistory;
-  final VoidCallback onOpenSources;
+  final VoidCallback onOpenExtensions;
   final VoidCallback onOpenSettings;
 
   @override
@@ -35,8 +35,8 @@ class SuhamaTabHeader extends StatelessWidget {
           icon: const Icon(Icons.history_rounded),
         ),
         IconButton(
-          tooltip: 'Sources',
-          onPressed: onOpenSources,
+          tooltip: 'Extensions',
+          onPressed: onOpenExtensions,
           icon: const Icon(Icons.extension_outlined),
         ),
         IconButton(

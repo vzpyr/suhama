@@ -94,7 +94,7 @@ void main() {
             const Scaffold(
               body: LibraryScreen(
                 onOpenHistory: _noop,
-                onOpenSources: _noop,
+                onOpenExtensions: _noop,
                 onOpenSettings: _noop,
               ),
             ),
@@ -158,7 +158,7 @@ void main() {
             const Scaffold(
               body: LibraryScreen(
                 onOpenHistory: _noop,
-                onOpenSources: _noop,
+                onOpenExtensions: _noop,
                 onOpenSettings: _noop,
               ),
             ),
@@ -239,7 +239,7 @@ void main() {
           const Scaffold(
             body: LibraryScreen(
               onOpenHistory: _noop,
-              onOpenSources: _noop,
+              onOpenExtensions: _noop,
               onOpenSettings: _noop,
             ),
           ),

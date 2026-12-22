@@ -21,12 +21,12 @@ class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({
     super.key,
     required this.onOpenHistory,
-    required this.onOpenSources,
+    required this.onOpenExtensions,
     required this.onOpenSettings,
   });
 
   final VoidCallback onOpenHistory;
-  final VoidCallback onOpenSources;
+  final VoidCallback onOpenExtensions;
   final VoidCallback onOpenSettings;
 
   @override
@@ -80,7 +80,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         slivers: [
           SuhamaTabHeader(
             onOpenHistory: widget.onOpenHistory,
-            onOpenSources: widget.onOpenSources,
+            onOpenExtensions: widget.onOpenExtensions,
             onOpenSettings: widget.onOpenSettings,
           ),
           SliverToBoxAdapter(

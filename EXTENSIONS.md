@@ -29,7 +29,7 @@ The file is self-contained. Metadata, helper functions, and the domain methods a
 | `domain` | yes | string | `anime`, `tv`, `manga`, or `novels` |
 | `iconUrl` | no | string | Remote icon URL, cached by the host |
 | `language` | no | string | BCP 47 language tag such as `en` or `de` |
-| `description` | no | string | Short source description |
+| `description` | no | string | Short extension description |
 | `nsfw` | no | boolean | Defaults to `false` |
 | `lists` | no | array | Dynamic discovery lists |
 
@@ -324,13 +324,13 @@ async chapter(entryId, ctx) {
 - `content` is required and must be plain text.
 - Paragraphs should be separated by blank lines.
 - `title` is optional.
-- Use `ctx.html.toText` when the source returns HTML.
+- Use `ctx.html.toText` when the fetched response contains HTML.
 
 ## Import behavior
 
 The host validates the API version, metadata, and required methods before installing a file.
 
-Imported extensions appear under their declared domain in the Sources screen. The host caches icons, keeps cookies per extension, and surfaces extension errors without crashing the app.
+Imported extensions appear under their declared domain in the Extensions screen. The host caches icons, keeps cookies per extension, and surfaces extension errors without crashing the app.
 
 ## Future additions
 

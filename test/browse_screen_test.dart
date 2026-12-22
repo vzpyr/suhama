@@ -85,7 +85,7 @@ void main() {
               domain: MediaDomain.anime,
               active: true,
               onOpenHistory: _noop,
-              onOpenSources: _noop,
+              onOpenExtensions: _noop,
               onOpenSettings: _noop,
             ),
           ),
@@ -95,6 +95,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SuhamaLogoPill), findsOneWidget);
     expect(find.text('Suhama'), findsNothing);
+    expect(find.byTooltip('Extensions'), findsOneWidget);
+    expect(find.byTooltip('Sources'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'one');
     await tester.pump(const Duration(milliseconds: 400));

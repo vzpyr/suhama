@@ -25,14 +25,14 @@ class BrowseScreen extends ConsumerStatefulWidget {
     required this.domain,
     required this.active,
     required this.onOpenHistory,
-    required this.onOpenSources,
+    required this.onOpenExtensions,
     required this.onOpenSettings,
   });
 
   final MediaDomain domain;
   final bool active;
   final VoidCallback onOpenHistory;
-  final VoidCallback onOpenSources;
+  final VoidCallback onOpenExtensions;
   final VoidCallback onOpenSettings;
 
   @override
@@ -174,7 +174,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         slivers: [
           SuhamaTabHeader(
             onOpenHistory: widget.onOpenHistory,
-            onOpenSources: widget.onOpenSources,
+            onOpenExtensions: widget.onOpenExtensions,
             onOpenSettings: widget.onOpenSettings,
           ),
           SliverToBoxAdapter(

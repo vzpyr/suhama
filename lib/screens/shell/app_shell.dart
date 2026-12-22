@@ -7,7 +7,7 @@ import '../browse/browse_screen.dart';
 import '../history/history_screen.dart';
 import '../library/library_screen.dart';
 import '../settings/settings_screen.dart';
-import '../sources/sources_screen.dart';
+import '../extensions/extensions_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -37,9 +37,10 @@ class _AppShellState extends State<AppShell> {
         .push(MaterialPageRoute<void>(builder: (_) => const HistoryScreen()));
   }
 
-  void _openSources() {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen()));
+  void _openExtensions() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ExtensionsScreen()));
   }
 
   void _openSettings() {
@@ -103,7 +104,7 @@ class _AppShellState extends State<AppShell> {
                 domain: MediaDomain.values[index],
                 active: index == _selectedIndex,
                 onOpenHistory: _openHistory,
-                onOpenSources: _openSources,
+                onOpenExtensions: _openExtensions,
                 onOpenSettings: _openSettings,
               ),
             ),
@@ -111,7 +112,7 @@ class _AppShellState extends State<AppShell> {
             active: _selectedIndex == MediaDomain.values.length,
             child: LibraryScreen(
               onOpenHistory: _openHistory,
-              onOpenSources: _openSources,
+              onOpenExtensions: _openExtensions,
               onOpenSettings: _openSettings,
             ),
           ),

@@ -13,14 +13,14 @@ import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
 import '../../theme/suhama_tokens.dart';
 
-class SourcesScreen extends ConsumerStatefulWidget {
-  const SourcesScreen({super.key});
+class ExtensionsScreen extends ConsumerStatefulWidget {
+  const ExtensionsScreen({super.key});
 
   @override
-  ConsumerState<SourcesScreen> createState() => _SourcesScreenState();
+  ConsumerState<ExtensionsScreen> createState() => _ExtensionsScreenState();
 }
 
-class _SourcesScreenState extends ConsumerState<SourcesScreen>
+class _ExtensionsScreenState extends ConsumerState<ExtensionsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   bool _importing = false;
@@ -49,7 +49,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sources'),
+        title: const Text('Extensions'),
         actions: [
           IconButton(
             tooltip: 'Import extension',
