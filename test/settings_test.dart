@@ -72,4 +72,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(rotation.turns.value, 2);
   });
+
+  testWidgets('about screen stays scrollable in a compact viewport', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(960, 960);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(
+          ColorScheme.fromSeed(seedColor: SuhamaPaletteSwatch.purple.color),
+        ),
+        home: const AboutScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(find.byType(SuhamaLogo), findsOneWidget);
+    expect(find.text('Version ${AppConfig.appVersion}'), findsOneWidget);
+  });
 }

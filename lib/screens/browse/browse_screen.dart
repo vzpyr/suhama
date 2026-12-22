@@ -45,6 +45,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   Timer? _debounce;
   CatalogFilter _selectedFilter = CatalogFilter.all;
   String _debouncedQuery = '';
+  final List<MediaSummary> _searchExtraItems = [];
+  bool _searchHasMore = false;
+  bool _searchExtrasLoaded = false;
+  bool _loadingMoreSearch = false;
+  String? _searchMoreError;
+  int _searchNextPage = 2;
+  int _searchRequestToken = 0;
 
   @override
   void dispose() {
@@ -54,13 +61,28 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     super.dispose();
   }
 
+  void _resetSearchPagination() {
+    _searchExtraItems.clear();
+    _searchHasMore = false;
+    _searchExtrasLoaded = false;
+    _loadingMoreSearch = false;
+    _searchMoreError = null;
+    _searchNextPage = 2;
+    _searchRequestToken += 1;
+  }
+
+  void _setSearchQuery(String query) {
+    _debouncedQuery = query;
+    _resetSearchPagination();
+  }
+
   void _onQueryChanged(String raw) {
     setState(() {});
     _debounce?.cancel();
     final String trimmed = raw.trim();
     if (trimmed.isEmpty) {
       if (_debouncedQuery.isNotEmpty) {
-        setState(() => _debouncedQuery = '');
+        setState(() => _setSearchQuery(''));
       }
       return;
     }
@@ -68,20 +90,23 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       if (!mounted) {
         return;
       }
-      setState(() => _debouncedQuery = trimmed);
+      setState(() => _setSearchQuery(trimmed));
     });
   }
 
   void _onQuerySubmitted(String raw) {
     _debounce?.cancel();
     final String trimmed = raw.trim();
-    setState(() => _debouncedQuery = trimmed);
+    if (trimmed == _debouncedQuery) {
+      return;
+    }
+    setState(() => _setSearchQuery(trimmed));
   }
 
   void _clearSearch() {
     _debounce?.cancel();
     _searchController.clear();
-    setState(() => _debouncedQuery = '');
+    setState(() => _setSearchQuery(''));
   }
 
   void _openDetail(MediaSummary item) {
@@ -103,6 +128,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           filter: activeFilter,
           page: 1,
         );
+        if (mounted) {
+          setState(_resetSearchPagination);
+        }
         ref.invalidate(searchResultsProvider(key));
         await ref.read(searchResultsProvider(key).future);
       }
@@ -188,7 +216,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                           return;
                         }
                         HapticFeedback.selectionClick();
-                        setState(() => _selectedFilter = filter);
+                        setState(() {
+                          _selectedFilter = filter;
+                          _resetSearchPagination();
+                        });
                       },
                     );
                   },
@@ -364,10 +395,14 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final double itemHeight = posterHeight + textHeight;
     final double childAspectRatio = cardWidth / itemHeight;
 
+    final List<MediaSummary> items = [...response.items, ..._searchExtraItems];
+    final bool hasMore = _searchExtrasLoaded
+        ? _searchHasMore
+        : response.hasMore;
     final Set<String> seenHeroTags = <String>{};
     final List<bool> heroFlags = List<bool>.generate(
-      response.items.length,
-      (index) => seenHeroTags.add(response.items[index].heroTag),
+      items.length,
+      (index) => seenHeroTags.add(items[index].heroTag),
     );
 
     return [
@@ -409,7 +444,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             ),
           ),
         ),
-      if (response.items.isEmpty)
+      if (items.isEmpty)
         const SliverFillRemaining(
           hasScrollBody: false,
           child: EmptyStateView(
@@ -418,7 +453,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             subtitle: 'Try another title or filter',
           ),
         )
-      else
+      else ...[
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(
             horizontalPadding,
@@ -434,7 +469,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               childAspectRatio: childAspectRatio,
             ),
             delegate: SliverChildBuilderDelegate((context, index) {
-              final MediaSummary item = response.items[index];
+              final MediaSummary item = items[index];
               return MediaCard(
                 item: item,
                 width: cardWidth,
@@ -442,10 +477,100 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                 enableHero: heroFlags[index],
                 onTap: () => _openDetail(item),
               );
-            }, childCount: response.items.length),
+            }, childCount: items.length),
           ),
         ),
+        if (_loadingMoreSearch || _searchMoreError != null || hasMore)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                horizontalPadding,
+                SuhamaSpacing.sm,
+                horizontalPadding,
+                SuhamaSpacing.xxl,
+              ),
+              child: _buildSearchFooter(activeFilter, hasMore),
+            ),
+          ),
+      ],
     ];
+  }
+
+  Widget _buildSearchFooter(CatalogFilter activeFilter, bool hasMore) {
+    if (_loadingMoreSearch) {
+      return const Center(child: ExpressiveLoader(contained: true, size: 28));
+    }
+    if (_searchMoreError != null) {
+      final ThemeData theme = Theme.of(context);
+      return Column(
+        children: [
+          Text(
+            'Could not load more: ${_searchMoreError!}',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: SuhamaSpacing.sm),
+          TextButton(
+            onPressed: () => _loadMoreSearch(activeFilter),
+            child: const Text('Retry'),
+          ),
+        ],
+      );
+    }
+    if (hasMore) {
+      return Center(
+        child: OutlinedButton(
+          onPressed: () => _loadMoreSearch(activeFilter),
+          child: const Text('Load more'),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  Future<void> _loadMoreSearch(CatalogFilter activeFilter) async {
+    if (_loadingMoreSearch || _debouncedQuery.isEmpty) {
+      return;
+    }
+    final int token = _searchRequestToken;
+    final String query = _debouncedQuery;
+    final int nextPage = _searchNextPage;
+    final key = (
+      domain: widget.domain,
+      query: query,
+      filter: activeFilter,
+      page: nextPage,
+    );
+    setState(() {
+      _loadingMoreSearch = true;
+      _searchMoreError = null;
+    });
+    try {
+      ref.invalidate(searchResultsProvider(key));
+      final SearchResponse response = await ref.read(
+        searchResultsProvider(key).future,
+      );
+      if (!mounted || token != _searchRequestToken) {
+        return;
+      }
+      setState(() {
+        _searchExtraItems.addAll(response.items);
+        _searchNextPage = nextPage + 1;
+        _searchExtrasLoaded = true;
+        _searchHasMore = response.hasMore;
+        _loadingMoreSearch = false;
+      });
+    } catch (error) {
+      if (!mounted || token != _searchRequestToken) {
+        return;
+      }
+      setState(() {
+        _loadingMoreSearch = false;
+        _searchMoreError = describeAppError(error);
+      });
+    }
   }
 
   bool _isTopRatedSection(MediaSection section) {

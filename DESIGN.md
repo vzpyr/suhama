@@ -139,6 +139,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 ### Search
 - Use `SuhamaSearchField` (`lib/widgets/suhama_search_field.dart`), not stock `SearchBar`.
 - Pill radius, `searchHeight` 56, `surfaceContainerHigh` fill, focus border from `primary`, subtle unfocused `outlineVariant`, animated with `fast` + `enter`.
+- Catalog search pagination appends pages in place with a centered `Load more` outlined button, an in-place `ExpressiveLoader` while loading, and inline retry copy when a page fails.
 
 ### Media surfaces
 - `MediaCard` (`lib/widgets/media_card.dart`): poster radius `lg`, `Hero` sharing, scrim gradient at bottom, rank badge radius `sm`, score pill, bottom count badge radius `xs`, press scale 0.96.
