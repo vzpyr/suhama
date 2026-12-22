@@ -244,17 +244,10 @@ class TextReaderSettingsNotifier extends Notifier<TextReaderSettings> {
   static const String _keyFontId = 'text_reader_font_id';
   static const String _keyFontName = 'text_reader_font_name';
 
-  @override
-  TextReaderSettings build() {
-    Future.microtask(_load);
-    return const TextReaderSettings();
-  }
-
-  Future<void> _load() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
+  static TextReaderSettings readFromPreferences(SharedPreferences prefs) {
     final String fontId = prefs.getString(_keyFontId) ?? '';
     final String fontName = prefs.getString(_keyFontName) ?? '';
-    TextReaderSettings settings = TextReaderSettings(
+    return TextReaderSettings(
       theme: TextReaderTheme.fromName(prefs.getString(_keyTheme)),
       direction: TextReaderDirection.fromName(prefs.getString(_keyDirection)),
       layoutMode: TextReaderLayoutMode.fromName(
@@ -276,6 +269,29 @@ class TextReaderSettingsNotifier extends Notifier<TextReaderSettings> {
       fontId: fontId,
       fontName: fontName,
     );
+  }
+
+  @override
+  TextReaderSettings build() {
+    final TextReaderSettings? initial = ref.read(
+      initialTextReaderSettingsProvider,
+    );
+    if (initial != null) {
+      if (initial.fontId.isNotEmpty &&
+          !ref.read(customFontServiceProvider).isLoaded(initial.fontId)) {
+        Future.microtask(_load);
+        return initial.copyWith(fontId: '', fontName: '');
+      }
+      return initial;
+    }
+    Future.microtask(_load);
+    return const TextReaderSettings();
+  }
+
+  Future<void> _load() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    TextReaderSettings settings = readFromPreferences(prefs);
+    final String fontId = settings.fontId;
     if (fontId.isNotEmpty) {
       try {
         await ref.read(customFontServiceProvider).loadFont(fontId);
@@ -363,6 +379,10 @@ class TextReaderSettingsNotifier extends Notifier<TextReaderSettings> {
     }
   }
 }
+
+final initialTextReaderSettingsProvider = Provider<TextReaderSettings?>(
+  (ref) => null,
+);
 
 final textReaderSettingsProvider =
     NotifierProvider<TextReaderSettingsNotifier, TextReaderSettings>(

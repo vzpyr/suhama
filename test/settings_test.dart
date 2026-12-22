@@ -209,9 +209,56 @@ void main() {
       expect(prefs.getString('theme_font_name'), isNull);
     },
   );
+
+  test('preloaded custom font is applied immediately on first frame', () async {
+    SharedPreferences.setMockInitialValues({
+      'theme_font_id': 'inter',
+      'theme_font_name': 'Inter',
+    });
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final ThemeSettings initial = ThemeSettingsNotifier.readFromPreferences(
+      prefs,
+    );
+    final _LoadedFontService fontService = _LoadedFontService({'inter'});
+    final ProviderContainer container = ProviderContainer(
+      overrides: [
+        initialThemeSettingsProvider.overrideWithValue(initial),
+        customFontServiceProvider.overrideWithValue(fontService),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final ThemeSettings immediate = container.read(themeSettingsProvider);
+    expect(immediate.fontId, 'inter');
+    expect(immediate.fontName, 'Inter');
+    expect(immediate.fontFamily, bunnyFontFamilyKey('inter'));
+    expect(fontService.loadCalls, 0);
+  });
+}
+
+class _LoadedFontService implements CustomFontService {
+  _LoadedFontService(this._loadedIds);
+
+  final Set<String> _loadedIds;
+  int loadCalls = 0;
+
+  @override
+  bool isLoaded(String id) => id.isEmpty || _loadedIds.contains(id);
+
+  @override
+  Future<void> loadFont(String id) async {
+    loadCalls += 1;
+    _loadedIds.add(id);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FailingFontService implements CustomFontService {
+  @override
+  bool isLoaded(String id) => false;
+
   @override
   Future<void> loadFont(String id) async {
     throw StateError('failed');

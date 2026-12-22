@@ -37,6 +37,9 @@ class CustomFontService {
   final Map<String, Future<void>> _previewFutures = {};
   Future<void> _previewQueue = Future<void>.value();
 
+  bool isLoaded(String id) =>
+      id.isEmpty || _loadedFamilies.contains(bunnyFontFamilyKey(id));
+
   Future<List<BunnyFontInfo>> fetchFontList() async {
     final Response<dynamic> response = await _dio.get<dynamic>(
       '$bunnyFontsBase/list',

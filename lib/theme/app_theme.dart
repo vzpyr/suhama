@@ -116,6 +116,9 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
     if (initial != null) {
       if (initial.fontId.isNotEmpty) {
         final String fontId = initial.fontId;
+        if (ref.read(customFontServiceProvider).isLoaded(fontId)) {
+          return initial;
+        }
         _pendingFontId = fontId;
         Future.microtask(() => _loadFont(fontId));
         return initial.copyWith(fontId: '');
