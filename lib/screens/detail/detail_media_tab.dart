@@ -98,7 +98,6 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: [
         _ExtensionSelectorCard(
-          domain: domain,
           extensions: domainExtensions,
           selectedExtension: selectedExtension,
           loadingExtensions: installedAsync.isLoading,
@@ -154,8 +153,6 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   ? 'No episodes loaded'
                   : 'No chapters loaded',
               subtitle: 'Choose another extension to load content',
-              actionLabel: 'Manage extensions',
-              onAction: () => _openExtensions(context),
             ),
         ] else if (detail.episodes.isNotEmpty)
           ..._buildEntriesSection(
@@ -167,10 +164,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
             isExtensionContent: false,
           )
         else if (detail.summary.isMovie)
-          _ReadyToPlayCard(
-            domain: domain,
-            onManageExtensions: () => _openExtensions(context),
-          )
+          _ReadyToPlayCard(domain: domain)
         else
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 28),
@@ -185,8 +179,6 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   : 'No chapters loaded',
               subtitle:
                   'Select an extension above to load ${domain.unitPlural.toLowerCase()} for this title',
-              actionLabel: 'Manage extensions',
-              onAction: () => _openExtensions(context),
             ),
           ),
       ],
@@ -607,7 +599,6 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
 
 class _ExtensionSelectorCard extends StatelessWidget {
   const _ExtensionSelectorCard({
-    required this.domain,
     required this.extensions,
     required this.selectedExtension,
     required this.loadingExtensions,
@@ -616,7 +607,6 @@ class _ExtensionSelectorCard extends StatelessWidget {
     required this.onManageExtensions,
   });
 
-  final MediaDomain domain;
   final List<ExtensionRecord> extensions;
   final ExtensionRecord? selectedExtension;
   final bool loadingExtensions;
@@ -626,9 +616,7 @@ class _ExtensionSelectorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final TextTheme text = theme.textTheme;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final String? selectedId = selectedExtension?.metadata.id;
     final String? validSelectedId =
         selectedId != null &&
@@ -644,103 +632,58 @@ class _ExtensionSelectorCard extends StatelessWidget {
         color: scheme.surfaceContainerLow,
         borderRadius: SuhamaRadii.xl,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  borderRadius: SuhamaRadii.md,
-                ),
-                child: Icon(
-                  Icons.extension_outlined,
-                  color: scheme.onSecondaryContainer,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Extension', style: text.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      selectedExtension == null
-                          ? 'No extension selected'
-                          : '${selectedExtension!.metadata.title} · ${selectedExtension!.metadata.version}',
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  key: ValueKey<String?>(validSelectedId),
-                  initialValue: validSelectedId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Extension',
-                    hintText: 'Select extension',
-                    isDense: true,
-                  ),
-                  items: [
-                    for (final ExtensionRecord record in extensions)
-                      DropdownMenuItem<String>(
-                        value: record.metadata.id,
-                        child: Text(
-                          record.metadata.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: loadingExtensions || extensions.isEmpty
-                      ? null
-                      : onSelectExtension,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: IconButton.filledTonal(
-                  tooltip: 'Search results',
-                  onPressed: onOpenSearchResults,
-                  icon: const Icon(Icons.manage_search_rounded),
-                ),
-              ),
-            ],
-          ),
-          if (extensions.isEmpty && !loadingExtensions) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'No extensions installed for ${domain.label}',
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: onManageExtensions,
-                  child: const Text('Manage extensions'),
-                ),
-              ],
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer,
+              borderRadius: SuhamaRadii.md,
             ),
-          ],
+            child: Icon(
+              Icons.extension_outlined,
+              color: scheme.onSecondaryContainer,
+            ),
+          ),
+          const SizedBox(width: SuhamaSpacing.md),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              key: ValueKey<String?>(validSelectedId),
+              initialValue: validSelectedId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                hintText: 'Select extension',
+                isDense: true,
+              ),
+              items: [
+                for (final ExtensionRecord record in extensions)
+                  DropdownMenuItem<String>(
+                    value: record.metadata.id,
+                    child: Text(
+                      record.metadata.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: loadingExtensions || extensions.isEmpty
+                  ? null
+                  : onSelectExtension,
+            ),
+          ),
+          const SizedBox(width: SuhamaSpacing.sm),
+          IconButton.filledTonal(
+            tooltip: 'Search results',
+            onPressed: onOpenSearchResults,
+            icon: const Icon(Icons.manage_search_rounded),
+          ),
+          const SizedBox(width: SuhamaSpacing.sm),
+          IconButton.filledTonal(
+            tooltip: 'Extensions',
+            onPressed: onManageExtensions,
+            icon: const Icon(Icons.extension_outlined),
+          ),
         ],
       ),
     );
@@ -794,13 +737,9 @@ class _ExtensionErrorCard extends StatelessWidget {
 }
 
 class _ReadyToPlayCard extends StatelessWidget {
-  const _ReadyToPlayCard({
-    required this.domain,
-    required this.onManageExtensions,
-  });
+  const _ReadyToPlayCard({required this.domain});
 
   final MediaDomain domain;
-  final VoidCallback onManageExtensions;
 
   @override
   Widget build(BuildContext context) {
@@ -840,11 +779,6 @@ class _ReadyToPlayCard extends StatelessWidget {
             'Select an extension above to load streams for this movie',
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 20),
-          FilledButton.tonal(
-            onPressed: onManageExtensions,
-            child: const Text('Manage extensions'),
           ),
         ],
       ),
