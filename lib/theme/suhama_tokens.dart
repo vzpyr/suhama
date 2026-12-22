@@ -53,6 +53,7 @@ abstract final class SuhamaSizes {
   static const double heroHeight = 360;
   static const double storyBarHeight = 3;
   static const double playerAction = 42;
+  static const double aboutLogo = 144;
 }
 
 abstract final class SuhamaMotion {
@@ -79,6 +80,11 @@ abstract final class SuhamaColors {
   static const Color canvas = Color(0xFF000000);
   static const Color onMedia = Color(0xFFFFFFFF);
   static const Color rating = Color(0xFFFFCA28);
+}
+
+abstract final class SuhamaLogoColors {
+  static const Color background = Color(0xFF121417);
+  static const Color foreground = Color(0xFFFFFFFF);
 }
 
 enum SuhamaPaletteSwatch {

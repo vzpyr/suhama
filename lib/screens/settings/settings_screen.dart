@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/config.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/suhama_tokens.dart';
+import 'about_screen.dart';
 import 'color_and_theme_screen.dart';
 import 'font_picker_screen.dart';
 import 'settings_widgets.dart';
@@ -59,12 +60,20 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: SuhamaSpacing.xxl),
           const SettingsSectionHeader(title: 'About'),
-          const SettingsGroup(
+          SettingsGroup(
             children: [
               SettingsRow(
                 icon: Icons.info_outline_rounded,
                 title: AppConfig.appName,
                 subtitle: 'Version ${AppConfig.appVersion}',
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AboutScreen(),
+                    ),
+                  );
+                },
               ),
             ],
           ),

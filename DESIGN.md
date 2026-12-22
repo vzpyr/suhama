@@ -26,6 +26,7 @@ Single sources of truth:
 Colors come only from:
 - `Theme.of(context).colorScheme` for all normal surfaces, content, containers, outlines, errors, and interactive states
 - `SuhamaColors` for app-level media/scrim chrome: `scrim`, `canvas`, `onMedia`, `rating`
+- `SuhamaLogoColors` for the app logo mark: `background`, `foreground`
 - `SuhamaPaletteSwatch` for the circular palette color swatches (red, pink, purple, deep purple, indigo, blue, light blue, cyan, teal, green, light green, lime, yellow, amber, orange, deep orange, brown, grey, blue grey) used as palette seeds when dynamic color is off
 - `SuhamaPlayerColors` for video player panels and subtitles
 - `SuhamaReaderColors` for text reader and manga reader palettes
@@ -151,6 +152,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Segmented controls full width inside the group with matching token padding.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
 - Main `SettingsScreen` has an `Appearance` section with `Color and theme` (pushes `ColorAndThemeScreen`) and `Font` (pushes `FontPickerScreen`) rows; theme mode, AMOLED dark mode, dynamic color, palette color, custom color, and palette style live on `ColorAndThemeScreen`.
+- The `About` section has a `Suhama` row that pushes `AboutScreen`, which shows the centered `SuhamaLogo` above the centered app name and version. Tapping the logo spins it once with `SuhamaMotion.loader` + `enter` through an ink surface with a `Spin logo` tooltip.
 - Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled and visibly locked while dynamic color is on.
 
 ### History
