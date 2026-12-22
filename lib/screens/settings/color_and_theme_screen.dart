@@ -45,17 +45,15 @@ class ColorAndThemeScreen extends ConsumerWidget {
                 },
               ),
               const Divider(indent: 70, endIndent: 16),
-              SettingsRow(
-                icon: Icons.colorize_outlined,
-                title: 'Palette color',
-                subtitle: dynamicColor
-                    ? 'Locked while dynamic color is on'
-                    : settings.useCustomColor
-                    ? 'Custom · ${_hex(settings.customColor)}'
-                    : '${settings.paletteColor.label} · ${_hex(settings.paletteColor.color)}',
-                trailing: dynamicColor
-                    ? const Icon(Icons.lock_outline_rounded)
-                    : null,
+              Opacity(
+                opacity: dynamicColor ? 0.45 : 1,
+                child: SettingsRow(
+                  icon: Icons.colorize_outlined,
+                  title: 'Palette color',
+                  subtitle: settings.useCustomColor
+                      ? 'Custom · ${_hex(settings.customColor)}'
+                      : '${settings.paletteColor.label} · ${_hex(settings.paletteColor.color)}',
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -103,26 +101,23 @@ class ColorAndThemeScreen extends ConsumerWidget {
                 ),
               ),
               const Divider(indent: 70, endIndent: 16),
-              SettingsRow(
-                icon: Icons.tune_rounded,
-                title: 'Palette style',
-                subtitle: dynamicColor
-                    ? 'Locked while dynamic color is on'
-                    : settings.paletteVariant.label,
-                trailing: Icon(
-                  dynamicColor
-                      ? Icons.lock_outline_rounded
-                      : Icons.chevron_right_rounded,
+              Opacity(
+                opacity: dynamicColor ? 0.45 : 1,
+                child: SettingsRow(
+                  icon: Icons.tune_rounded,
+                  title: 'Palette style',
+                  subtitle: settings.paletteVariant.label,
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: dynamicColor
+                      ? null
+                      : () {
+                          _pickPaletteVariant(
+                            context,
+                            ref,
+                            settings.paletteVariant,
+                          );
+                        },
                 ),
-                onTap: dynamicColor
-                    ? null
-                    : () {
-                        _pickPaletteVariant(
-                          context,
-                          ref,
-                          settings.paletteVariant,
-                        );
-                      },
               ),
             ],
           ),

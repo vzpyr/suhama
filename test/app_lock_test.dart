@@ -195,7 +195,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppLockScreen), findsOneWidget);
-    expect(find.text('Locked while app lock is off'), findsNWidgets(2));
+    expect(find.text('Locked while app lock is off'), findsNothing);
+    expect(find.text('Update your 6-digit PIN'), findsOneWidget);
+    expect(find.text('Use fingerprint or face unlock'), findsOneWidget);
     final List<Switch> initialSwitches = tester
         .widgetList<Switch>(find.byType(Switch))
         .toList();

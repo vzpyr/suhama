@@ -17,11 +17,9 @@ class AppLockScreen extends ConsumerWidget {
     final bool biometricsEnabled = enabled && state.settings.biometricsEnabled;
     final bool biometricsSelectable = enabled && state.biometricsAvailable;
 
-    final String biometricsSubtitle = !enabled
-        ? 'Locked while app lock is off'
-        : state.biometricsAvailable
-        ? 'Use fingerprint or face unlock'
-        : 'No biometrics available on this device';
+    final String biometricsSubtitle = enabled && !state.biometricsAvailable
+        ? 'No biometrics available on this device'
+        : 'Use fingerprint or face unlock';
 
     return Scaffold(
       appBar: AppBar(title: const Text('App lock')),
@@ -53,14 +51,8 @@ class AppLockScreen extends ConsumerWidget {
                 child: SettingsRow(
                   icon: Icons.pin_outlined,
                   title: 'Change PIN',
-                  subtitle: enabled
-                      ? 'Update your 6-digit PIN'
-                      : 'Locked while app lock is off',
-                  trailing: Icon(
-                    enabled
-                        ? Icons.chevron_right_rounded
-                        : Icons.lock_outline_rounded,
-                  ),
+                  subtitle: 'Update your 6-digit PIN',
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: enabled ? () => _changePin(context, ref) : null,
                 ),
               ),
