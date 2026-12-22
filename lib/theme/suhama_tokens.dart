@@ -58,6 +58,12 @@ abstract final class SuhamaSizes {
   static const double storyBarHeight = 3;
   static const double playerAction = 42;
   static const double aboutLogo = 144;
+  static const double pinKeySize = 76;
+  static const double pinBadgeSize = 68;
+  static const double pinIndicatorSlot = 28;
+  static const double pinDotSize = 12;
+  static const double pinShapeSize = 24;
+  static const double pinMaxWidth = 316;
 }
 
 abstract final class SuhamaMotion {

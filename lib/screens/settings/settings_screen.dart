@@ -2,9 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config.dart';
+import '../../security/app_lock_models.dart';
+import '../../security/app_lock_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/suhama_tokens.dart';
 import 'about_screen.dart';
+import 'app_lock_screen.dart';
 import 'color_and_theme_screen.dart';
 import 'font_picker_screen.dart';
 import 'settings_widgets.dart';
@@ -16,6 +19,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeSettings settings = ref.watch(themeSettingsProvider);
+    final AppLockState appLockState = ref.watch(appLockProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -72,6 +76,25 @@ class SettingsScreen extends ConsumerWidget {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const TrackersScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: SuhamaSpacing.xxl),
+          const SettingsSectionHeader(title: 'Security'),
+          SettingsGroup(
+            children: [
+              SettingsRow(
+                icon: Icons.lock_outline_rounded,
+                title: 'App lock',
+                subtitle: appLockState.settings.statusLabel,
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AppLockScreen(),
                     ),
                   );
                 },

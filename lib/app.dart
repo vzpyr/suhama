@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config.dart';
 import 'core/navigation.dart';
+import 'screens/lock/app_lock_gate.dart';
 import 'screens/shell/app_shell.dart';
 import 'theme/app_theme.dart';
 import 'theme/suhama_dynamic_color.dart';
@@ -65,7 +66,7 @@ class SuhamaApp extends ConsumerWidget {
                 systemNavigationBarIconBrightness: iconBrightness,
                 systemNavigationBarContrastEnforced: false,
               ),
-              child: child ?? const SizedBox.shrink(),
+              child: AppLockGate(child: child ?? const SizedBox.shrink()),
             );
           },
           home: const AppShell(),
