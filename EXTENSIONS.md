@@ -246,7 +246,49 @@ async streams(entryId, ctx) {
 - `url` must be an absolute `http` or `https` URL.
 - `label`, `hoster`, `quality`, and `headers` are optional.
 - `subtitles` is optional.
-- Hoster extraction is the extension's responsibility in v1. There is no built-in hoster resolver.
+- Hoster extraction is the extension's responsibility in v1, but common hosters are available through built-in explicit extractors.
+
+### `ctx.extractors`
+
+Each method takes an embed URL and optional options and returns `{ sources, subtitles }` in the same shape as `streams`:
+
+```js
+const result = await ctx.extractors.streamwish(url, {
+  headers: { Referer: 'https://source.example/' },
+  prefix: 'Server 1',
+});
+```
+
+Available extractors:
+
+`abyss`, `blogger`, `burstcloud`, `dailymotion`, `doodstream`, `embed4me`, `fastream`, `filemoon`
+
+`fourshared`, `gdriveplayer`, `goodstream`, `googledrive`, `lulu`, `maxstream`, `mediafire`, `mixdrop`
+
+`mp4upload`, `okru`, `pixeldrain`, `rumble`, `sendvid`, `sibnet`, `solidfiles`, `streamlare`
+
+`streamtape`, `streamwish`, `streamz`, `upstream`, `uqload`, `vidara`, `vidbom`, `vidguard`
+
+`vidhide`, `vidmoly`, `vido`, `vidoza`, `vimeos`, `vk`, `voe`, `vudeo`
+
+`yourupload`, `youtube`
+
+Supported options:
+
+- `headers`: extra request headers.
+- `prefix`: prefix added to every source label.
+- `quality`: quality override for `fourshared`, `mixdrop`, `mp4upload`, `streamtape`, `streamz`, `vidoza`, and `yourupload`.
+- `redirect`: follow Doodstream's redirect before extracting (default `true`).
+- `fixQualities`: map Okru quality names such as `full` and `hd` to `1080p` and `720p` (default `true`).
+- `referer`: override the referer for `fastream`, `filemoon`, `mixdrop`, `rumble`, `streamlare`, `upstream`, `vimeos`, and `vudeo`.
+- `name`: display name for `burstcloud`, `gdriveplayer`, `goodstream`, `googledrive`, and `yourupload`.
+- `suffix`: title suffix for `blogger`, `mp4upload`, and `streamlare`.
+- `baseUrl`: Dailymotion base URL override.
+- `password`: Dailymotion password for protected videos.
+- `lang`: optional language suffix for MixDrop labels.
+- `needsSleep`: keep Fastream's 5.1 second preflight wait (default `true`).
+
+Each extractor returns empty sources when it cannot resolve a URL.
 
 ## Manga content
 
@@ -294,4 +336,4 @@ Imported extensions appear under their declared domain in the Sources screen. Th
 
 New optional metadata fields, optional methods, and host context helpers are additive within API version `1`. Breaking contract changes require a new `apiVersion`.
 
-Built-in hoster resolvers are intentionally out of scope for v1. They can be added later as an additive host helper without changing existing extensions.
+New explicit hoster extractors can be added under `ctx.extractors` without changing existing extensions.

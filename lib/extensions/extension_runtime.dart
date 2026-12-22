@@ -10,6 +10,8 @@ import '../core/network.dart';
 import 'cookie_jar.dart';
 import 'extension_models.dart';
 import 'html_bridge.dart';
+import 'stream_extractors/extractor_support.dart';
+import 'stream_extractors/stream_extractors.dart';
 
 const Duration extensionRuntimeCallTimeout = Duration(seconds: 8);
 const Duration extensionRuntimeInspectTimeout = Duration(seconds: 8);
@@ -135,7 +137,16 @@ Future<String> _extensionIsolateEntry(Map<String, Object?> request) async {
       }
     });
 
+    js.onMessage('ext_extract', (dynamic payload) async {
+      try {
+        return await _handleStreamExtractor(payload, dio, jar);
+      } catch (error) {
+        throw JsError(_isolateErrorMessage(error));
+      }
+    });
+
     js.eval(_extensionBootstrapJs);
+    js.eval('__installExtractors(${jsonEncode(streamExtractorNames)})');
     final Object? loaded = await js.awaitPromise(
       js.eval('__loadExtension()'),
       timeout: awaitTimeout,
@@ -298,6 +309,46 @@ Future<String> _handleHttpRequest(
   });
 }
 
+Future<String> _handleStreamExtractor(
+  Object? payload,
+  Dio dio,
+  CookieJar jar,
+) async {
+  final Map<Object?, Object?> request = _decodeRequestMap(
+    payload,
+    'extractor request',
+  );
+  final Object? nameRaw = request['name'];
+  final Object? urlRaw = request['url'];
+  if (nameRaw is! String || nameRaw.trim().isEmpty) {
+    throw const ExtensionException('Extractor name is required');
+  }
+  if (urlRaw is! String || urlRaw.trim().isEmpty) {
+    throw const ExtensionException('Extractor URL is required');
+  }
+  final String url = urlRaw.trim();
+  final Uri? uri = Uri.tryParse(url);
+  if (uri == null ||
+      !uri.isAbsolute ||
+      (uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.host.isEmpty) {
+    throw const ExtensionException(
+      'Extractor URL must be an absolute http or https URL',
+    );
+  }
+  final ExtractorOptions options = ExtractorOptions.fromJson(
+    request['options'],
+  );
+  final ExtractorNetwork network = ExtractorNetwork(dio, jar);
+  final ExtractorResult result = await runStreamExtractor(
+    name: nameRaw.trim().toLowerCase(),
+    url: url,
+    options: options,
+    network: network,
+  );
+  return jsonEncode(result.toJson());
+}
+
 Map<Object?, Object?> _decodeRequestMap(Object? payload, String context) {
   Object? decoded = payload;
   if (payload is String) {
@@ -410,7 +461,26 @@ const __html = {
   },
 };
 
-globalThis.__ctx = { http: __http, html: __html };
+const __callExtractor = async function (name, url, options) {
+  const payload = { name: name, url: String(url) };
+  if (options !== undefined && options !== null) {
+    payload.options = options;
+  }
+  const raw = await sendMessage('ext_extract', JSON.stringify(payload));
+  return JSON.parse(raw);
+};
+
+const __extractors = {};
+
+globalThis.__installExtractors = function (names) {
+  for (const name of names) {
+    __extractors[name] = function (url, options) {
+      return __callExtractor(name, url, options);
+    };
+  }
+};
+
+globalThis.__ctx = { http: __http, html: __html, extractors: __extractors };
 
 globalThis.__loadExtension = async function () {
   const module = await import('ext.js');
