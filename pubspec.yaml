@@ -1,7 +1,7 @@
 name: suhama
 description: "Custom-themed Flutter discovery and reading client for anime, TV, manga, and light novels."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.14.0
