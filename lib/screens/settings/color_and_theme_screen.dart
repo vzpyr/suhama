@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 import 'settings_widgets.dart';
 
 class ColorAndThemeScreen extends ConsumerWidget {
@@ -17,10 +17,10 @@ class ColorAndThemeScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Color and theme')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
-          TsuzuriSpacing.lg,
-          TsuzuriSpacing.sm,
-          TsuzuriSpacing.lg,
-          TsuzuriSpacing.xxxl,
+          SuhamaSpacing.lg,
+          SuhamaSpacing.sm,
+          SuhamaSpacing.lg,
+          SuhamaSpacing.xxxl,
         ),
         children: [
           const SettingsSectionHeader(title: 'Color'),
@@ -59,17 +59,17 @@ class ColorAndThemeScreen extends ConsumerWidget {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  TsuzuriSpacing.lg,
+                  SuhamaSpacing.lg,
                   0,
-                  TsuzuriSpacing.lg,
-                  TsuzuriSpacing.md,
+                  SuhamaSpacing.lg,
+                  SuhamaSpacing.md,
                 ),
                 child: Wrap(
-                  spacing: TsuzuriSpacing.sm,
-                  runSpacing: TsuzuriSpacing.sm,
+                  spacing: SuhamaSpacing.sm,
+                  runSpacing: SuhamaSpacing.sm,
                   children: [
-                    for (final TsuzuriPaletteSwatch swatch
-                        in TsuzuriPaletteSwatch.values)
+                    for (final SuhamaPaletteSwatch swatch
+                        in SuhamaPaletteSwatch.values)
                       _SwatchButton(
                         color: swatch.color,
                         label: swatch.label,
@@ -132,14 +132,14 @@ class ColorAndThemeScreen extends ConsumerWidget {
               const SettingsRow(
                 icon: Icons.brightness_6_outlined,
                 title: 'Theme',
-                subtitle: 'Choose how Tsuzuri appears',
+                subtitle: 'Choose how Suhama appears',
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  TsuzuriSpacing.lg,
+                  SuhamaSpacing.lg,
                   0,
-                  TsuzuriSpacing.lg,
-                  TsuzuriSpacing.lg,
+                  SuhamaSpacing.lg,
+                  SuhamaSpacing.lg,
                 ),
                 child: SizedBox(
                   width: double.infinity,
@@ -191,7 +191,7 @@ class ColorAndThemeScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: TsuzuriSpacing.xxl),
+          const SizedBox(height: SuhamaSpacing.xxl),
         ],
       ),
     );
@@ -212,14 +212,14 @@ class ColorAndThemeScreen extends ConsumerWidget {
             return SafeArea(
               child: ListView(
                 shrinkWrap: true,
-                padding: const EdgeInsets.only(bottom: TsuzuriSpacing.xxl),
+                padding: const EdgeInsets.only(bottom: SuhamaSpacing.xxl),
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      TsuzuriSpacing.xl,
+                      SuhamaSpacing.xl,
                       0,
-                      TsuzuriSpacing.xl,
-                      TsuzuriSpacing.md,
+                      SuhamaSpacing.xl,
+                      SuhamaSpacing.md,
                     ),
                     child: Text(
                       'Palette style',
@@ -287,8 +287,8 @@ class _SwatchButton extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool enabled = onTap != null;
     final Color iconColor = color.computeLuminance() > 0.45
-        ? TsuzuriColors.canvas
-        : TsuzuriColors.onMedia;
+        ? SuhamaColors.canvas
+        : SuhamaColors.onMedia;
     return Tooltip(
       message: label,
       child: Semantics(
@@ -299,8 +299,8 @@ class _SwatchButton extends StatelessWidget {
         child: Opacity(
           opacity: enabled ? 1 : 0.35,
           child: SizedBox(
-            width: TsuzuriSizes.paletteSwatchRing,
-            height: TsuzuriSizes.paletteSwatchRing,
+            width: SuhamaSizes.paletteSwatchRing,
+            height: SuhamaSizes.paletteSwatchRing,
             child: Material(
               color: scheme.surface,
               shape: CircleBorder(
@@ -314,7 +314,7 @@ class _SwatchButton extends StatelessWidget {
                 onTap: onTap,
                 customBorder: const CircleBorder(),
                 child: Padding(
-                  padding: const EdgeInsets.all(TsuzuriSpacing.xs),
+                  padding: const EdgeInsets.all(SuhamaSpacing.xs),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: color,
@@ -324,7 +324,7 @@ class _SwatchButton extends StatelessWidget {
                         ? const SizedBox.expand()
                         : Icon(
                             icon,
-                            size: TsuzuriSizes.iconSmall,
+                            size: SuhamaSizes.iconSmall,
                             color: iconColor,
                           ),
                   ),
@@ -376,9 +376,9 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
                 border: Border.all(color: scheme.outlineVariant, width: 2),
               ),
             ),
-            const SizedBox(height: TsuzuriSpacing.sm),
+            const SizedBox(height: SuhamaSpacing.sm),
             Text(_hex(_color.toColor()), style: theme.textTheme.titleMedium),
-            const SizedBox(height: TsuzuriSpacing.lg),
+            const SizedBox(height: SuhamaSpacing.lg),
             _ChannelSlider(
               label: 'Hue',
               value: _color.hue,

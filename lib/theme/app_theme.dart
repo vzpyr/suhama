@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'custom_font.dart';
-import 'tsuzuri_tokens.dart';
+import 'suhama_tokens.dart';
 
-extension TsuzuriPaletteVariantLabel on DynamicSchemeVariant {
+extension SuhamaPaletteVariantLabel on DynamicSchemeVariant {
   String get label => switch (this) {
     DynamicSchemeVariant.tonalSpot => 'Tonal spot',
     DynamicSchemeVariant.fidelity => 'Fidelity',
@@ -23,9 +23,9 @@ class ThemeSettings {
   const ThemeSettings({
     this.mode = ThemeMode.system,
     this.useDynamicColor = true,
-    this.paletteColor = TsuzuriPaletteSwatch.purple,
+    this.paletteColor = SuhamaPaletteSwatch.purple,
     this.useCustomColor = false,
-    this.customColor = TsuzuriPaletteSwatch.defaultColor,
+    this.customColor = SuhamaPaletteSwatch.defaultColor,
     this.paletteVariant = DynamicSchemeVariant.tonalSpot,
     this.useAmoledDark = false,
     this.fontId = '',
@@ -34,7 +34,7 @@ class ThemeSettings {
 
   final ThemeMode mode;
   final bool useDynamicColor;
-  final TsuzuriPaletteSwatch paletteColor;
+  final SuhamaPaletteSwatch paletteColor;
   final bool useCustomColor;
   final Color customColor;
   final DynamicSchemeVariant paletteVariant;
@@ -52,7 +52,7 @@ class ThemeSettings {
   ThemeSettings copyWith({
     ThemeMode? mode,
     bool? useDynamicColor,
-    TsuzuriPaletteSwatch? paletteColor,
+    SuhamaPaletteSwatch? paletteColor,
     bool? useCustomColor,
     Color? customColor,
     DynamicSchemeVariant? paletteVariant,
@@ -99,13 +99,13 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
     ThemeSettings settings = ThemeSettings(
       mode: _modeFromName(prefs.getString(_keyMode)),
       useDynamicColor: prefs.getBool(_keyDynamicColor) ?? true,
-      paletteColor: TsuzuriPaletteSwatch.fromName(
+      paletteColor: SuhamaPaletteSwatch.fromName(
         prefs.getString(_keyPaletteColor),
       ),
       useCustomColor: prefs.getBool(_keyUseCustomColor) ?? false,
       customColor: Color(
         prefs.getInt(_keyCustomColor) ??
-            TsuzuriPaletteSwatch.defaultColor.toARGB32(),
+            SuhamaPaletteSwatch.defaultColor.toARGB32(),
       ),
       paletteVariant: _variantFromName(prefs.getString(_keyPaletteVariant)),
       useAmoledDark: prefs.getBool(_keyAmoledDark) ?? false,
@@ -139,7 +139,7 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
     await prefs.setBool(_keyDynamicColor, enabled);
   }
 
-  Future<void> setPaletteColor(TsuzuriPaletteSwatch color) async {
+  Future<void> setPaletteColor(SuhamaPaletteSwatch color) async {
     state = state.copyWith(paletteColor: color, useCustomColor: false);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyPaletteColor, color.name);
@@ -209,19 +209,19 @@ abstract final class AppTheme {
       return scheme;
     }
     Color step(double alpha) => Color.alphaBlend(
-      TsuzuriColors.onMedia.withValues(alpha: alpha),
-      TsuzuriColors.canvas,
+      SuhamaColors.onMedia.withValues(alpha: alpha),
+      SuhamaColors.canvas,
     );
     return scheme.copyWith(
-      surface: TsuzuriColors.canvas,
-      surfaceDim: TsuzuriColors.canvas,
+      surface: SuhamaColors.canvas,
+      surfaceDim: SuhamaColors.canvas,
       surfaceBright: step(0.18),
-      surfaceContainerLowest: TsuzuriColors.canvas,
+      surfaceContainerLowest: SuhamaColors.canvas,
       surfaceContainerLow: step(0.04),
       surfaceContainer: step(0.06),
       surfaceContainerHigh: step(0.09),
       surfaceContainerHighest: step(0.12),
-      surfaceTint: TsuzuriColors.canvas,
+      surfaceTint: SuhamaColors.canvas,
     );
   }
 
@@ -324,14 +324,14 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         color: scheme.surfaceContainerLow,
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.xl),
+        shape: const RoundedRectangleBorder(borderRadius: SuhamaRadii.xl),
         clipBehavior: Clip.antiAlias,
       ),
       chipTheme: ChipThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
         selectedColor: scheme.secondaryContainer,
         side: BorderSide.none,
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.md),
+        shape: const RoundedRectangleBorder(borderRadius: SuhamaRadii.md),
         labelStyle: tunedText.labelLarge?.copyWith(color: scheme.onSurface),
         secondaryLabelStyle: tunedText.labelLarge?.copyWith(
           color: scheme.onSecondaryContainer,
@@ -381,12 +381,12 @@ abstract final class AppTheme {
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.sheet),
+        shape: const RoundedRectangleBorder(borderRadius: SuhamaRadii.sheet),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.xxl),
+        shape: const RoundedRectangleBorder(borderRadius: SuhamaRadii.xxl),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -394,7 +394,7 @@ abstract final class AppTheme {
         contentTextStyle: tunedText.bodyMedium?.copyWith(
           color: scheme.onInverseSurface,
         ),
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.lg),
+        shape: const RoundedRectangleBorder(borderRadius: SuhamaRadii.lg),
       ),
       tabBarTheme: TabBarThemeData(
         dividerColor: Colors.transparent,
@@ -403,10 +403,10 @@ abstract final class AppTheme {
         labelStyle: tunedText.labelLarge?.copyWith(fontWeight: FontWeight.w700),
         unselectedLabelStyle: tunedText.labelLarge,
         indicatorSize: TabBarIndicatorSize.tab,
-        splashBorderRadius: TsuzuriRadii.pill,
+        splashBorderRadius: SuhamaRadii.pill,
       ),
       listTileTheme: ListTileThemeData(
-        shape: const RoundedRectangleBorder(borderRadius: TsuzuriRadii.lg),
+        shape: const RoundedRectangleBorder(borderRadius: SuhamaRadii.lg),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       ),
       dividerTheme: DividerThemeData(

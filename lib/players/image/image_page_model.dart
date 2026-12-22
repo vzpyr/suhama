@@ -212,7 +212,7 @@ Future<List<MangaPageSource>> loadCbzPages(String filePath) async {
   final String folderName =
       '${_hashPath(filePath)}_${stat.size}_${stat.modified.millisecondsSinceEpoch}';
   final Directory extractDir = Directory(
-    '${tempRoot.path}/tsuzuri_cbz/$folderName',
+    '${tempRoot.path}/suhama_cbz/$folderName',
   );
   if (await extractDir.exists()) {
     await extractDir.delete(recursive: true);

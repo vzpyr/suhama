@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:m3e_loading_indicator/m3e_loading_indicator.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/tsuzuri_tokens.dart';
+import '../theme/suhama_tokens.dart';
 
 class ExpressiveLoader extends StatelessWidget {
   const ExpressiveLoader({
@@ -29,7 +29,7 @@ class ExpressiveLoader extends StatelessWidget {
         padding: EdgeInsets.all((size * 0.22).clamp(6.0, 14.0)),
         containerColor: scheme.surfaceContainerHigh,
         indicatorColor: activeColor,
-        borderRadius: TsuzuriRadii.xl,
+        borderRadius: SuhamaRadii.xl,
       );
     }
 
@@ -63,7 +63,7 @@ class _ExpressiveWavyBarState extends State<ExpressiveWavyBar>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: TsuzuriMotion.loader,
+      duration: SuhamaMotion.loader,
     )..repeat();
   }
 

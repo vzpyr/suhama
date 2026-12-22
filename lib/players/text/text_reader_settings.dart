@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../theme/custom_font.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 
 enum TextReaderDirection {
   ltr,
@@ -115,20 +115,20 @@ enum TextReaderTheme {
       foreground: scheme.onSurface,
     ),
     TextReaderTheme.light => const TextReaderPalette(
-      background: TsuzuriReaderColors.paperLight,
-      foreground: TsuzuriReaderColors.ink,
+      background: SuhamaReaderColors.paperLight,
+      foreground: SuhamaReaderColors.ink,
     ),
     TextReaderTheme.sepia => const TextReaderPalette(
-      background: TsuzuriReaderColors.sepia,
-      foreground: TsuzuriReaderColors.sepiaInk,
+      background: SuhamaReaderColors.sepia,
+      foreground: SuhamaReaderColors.sepiaInk,
     ),
     TextReaderTheme.dark => const TextReaderPalette(
-      background: TsuzuriReaderColors.night,
-      foreground: TsuzuriReaderColors.nightInk,
+      background: SuhamaReaderColors.night,
+      foreground: SuhamaReaderColors.nightInk,
     ),
     TextReaderTheme.amoled => const TextReaderPalette(
-      background: TsuzuriReaderColors.amoled,
-      foreground: TsuzuriReaderColors.amoledInk,
+      background: SuhamaReaderColors.amoled,
+      foreground: SuhamaReaderColors.amoledInk,
     ),
   };
 

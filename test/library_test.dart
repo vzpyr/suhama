@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tsuzuri/core/enums.dart';
-import 'package:tsuzuri/core/models.dart';
-import 'package:tsuzuri/library/library_models.dart';
-import 'package:tsuzuri/library/library_queries.dart';
-import 'package:tsuzuri/library/library_storage.dart';
+import 'package:suhama/core/enums.dart';
+import 'package:suhama/core/models.dart';
+import 'package:suhama/library/library_models.dart';
+import 'package:suhama/library/library_queries.dart';
+import 'package:suhama/library/library_storage.dart';
 
 LibraryEntry buildEntry({
   MediaDomain domain = MediaDomain.anime,
@@ -449,7 +449,7 @@ void main() {
   group('library storage', () {
     test('creates, upserts, keys, and deletes entries', () async {
       final Directory temp = await Directory.systemTemp.createTemp(
-        'tsuzuri_library_test_',
+        'suhama_library_test_',
       );
       addTearDown(() async {
         if (await temp.exists()) {
@@ -527,7 +527,7 @@ void main() {
 
     test('skips corrupt and invalid records when loading', () async {
       final Directory temp = await Directory.systemTemp.createTemp(
-        'tsuzuri_library_test_',
+        'suhama_library_test_',
       );
       addTearDown(() async {
         if (await temp.exists()) {

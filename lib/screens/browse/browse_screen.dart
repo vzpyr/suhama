@@ -13,10 +13,10 @@ import '../../widgets/hero_banner.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/state_views.dart';
-import '../../widgets/tsuzuri_search_field.dart';
-import '../../widgets/tsuzuri_tab_header.dart';
+import '../../widgets/suhama_search_field.dart';
+import '../../widgets/suhama_tab_header.dart';
 import '../detail/detail_screen.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 
 class BrowseScreen extends ConsumerStatefulWidget {
   const BrowseScreen({
@@ -134,7 +134,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           parent: BouncingScrollPhysics(),
         ),
         slivers: [
-          TsuzuriTabHeader(
+          SuhamaTabHeader(
             onOpenHistory: widget.onOpenHistory,
             onOpenSources: widget.onOpenSources,
             onOpenSettings: widget.onOpenSettings,
@@ -142,7 +142,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: TsuzuriSearchField(
+              child: SuhamaSearchField(
                 controller: _searchController,
                 focusNode: _searchFocusNode,
                 hintText: widget.domain.searchHint,
@@ -172,7 +172,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                       label: Text(filter.label),
                       selected: selected,
                       showCheckmark: false,
-                      chipAnimationStyle: TsuzuriMotion.instant,
+                      chipAnimationStyle: SuhamaMotion.instant,
                       onSelected: (_) {
                         if (selected) {
                           return;
@@ -374,7 +374,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHigh,
-                borderRadius: TsuzuriRadii.lg,
+                borderRadius: SuhamaRadii.lg,
               ),
               child: Row(
                 children: [

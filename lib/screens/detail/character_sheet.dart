@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
 import '../../widgets/media_image.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 
 Future<void> showCharacterSheet(BuildContext context, CharacterRole character) {
   return showModalBottomSheet<void>(
@@ -50,7 +50,7 @@ class CharacterSheet extends StatelessWidget {
                   width: 80,
                   height: 112,
                   decoration: BoxDecoration(
-                    borderRadius: TsuzuriRadii.lg,
+                    borderRadius: SuhamaRadii.lg,
                     boxShadow: [
                       BoxShadow(
                         color: scheme.shadow.withValues(alpha: 0.14),
@@ -63,7 +63,7 @@ class CharacterSheet extends StatelessWidget {
                     url: character.imageUrl,
                     width: 80,
                     height: 112,
-                    borderRadius: TsuzuriRadii.lg,
+                    borderRadius: SuhamaRadii.lg,
                     memCacheWidth: 240,
                   ),
                 ),
@@ -84,7 +84,7 @@ class CharacterSheet extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: scheme.secondaryContainer,
-                              borderRadius: TsuzuriRadii.pill,
+                              borderRadius: SuhamaRadii.pill,
                             ),
                             child: Text(
                               roleLabel,
@@ -122,7 +122,7 @@ class CharacterSheet extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHigh,
-                  borderRadius: TsuzuriRadii.xl,
+                  borderRadius: SuhamaRadii.xl,
                 ),
                 child: Column(
                   children: [
@@ -154,7 +154,7 @@ class CharacterSheet extends StatelessWidget {
                 Container(
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainerHigh,
-                    borderRadius: TsuzuriRadii.xl,
+                    borderRadius: SuhamaRadii.xl,
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
@@ -236,7 +236,7 @@ class _VoiceActorRow extends StatelessWidget {
               url: actor.imageUrl,
               width: 44,
               height: 44,
-              borderRadius: TsuzuriRadii.xl,
+              borderRadius: SuhamaRadii.xl,
               memCacheWidth: 132,
             ),
           ),

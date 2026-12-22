@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/enums.dart';
 import '../core/formatters.dart';
 import '../core/models.dart';
-import '../theme/tsuzuri_tokens.dart';
+import '../theme/suhama_tokens.dart';
 import 'media_image.dart';
 
 class MediaCard extends StatefulWidget {
@@ -81,12 +81,12 @@ class _MediaCardState extends State<MediaCard> {
     final Widget imageWidget = MediaImage(
       url: widget.item.coverUrl,
       fit: BoxFit.cover,
-      borderRadius: TsuzuriRadii.lg,
+      borderRadius: SuhamaRadii.lg,
       memCacheWidth: (widget.width * 3).round(),
     );
 
     final Widget poster = ClipRRect(
-      borderRadius: TsuzuriRadii.lg,
+      borderRadius: SuhamaRadii.lg,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -110,7 +110,7 @@ class _MediaCardState extends State<MediaCard> {
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
-                      TsuzuriColors.scrim.withValues(alpha: 0.65),
+                      SuhamaColors.scrim.withValues(alpha: 0.65),
                     ],
                   ),
                 ),
@@ -124,7 +124,7 @@ class _MediaCardState extends State<MediaCard> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
-                  borderRadius: TsuzuriRadii.sm,
+                  borderRadius: SuhamaRadii.sm,
                 ),
                 child: Text(
                   '#${widget.rank}',
@@ -143,8 +143,8 @@ class _MediaCardState extends State<MediaCard> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                 decoration: BoxDecoration(
-                  color: TsuzuriColors.scrim.withValues(alpha: 0.64),
-                  borderRadius: TsuzuriRadii.pill,
+                  color: SuhamaColors.scrim.withValues(alpha: 0.64),
+                  borderRadius: SuhamaRadii.pill,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -152,13 +152,13 @@ class _MediaCardState extends State<MediaCard> {
                     const Icon(
                       Icons.star_rounded,
                       size: 12,
-                      color: TsuzuriColors.rating,
+                      color: SuhamaColors.rating,
                     ),
                     const SizedBox(width: 2),
                     Text(
                       scoreText,
                       style: textTheme.labelSmall?.copyWith(
-                        color: TsuzuriColors.onMedia,
+                        color: SuhamaColors.onMedia,
                         fontWeight: FontWeight.w700,
                         height: 1.15,
                       ),
@@ -174,13 +174,13 @@ class _MediaCardState extends State<MediaCard> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: TsuzuriColors.scrim.withValues(alpha: 0.56),
-                  borderRadius: TsuzuriRadii.xs,
+                  color: SuhamaColors.scrim.withValues(alpha: 0.56),
+                  borderRadius: SuhamaRadii.xs,
                 ),
                 child: Text(
                   bottomBadge,
                   style: textTheme.labelSmall?.copyWith(
-                    color: TsuzuriColors.onMedia,
+                    color: SuhamaColors.onMedia,
                     fontWeight: FontWeight.w600,
                     height: 1.15,
                   ),
@@ -197,8 +197,8 @@ class _MediaCardState extends State<MediaCard> {
         children: [
           AnimatedScale(
             scale: _pressed ? 0.96 : 1,
-            duration: TsuzuriMotion.fast,
-            curve: _pressed ? TsuzuriMotion.enter : TsuzuriMotion.press,
+            duration: SuhamaMotion.fast,
+            curve: _pressed ? SuhamaMotion.enter : SuhamaMotion.press,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -207,7 +207,7 @@ class _MediaCardState extends State<MediaCard> {
                   aspectRatio: widget.aspectRatio,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: TsuzuriRadii.lg,
+                      borderRadius: SuhamaRadii.lg,
                       border: Border.all(
                         color: scheme.outlineVariant.withValues(alpha: 0.25),
                       ),
@@ -215,7 +215,7 @@ class _MediaCardState extends State<MediaCard> {
                     child: poster,
                   ),
                 ),
-                const SizedBox(height: TsuzuriSpacing.sm),
+                const SizedBox(height: SuhamaSpacing.sm),
                 Text(
                   widget.item.title,
                   maxLines: 2,
@@ -240,9 +240,9 @@ class _MediaCardState extends State<MediaCard> {
             child: Material(
               type: MaterialType.transparency,
               clipBehavior: Clip.antiAlias,
-              borderRadius: TsuzuriRadii.lg,
+              borderRadius: SuhamaRadii.lg,
               child: InkWell(
-                borderRadius: TsuzuriRadii.lg,
+                borderRadius: SuhamaRadii.lg,
                 onHighlightChanged: _setPressed,
                 onTap: () {
                   HapticFeedback.selectionClick();

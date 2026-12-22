@@ -7,16 +7,16 @@ import 'core/config.dart';
 import 'core/navigation.dart';
 import 'screens/shell/app_shell.dart';
 import 'theme/app_theme.dart';
-import 'theme/tsuzuri_dynamic_color.dart';
+import 'theme/suhama_dynamic_color.dart';
 
-class TsuzuriApp extends ConsumerWidget {
-  const TsuzuriApp({super.key});
+class SuhamaApp extends ConsumerWidget {
+  const SuhamaApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeSettings themeSettings = ref.watch(themeSettingsProvider);
 
-    return TsuzuriDynamicColorBuilder(
+    return SuhamaDynamicColorBuilder(
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
         final bool useDynamic =
             themeSettings.useDynamicColor && lightDynamic != null;

@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tsuzuri/extensions/cookie_jar.dart';
-import 'package:tsuzuri/extensions/stream_extractors/extractor_support.dart';
-import 'package:tsuzuri/extensions/stream_extractors/stream_extractors.dart';
+import 'package:suhama/extensions/cookie_jar.dart';
+import 'package:suhama/extensions/stream_extractors/extractor_support.dart';
+import 'package:suhama/extensions/stream_extractors/stream_extractors.dart';
 
 void main() {
   group('stream extractor helpers', () {

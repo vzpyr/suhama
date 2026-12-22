@@ -6,7 +6,7 @@ import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../history/history_models.dart';
 import '../../history/history_providers.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
 import '../detail/detail_screen.dart';
@@ -101,31 +101,31 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
                 : () => _confirmClear(allEntries),
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
-          const SizedBox(width: TsuzuriSpacing.xs),
+          const SizedBox(width: SuhamaSpacing.xs),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: TsuzuriSpacing.xxxl),
+        padding: const EdgeInsets.only(bottom: SuhamaSpacing.xxxl),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              TsuzuriSpacing.lg,
-              TsuzuriSpacing.xs,
-              TsuzuriSpacing.lg,
-              TsuzuriSpacing.md,
+              SuhamaSpacing.lg,
+              SuhamaSpacing.xs,
+              SuhamaSpacing.lg,
+              SuhamaSpacing.md,
             ),
             child: Container(
               height: 46,
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHigh,
-                borderRadius: TsuzuriRadii.pill,
+                borderRadius: SuhamaRadii.pill,
               ),
               child: TabBar(
                 controller: _tabController,
                 indicator: BoxDecoration(
                   color: scheme.secondaryContainer,
-                  borderRadius: TsuzuriRadii.pill,
+                  borderRadius: SuhamaRadii.pill,
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
@@ -150,9 +150,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
             ),
           ),
           AnimatedSwitcher(
-            duration: TsuzuriMotion.slide,
-            switchInCurve: TsuzuriMotion.enter,
-            switchOutCurve: TsuzuriMotion.exit,
+            duration: SuhamaMotion.slide,
+            switchInCurve: SuhamaMotion.enter,
+            switchOutCurve: SuhamaMotion.exit,
             layoutBuilder:
                 (Widget? currentChild, List<Widget> previousChildren) => Stack(
                   alignment: Alignment.topCenter,
@@ -229,10 +229,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
-        TsuzuriSpacing.lg,
+        SuhamaSpacing.lg,
         0,
-        TsuzuriSpacing.lg,
-        TsuzuriSpacing.sm,
+        SuhamaSpacing.lg,
+        SuhamaSpacing.sm,
       ),
       itemCount: entries.length,
       itemBuilder: (BuildContext context, int index) {
@@ -290,7 +290,7 @@ class _HistoryTile extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: TsuzuriRadii.xl,
+      borderRadius: SuhamaRadii.xl,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -306,10 +306,10 @@ class _HistoryTile extends StatelessWidget {
                   width: 54,
                   height: 78,
                   memCacheWidth: 162,
-                  borderRadius: TsuzuriRadii.md,
+                  borderRadius: SuhamaRadii.md,
                 ),
               ),
-              const SizedBox(width: TsuzuriSpacing.md),
+              const SizedBox(width: SuhamaSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,7 +335,7 @@ class _HistoryTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: TsuzuriSpacing.sm),
+              const SizedBox(width: SuhamaSpacing.sm),
               Text(
                 _openedAtText(),
                 textAlign: TextAlign.right,

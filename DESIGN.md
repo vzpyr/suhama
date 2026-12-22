@@ -1,10 +1,10 @@
-# Tsuzuri Design System & Agent Contract
+# Suhama Design System & Agent Contract
 
-This specification is the authoritative design ruleset for every screen, sheet, widget, and player in Tsuzuri. Any engineer or AI agent must be able to read these rules and produce the same visual and motion result without inventing local styling. Where this document and an existing call site disagree, the call site is wrong.
+This specification is the authoritative design ruleset for every screen, sheet, widget, and player in Suhama. Any engineer or AI agent must be able to read these rules and produce the same visual and motion result without inventing local styling. Where this document and an existing call site disagree, the call site is wrong.
 
 ## 1. Identity
 
-Tsuzuri is a custom Flutter design language. It is not Material 3 Expressive mimicry, not stock Flutter defaults, and not a native/Kotlin rewrite. Material widgets are used as primitives under Tsuzuri styling.
+Suhama is a custom Flutter design language. It is not Material 3 Expressive mimicry, not stock Flutter defaults, and not a native/Kotlin rewrite. Material widgets are used as primitives under Suhama styling.
 
 The look is:
 - rounded, soft, and dark-scrimmed on media surfaces
@@ -15,7 +15,7 @@ The look is:
 - shared-element animated between posters and detail view
 
 Single sources of truth:
-- Tokens: `lib/theme/tsuzuri_tokens.dart`
+- Tokens: `lib/theme/suhama_tokens.dart`
 - Theme assembly and typography roles: `lib/theme/app_theme.dart`
 - Enforcement: `dart tool/check_design.dart`
 
@@ -25,34 +25,34 @@ Single sources of truth:
 
 Colors come only from:
 - `Theme.of(context).colorScheme` for all normal surfaces, content, containers, outlines, errors, and interactive states
-- `TsuzuriColors` for app-level media/scrim chrome: `scrim`, `canvas`, `onMedia`, `rating`
-- `TsuzuriPaletteSwatch` for the circular palette color swatches (red, pink, purple, deep purple, indigo, blue, light blue, cyan, teal, green, light green, lime, yellow, amber, orange, deep orange, brown, grey, blue grey) used as palette seeds when dynamic color is off
-- `TsuzuriPlayerColors` for video player panels and subtitles
-- `TsuzuriReaderColors` for text reader and manga reader palettes
+- `SuhamaColors` for app-level media/scrim chrome: `scrim`, `canvas`, `onMedia`, `rating`
+- `SuhamaPaletteSwatch` for the circular palette color swatches (red, pink, purple, deep purple, indigo, blue, light blue, cyan, teal, green, light green, lime, yellow, amber, orange, deep orange, brown, grey, blue grey) used as palette seeds when dynamic color is off
+- `SuhamaPlayerColors` for video player panels and subtitles
+- `SuhamaReaderColors` for text reader and manga reader palettes
 
 MUST:
 - Use `ColorScheme` roles before reaching for a fixed token.
-- Use `TsuzuriColors.scrim` / `TsuzuriColors.canvas` / `TsuzuriColors.onMedia` with `.withValues(alpha: ...)` for media overlays and gradient scrims.
-- Use `TsuzuriPlayerColors` and `TsuzuriReaderColors` inside player/reader code only.
+- Use `SuhamaColors.scrim` / `SuhamaColors.canvas` / `SuhamaColors.onMedia` with `.withValues(alpha: ...)` for media overlays and gradient scrims.
+- Use `SuhamaPlayerColors` and `SuhamaReaderColors` inside player/reader code only.
 
-FORBIDDEN outside `lib/theme/tsuzuri_tokens.dart`:
+FORBIDDEN outside `lib/theme/suhama_tokens.dart`:
 - `Color(0x...)` or `ui.Color(0x...)`
 - `Colors.white`, `Colors.black`, `Colors.white70`, `Colors.white60`, `Colors.white54`, `Colors.white38`, `Colors.white24`, `Colors.black87`, or any `Colors.*` except `Colors.transparent`
 - adding a new raw palette constant anywhere outside the tokens file
 
 `Colors.transparent` is permitted only for neutral elevation/tint/divider/shadow clearing.
 
-Dynamic color MUST go through `TsuzuriDynamicColorBuilder` (`lib/theme/tsuzuri_dynamic_color.dart`), which builds every `ColorScheme` role directly from the OS tonal palettes, including `surfaceContainer*` and fixed roles. Do not use `dynamic_color`'s `DynamicColorBuilder`/`toColorScheme()`, because it regenerates modern roles from `ColorScheme.fromSeed()` and reintroduces hue (teal-tinted surfaces) when the OS palette is monochrome. When the OS accent palettes have chroma below 4, the builder uses the monochrome variant so the scheme stays truly grayscale.
+Dynamic color MUST go through `SuhamaDynamicColorBuilder` (`lib/theme/suhama_dynamic_color.dart`), which builds every `ColorScheme` role directly from the OS tonal palettes, including `surfaceContainer*` and fixed roles. Do not use `dynamic_color`'s `DynamicColorBuilder`/`toColorScheme()`, because it regenerates modern roles from `ColorScheme.fromSeed()` and reintroduces hue (teal-tinted surfaces) when the OS palette is monochrome. When the OS accent palettes have chroma below 4, the builder uses the monochrome variant so the scheme stays truly grayscale.
 
 When dynamic color is off, the scheme is generated with `ColorScheme.fromSeed` using `ThemeSettings.seedColor` (selected palette swatch color or user custom color) and `ThemeSettings.paletteVariant` (`tonalSpot`, `fidelity`, `monochrome`, `neutral`, `vibrant`, `expressive`, `content`, `rainbow`, `fruitSalad`). There is no hardcoded blue fallback seed. When dynamic color is on, palette color and palette style controls are locked/disabled because the OS supplies the palette and scheme style.
 
-When `ThemeSettings.useAmoledDark` is enabled, the dark scheme is post-processed by `AppTheme.amoledScheme`: `surface`/`surfaceDim`/`surfaceContainerLowest` become `TsuzuriColors.canvas` (pure black), and elevated container roles step up from black with low-alpha `onMedia` overlays. Light theme is unaffected.
+When `ThemeSettings.useAmoledDark` is enabled, the dark scheme is post-processed by `AppTheme.amoledScheme`: `surface`/`surfaceDim`/`surfaceContainerLowest` become `SuhamaColors.canvas` (pure black), and elevated container roles step up from black with low-alpha `onMedia` overlays. Light theme is unaffected.
 
 ### 2.2 Shape and radii
 
-Only `TsuzuriRadii` values are legal: `xs` (8), `sm` (12), `md` (16), `lg` (20), `xl` (24), `xxl` (28), `pill` (999), and `sheet` (top 28). Painters use `TsuzuriRadii.rXs` through `rPill`.
+Only `SuhamaRadii` values are legal: `xs` (8), `sm` (12), `md` (16), `lg` (20), `xl` (24), `xxl` (28), `pill` (999), and `sheet` (top 28). Painters use `SuhamaRadii.rXs` through `rPill`.
 
-FORBIDDEN outside `lib/theme/tsuzuri_tokens.dart`:
+FORBIDDEN outside `lib/theme/suhama_tokens.dart`:
 - `BorderRadius.circular(...)`
 - `Radius.circular(...)`
 - `ui.Radius.circular(...)`
@@ -71,7 +71,7 @@ Recipe:
 
 ### 2.3 Motion
 
-Only `TsuzuriMotion` durations and curves are legal for UI animation.
+Only `SuhamaMotion` durations and curves are legal for UI animation.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Curves:
 - `exit` = `Curves.easeInCubic` for exits and fading out
 - `press` = `Curves.easeOutBack` for springy press/release feel
 
-FORBIDDEN outside `lib/theme/tsuzuri_tokens.dart`:
+FORBIDDEN outside `lib/theme/suhama_tokens.dart`:
 - `Curves.*`
 - literal `Duration(milliseconds: ...)` or `Duration(seconds: ...)` for animations/transitions
 - new bespoke animation constants in widgets
@@ -96,9 +96,9 @@ Behavioral timers (auto-hide controls, seek HUD, debounce) and network timeouts 
 
 Interaction recipe:
 - Tappable cards/surfaces use `Material` + `InkWell` with the same `borderRadius`, clipped to the surface, so the ripple stays inside the shape.
-- Pressable posters/cards use `AnimatedScale` toward `0.96` with `TsuzuriMotion.fast` and `TsuzuriMotion.enter`/`TsuzuriMotion.press`.
+- Pressable posters/cards use `AnimatedScale` toward `0.96` with `SuhamaMotion.fast` and `SuhamaMotion.enter`/`SuhamaMotion.press`.
 - Shared-element posters use `Hero` with `transitionOnUserGestures: true`. The `Hero` child itself MUST carry the rounded clip (`MediaImage(borderRadius: ...)` or `ClipRRect`), never rely on an ancestor clipper: the flight shuttle renders the child outside the source/target ancestors, and the default shuttle uses the destination `Hero` child in both directions.
-- Switchers and nav indicators animate position/width with `TsuzuriMotion.enter`.
+- Switchers and nav indicators animate position/width with `SuhamaMotion.enter`.
 - Never use bare `GestureDetector` for a simple tap when an ink surface is possible.
 
 ### 2.4 Typography
@@ -114,12 +114,12 @@ FORBIDDEN:
 
 ### 2.5 Spacing and component sizes
 
-Spacing scale (`TsuzuriSpacing`): `xxs` 2, `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 20, `xxl` 24, `xxxl` 32.
+Spacing scale (`SuhamaSpacing`): `xxs` 2, `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 20, `xxl` 24, `xxxl` 32.
 
-- Structural spacing (page gutters, section gaps, card/sheet padding, list row padding, control gaps) uses `TsuzuriSpacing` tokens and `TsuzuriSizes` constants.
-- `TsuzuriSpacing` is the canonical 4-point rhythm; when a scale entry fits, use it.
+- Structural spacing (page gutters, section gaps, card/sheet padding, list row padding, control gaps) uses `SuhamaSpacing` tokens and `SuhamaSizes` constants.
+- `SuhamaSpacing` is the canonical 4-point rhythm; when a scale entry fits, use it.
 - Literal dimensions are allowed only for content geometry: poster widths/aspect ratios, custom painter coordinates, slider min/max, image cache widths, and one-off micro insets inside a component.
-- Repeated component dimensions belong in `TsuzuriSizes`: search height 56, nav height 74, nav pill 64×32, icon sizes 12/18/22/24, badges 40/36, hero height 360, settings row padding 14, player action 42.
+- Repeated component dimensions belong in `SuhamaSizes`: search height 56, nav height 74, nav pill 64×32, icon sizes 12/18/22/24, badges 40/36, hero height 360, settings row padding 14, player action 42.
 
 ### 2.6 Copy
 
@@ -128,25 +128,25 @@ All user-facing strings follow `STRINGS.md` without exception.
 ## 3. Component recipes
 
 ### Chrome and navigation
-- All five tab screens use `TsuzuriTabHeader` (`lib/widgets/tsuzuri_tab_header.dart`): a floating/snapping `SliverAppBar` with `Tsuzuri` text at left and the `History`, `Sources`, and `Settings` icon buttons at right. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
+- All five tab screens use `SuhamaTabHeader` (`lib/widgets/suhama_tab_header.dart`): a floating/snapping `SliverAppBar` with `Suhama` text at left and the `History`, `Sources`, and `Settings` icon buttons at right. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
 - Shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
-- Selected indicator: `TsuzuriSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `TsuzuriMotion.nav` + `enter`.
+- Selected indicator: `SuhamaSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `SuhamaMotion.nav` + `enter`.
 - Tab icon swaps with `AnimatedSwitcher` using `label` + `enter`/`exit`.
-- Inactive tabs still carry ink (`Material` + `InkWell` with `TsuzuriRadii.xl`).
+- Inactive tabs still carry ink (`Material` + `InkWell` with `SuhamaRadii.xl`).
 - Tab content is a non-scrollable `PageView` animated with `slide` + `enter`.
 
 ### Search
-- Use `TsuzuriSearchField` (`lib/widgets/tsuzuri_search_field.dart`), not stock `SearchBar`.
+- Use `SuhamaSearchField` (`lib/widgets/suhama_search_field.dart`), not stock `SearchBar`.
 - Pill radius, `searchHeight` 56, `surfaceContainerHigh` fill, focus border from `primary`, subtle unfocused `outlineVariant`, animated with `fast` + `enter`.
 
 ### Media surfaces
 - `MediaCard` (`lib/widgets/media_card.dart`): poster radius `lg`, `Hero` sharing, scrim gradient at bottom, rank badge radius `sm`, score pill, bottom count badge radius `xs`, press scale 0.96.
 - `HeroBannerCarousel` (`lib/widgets/hero_banner.dart`): height 360, card radius `xxl`, scrim gradient from top to bottom, meta pills radius `pill`, ink overlay filling the card, indicator dots animated with `medium` + `enter`.
-- Image fade transitions use `TsuzuriMotion.fast`/`medium` and `enter` (`lib/widgets/media_image.dart`).
+- Image fade transitions use `SuhamaMotion.fast`/`medium` and `enter` (`lib/widgets/media_image.dart`).
 
 ### Settings
 - Grouped cards: `Material` with `surfaceContainerLow`, radius `xl`, clipped anti-alias, no elevation.
-- Rows: horizontal 16, vertical 14 (`TsuzuriSizes.rowVerticalPadding`), leading badge 40 with radius `md` and `TsuzuriSizes.icon`, title `titleMedium`, subtitle `bodySmall` with `onSurfaceVariant`, trailing icon with `IconTheme` size from tokens, tap via `InkWell`. All settings rows use the default neutral badge (`surfaceContainerHigh`/`onSurfaceVariant`); never tint individual row badges differently.
+- Rows: horizontal 16, vertical 14 (`SuhamaSizes.rowVerticalPadding`), leading badge 40 with radius `md` and `SuhamaSizes.icon`, title `titleMedium`, subtitle `bodySmall` with `onSurfaceVariant`, trailing icon with `IconTheme` size from tokens, tap via `InkWell`. All settings rows use the default neutral badge (`surfaceContainerHigh`/`onSurfaceVariant`); never tint individual row badges differently.
 - Dividers: indent 70, end indent 16, standard `Divider`.
 - Segmented controls full width inside the group with matching token padding.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
@@ -170,13 +170,13 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Keep-alive tabs stop tickers and hero story progress while inactive or covered by another route; carousels never auto-advance offscreen.
 
 ### Players and readers
-- Video player canvas is `TsuzuriColors.canvas`; media controls use `TsuzuriColors.onMedia` and alpha variants from token bases only.
+- Video player canvas is `SuhamaColors.canvas`; media controls use `SuhamaColors.onMedia` and alpha variants from token bases only.
 - Buffering loader is centered inside `SafeArea` and the center play/pause button is hidden while buffering; never show both in the same spot.
 - Player chrome is intentionally always dark in both app themes so overlays stay legible over arbitrary video; app shell screens follow the active light/dark theme.
-- Floating player panels: radius `xxl`, background `TsuzuriPlayerColors.panelScrim`, border `onMedia` 10% alpha, and a self-contained dark theme from `TsuzuriPlayerColors.panelScheme` + `AppTheme.build`, never the outer app light/dark scheme. Player sliders everywhere use `TsuzuriPlayerColors.sliderTheme` so tracks and thumbs stay readable on video and dark panels. Player panels animate in and out with an `AnimatedSwitcher` fade plus right-side slide using `TsuzuriMotion.medium` + `enter`/`exit`; panel contents must be built below the player theme (`Builder` in `playerPanelTheme` scope), never with the outer app theme.
-- Subtitles use `TsuzuriPlayerColors.subtitleWhite/Yellow/Cyan`; subtitle font scaling stays inline in `video_player_screen.dart` because it is rendering geometry.
-- Text reader palettes use only `TsuzuriReaderColors` and `ColorScheme.surface/onSurface` for `auto`. Novel text font is reader-specific: `Reader font` in text reader settings opens `FontPickerScreen` in reader mode, offering the global app font or a Bunny Fonts family persisted under `text_reader_font_id`/`text_reader_font_name`; only the reading canvas applies the reader font.
-- Manga reader painter output uses only `TsuzuriReaderColors` and `TsuzuriRadii.rXxl`/`rPill`.
+- Floating player panels: radius `xxl`, background `SuhamaPlayerColors.panelScrim`, border `onMedia` 10% alpha, and a self-contained dark theme from `SuhamaPlayerColors.panelScheme` + `AppTheme.build`, never the outer app light/dark scheme. Player sliders everywhere use `SuhamaPlayerColors.sliderTheme` so tracks and thumbs stay readable on video and dark panels. Player panels animate in and out with an `AnimatedSwitcher` fade plus right-side slide using `SuhamaMotion.medium` + `enter`/`exit`; panel contents must be built below the player theme (`Builder` in `playerPanelTheme` scope), never with the outer app theme.
+- Subtitles use `SuhamaPlayerColors.subtitleWhite/Yellow/Cyan`; subtitle font scaling stays inline in `video_player_screen.dart` because it is rendering geometry.
+- Text reader palettes use only `SuhamaReaderColors` and `ColorScheme.surface/onSurface` for `auto`. Novel text font is reader-specific: `Reader font` in text reader settings opens `FontPickerScreen` in reader mode, offering the global app font or a Bunny Fonts family persisted under `text_reader_font_id`/`text_reader_font_name`; only the reading canvas applies the reader font.
+- Manga reader painter output uses only `SuhamaReaderColors` and `SuhamaRadii.rXxl`/`rPill`.
 
 ## 4. Enforcement workflow
 

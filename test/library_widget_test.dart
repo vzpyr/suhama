@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tsuzuri/catalogs/catalog_registry.dart';
-import 'package:tsuzuri/core/enums.dart';
-import 'package:tsuzuri/core/models.dart';
-import 'package:tsuzuri/library/library_models.dart';
-import 'package:tsuzuri/library/library_providers.dart';
-import 'package:tsuzuri/library/library_storage.dart';
-import 'package:tsuzuri/screens/detail/detail_screen.dart';
-import 'package:tsuzuri/screens/library/library_screen.dart';
+import 'package:suhama/catalogs/catalog_registry.dart';
+import 'package:suhama/core/enums.dart';
+import 'package:suhama/core/models.dart';
+import 'package:suhama/library/library_models.dart';
+import 'package:suhama/library/library_providers.dart';
+import 'package:suhama/library/library_storage.dart';
+import 'package:suhama/screens/detail/detail_screen.dart';
+import 'package:suhama/screens/library/library_screen.dart';
 
 void _noop() {}
 

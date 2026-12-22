@@ -7,9 +7,9 @@ import '../../core/network.dart';
 import '../../theme/app_theme.dart';
 import '../../players/text/text_reader_settings.dart';
 import '../../theme/custom_font.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 import '../../widgets/state_views.dart';
-import '../../widgets/tsuzuri_search_field.dart';
+import '../../widgets/suhama_search_field.dart';
 import 'settings_widgets.dart';
 
 enum FontPickerMode { app, reader }
@@ -136,12 +136,12 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
-                TsuzuriSpacing.lg,
-                TsuzuriSpacing.xs,
-                TsuzuriSpacing.lg,
-                TsuzuriSpacing.md,
+                SuhamaSpacing.lg,
+                SuhamaSpacing.xs,
+                SuhamaSpacing.lg,
+                SuhamaSpacing.md,
               ),
-              child: TsuzuriSearchField(
+              child: SuhamaSearchField(
                 controller: _searchController,
                 focusNode: _searchFocusNode,
                 hintText: 'Search Bunny Fonts',
@@ -153,9 +153,7 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: TsuzuriSpacing.lg,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: SuhamaSpacing.lg),
               child: Column(
                 children: [
                   SettingsSectionHeader(title: _isReader ? 'App' : 'Built-in'),
@@ -173,7 +171,7 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
                     ],
                   ),
                   if (selectedFontId.isNotEmpty) ...[
-                    const SizedBox(height: TsuzuriSpacing.xxl),
+                    const SizedBox(height: SuhamaSpacing.xxl),
                     const SettingsSectionHeader(title: 'Current'),
                     _FontPreviewTile(
                       key: ValueKey<String>('current_$selectedFontId'),
@@ -188,7 +186,7 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
                     ),
                   ],
                   if (_query.isNotEmpty) ...[
-                    const SizedBox(height: TsuzuriSpacing.xxl),
+                    const SizedBox(height: SuhamaSpacing.xxl),
                     const SettingsSectionHeader(title: 'Results'),
                   ],
                 ],
@@ -202,9 +200,7 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
               loadingFontId: _loadingFontId,
               onSelect: _selectFont,
             ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TsuzuriSpacing.xxxl),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: SuhamaSpacing.xxxl)),
         ],
       ),
     );
@@ -261,10 +257,10 @@ class _FontResultsSliver extends ConsumerWidget {
         }
         return SliverPadding(
           padding: const EdgeInsets.fromLTRB(
-            TsuzuriSpacing.lg,
+            SuhamaSpacing.lg,
             0,
-            TsuzuriSpacing.lg,
-            TsuzuriSpacing.xxxl,
+            SuhamaSpacing.lg,
+            SuhamaSpacing.xxxl,
           ),
           sliver: SliverList.builder(
             itemCount: filtered.length,
@@ -272,7 +268,7 @@ class _FontResultsSliver extends ConsumerWidget {
               final BunnyFontInfo font = filtered[index];
               return Padding(
                 padding: EdgeInsets.only(
-                  bottom: index == filtered.length - 1 ? 0 : TsuzuriSpacing.sm,
+                  bottom: index == filtered.length - 1 ? 0 : SuhamaSpacing.sm,
                 ),
                 child: _FontPreviewTile(
                   key: ValueKey<String>(font.id),
@@ -346,16 +342,16 @@ class _FontPreviewTileState extends ConsumerState<_FontPreviewTile> {
           data: effective,
           child: Material(
             color: scheme.surfaceContainerLow,
-            borderRadius: TsuzuriRadii.xl,
+            borderRadius: SuhamaRadii.xl,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: widget.onTap,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  TsuzuriSpacing.lg,
-                  TsuzuriSpacing.md,
-                  TsuzuriSpacing.lg,
-                  TsuzuriSpacing.md,
+                  SuhamaSpacing.lg,
+                  SuhamaSpacing.md,
+                  SuhamaSpacing.lg,
+                  SuhamaSpacing.md,
                 ),
                 child: Row(
                   children: [
@@ -372,7 +368,7 @@ class _FontPreviewTileState extends ConsumerState<_FontPreviewTile> {
                               height: 1.2,
                             ),
                           ),
-                          const SizedBox(height: TsuzuriSpacing.xs),
+                          const SizedBox(height: SuhamaSpacing.xs),
                           Text(
                             'The quick brown fox jumps over the lazy dog',
                             maxLines: 2,
@@ -380,7 +376,7 @@ class _FontPreviewTileState extends ConsumerState<_FontPreviewTile> {
                             style: text.bodyMedium,
                           ),
                           if (category.isNotEmpty) ...[
-                            const SizedBox(height: TsuzuriSpacing.xs),
+                            const SizedBox(height: SuhamaSpacing.xs),
                             Text(
                               category,
                               style: text.bodySmall?.copyWith(
@@ -392,14 +388,14 @@ class _FontPreviewTileState extends ConsumerState<_FontPreviewTile> {
                       ),
                     ),
                     if (widget.loading) ...[
-                      const SizedBox(width: TsuzuriSpacing.md),
+                      const SizedBox(width: SuhamaSpacing.md),
                       const SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2.5),
                       ),
                     ] else if (widget.selected) ...[
-                      const SizedBox(width: TsuzuriSpacing.md),
+                      const SizedBox(width: SuhamaSpacing.md),
                       Icon(Icons.check_rounded, color: scheme.primary),
                     ],
                   ],

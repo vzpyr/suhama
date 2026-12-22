@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../screens/settings/font_picker_screen.dart';
 import '../../theme/app_theme.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 import 'text_page_model.dart';
 import 'text_reader_settings.dart';
 
@@ -74,7 +74,7 @@ class TextReaderSettingsSheet extends ConsumerWidget {
                         label: Text(readerTheme.label),
                         selected: settings.theme == readerTheme,
                         showCheckmark: false,
-                        chipAnimationStyle: TsuzuriMotion.instant,
+                        chipAnimationStyle: SuhamaMotion.instant,
                         onSelected: (_) => notifier.setTheme(readerTheme),
                       ),
                   ],
@@ -95,7 +95,7 @@ class TextReaderSettingsSheet extends ConsumerWidget {
                         label: Text(direction.label),
                         selected: settings.direction == direction,
                         showCheckmark: false,
-                        chipAnimationStyle: TsuzuriMotion.instant,
+                        chipAnimationStyle: SuhamaMotion.instant,
                         onSelected: (_) => notifier.setDirection(direction),
                       ),
                   ],
@@ -142,7 +142,7 @@ class TextReaderSettingsSheet extends ConsumerWidget {
                         label: Text(alignment.label),
                         selected: settings.textAlign == alignment,
                         showCheckmark: false,
-                        chipAnimationStyle: TsuzuriMotion.instant,
+                        chipAnimationStyle: SuhamaMotion.instant,
                         onSelected: (_) => notifier.setTextAlign(alignment),
                       ),
                   ],
@@ -394,7 +394,7 @@ class _ReaderModalShell extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Material(
         color: scheme.surfaceContainerLow,
-        borderRadius: TsuzuriRadii.sheet,
+        borderRadius: SuhamaRadii.sheet,
         clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -407,7 +407,7 @@ class _ReaderModalShell extends StatelessWidget {
                 height: 4,
                 decoration: BoxDecoration(
                   color: scheme.outlineVariant,
-                  borderRadius: TsuzuriRadii.pill,
+                  borderRadius: SuhamaRadii.pill,
                 ),
               ),
             ),
@@ -450,7 +450,7 @@ class _SettingsGroup extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surfaceContainer,
-      borderRadius: TsuzuriRadii.lg,
+      borderRadius: SuhamaRadii.lg,
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -486,7 +486,7 @@ class _SourceOptionTile extends StatelessWidget {
       color: selected
           ? scheme.secondaryContainer
           : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-      borderRadius: TsuzuriRadii.md,
+      borderRadius: SuhamaRadii.md,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'image_page_model.dart';
 import 'image_reader_settings.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 
 Future<void> showImageReaderSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -76,7 +76,7 @@ class ImageReaderSettingsSheet extends ConsumerWidget {
                         label: Text(direction.label),
                         selected: settings.direction == direction,
                         showCheckmark: false,
-                        chipAnimationStyle: TsuzuriMotion.instant,
+                        chipAnimationStyle: SuhamaMotion.instant,
                         onSelected: (_) => notifier.setDirection(direction),
                       ),
                   ],
@@ -122,7 +122,7 @@ class ImageReaderSettingsSheet extends ConsumerWidget {
                         label: Text(mode.label),
                         selected: settings.fitMode == mode,
                         showCheckmark: false,
-                        chipAnimationStyle: TsuzuriMotion.instant,
+                        chipAnimationStyle: SuhamaMotion.instant,
                         onSelected: (_) => notifier.setFitMode(mode),
                       ),
                   ],
@@ -500,7 +500,7 @@ class _ImageReaderSourceSheetState extends State<ImageReaderSourceSheet> {
                 ),
                 decoration: BoxDecoration(
                   color: scheme.errorContainer,
-                  borderRadius: TsuzuriRadii.md,
+                  borderRadius: SuhamaRadii.md,
                 ),
                 child: Text(
                   _statusError!,
@@ -534,7 +534,7 @@ class _ReaderModalShell extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Material(
         color: scheme.surfaceContainerLow,
-        borderRadius: TsuzuriRadii.sheet,
+        borderRadius: SuhamaRadii.sheet,
         clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -547,7 +547,7 @@ class _ReaderModalShell extends StatelessWidget {
                 height: 4,
                 decoration: BoxDecoration(
                   color: scheme.outlineVariant,
-                  borderRadius: TsuzuriRadii.pill,
+                  borderRadius: SuhamaRadii.pill,
                 ),
               ),
             ),
@@ -592,7 +592,7 @@ class _SettingsGroup extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
-        borderRadius: TsuzuriRadii.lg,
+        borderRadius: SuhamaRadii.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -625,7 +625,7 @@ class _SourceOptionTile extends StatelessWidget {
       color: selected
           ? scheme.secondaryContainer
           : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-      borderRadius: TsuzuriRadii.md,
+      borderRadius: SuhamaRadii.md,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -698,7 +698,7 @@ class _SourceActionTile extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-      borderRadius: TsuzuriRadii.md,
+      borderRadius: SuhamaRadii.md,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -711,7 +711,7 @@ class _SourceActionTile extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
-                  borderRadius: TsuzuriRadii.sm,
+                  borderRadius: SuhamaRadii.sm,
                 ),
                 alignment: Alignment.center,
                 child: Icon(icon, size: 20, color: scheme.onPrimaryContainer),

@@ -2,16 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tsuzuri/core/enums.dart';
-import 'package:tsuzuri/core/models.dart';
-import 'package:tsuzuri/extensions/cookie_jar.dart';
-import 'package:tsuzuri/extensions/extension_mappers.dart';
-import 'package:tsuzuri/extensions/extension_models.dart';
-import 'package:tsuzuri/extensions/extension_storage.dart';
-import 'package:tsuzuri/extensions/extension_validation.dart';
-import 'package:tsuzuri/extensions/html_bridge.dart';
-import 'package:tsuzuri/players/image/image_page_model.dart';
-import 'package:tsuzuri/players/text/text_page_model.dart';
+import 'package:suhama/core/enums.dart';
+import 'package:suhama/core/models.dart';
+import 'package:suhama/extensions/cookie_jar.dart';
+import 'package:suhama/extensions/extension_mappers.dart';
+import 'package:suhama/extensions/extension_models.dart';
+import 'package:suhama/extensions/extension_storage.dart';
+import 'package:suhama/extensions/extension_validation.dart';
+import 'package:suhama/extensions/html_bridge.dart';
+import 'package:suhama/players/image/image_page_model.dart';
+import 'package:suhama/players/text/text_page_model.dart';
 
 Map<String, Object?> _stringField(Object? value, {bool present = true}) => {
   'present': present,
@@ -566,7 +566,7 @@ void main() {
   group('extension storage', () {
     test('saves loads updates and deletes extension files', () async {
       final Directory temp = await Directory.systemTemp.createTemp(
-        'tsuzuri_storage_test_',
+        'suhama_storage_test_',
       );
       addTearDown(() async {
         if (await temp.exists()) {
@@ -604,7 +604,7 @@ void main() {
 
     test('skips corrupt metadata and metadata without source', () async {
       final Directory temp = await Directory.systemTemp.createTemp(
-        'tsuzuri_storage_test_',
+        'suhama_storage_test_',
       );
       addTearDown(() async {
         if (await temp.exists()) {
@@ -669,7 +669,7 @@ void main() {
 
     test('persists cookies to disk', () async {
       final Directory temp = await Directory.systemTemp.createTemp(
-        'tsuzuri_cookie_test_',
+        'suhama_cookie_test_',
       );
       addTearDown(() async {
         if (await temp.exists()) {

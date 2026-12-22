@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/enums.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 import '../browse/browse_screen.dart';
 import '../history/history_screen.dart';
 import '../library/library_screen.dart';
@@ -55,8 +55,8 @@ class _AppShellState extends State<AppShell> {
     setState(() => _selectedIndex = index);
     _pageController.animateToPage(
       index,
-      duration: TsuzuriMotion.slide,
-      curve: TsuzuriMotion.enter,
+      duration: SuhamaMotion.slide,
+      curve: SuhamaMotion.enter,
     );
   }
 
@@ -183,21 +183,21 @@ class _AnimatedBottomNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: TsuzuriSizes.navHeight,
+          height: SuhamaSizes.navHeight,
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final double itemWidth =
                   constraints.maxWidth / destinations.length;
-              const double pillWidth = TsuzuriSizes.navPillWidth;
-              const double pillHeight = TsuzuriSizes.navPillHeight;
+              const double pillWidth = SuhamaSizes.navPillWidth;
+              const double pillHeight = SuhamaSizes.navPillHeight;
               final double pillLeft =
                   safeIndex * itemWidth + (itemWidth - pillWidth) / 2;
 
               return Stack(
                 children: [
                   AnimatedPositioned(
-                    duration: TsuzuriMotion.nav,
-                    curve: TsuzuriMotion.enter,
+                    duration: SuhamaMotion.nav,
+                    curve: SuhamaMotion.enter,
                     left: pillLeft,
                     top: 11,
                     width: pillWidth,
@@ -205,7 +205,7 @@ class _AnimatedBottomNavBar extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: scheme.secondaryContainer,
-                        borderRadius: TsuzuriRadii.pill,
+                        borderRadius: SuhamaRadii.pill,
                       ),
                     ),
                   ),
@@ -220,7 +220,7 @@ class _AnimatedBottomNavBar extends StatelessWidget {
                             child: Material(
                               type: MaterialType.transparency,
                               child: InkWell(
-                                borderRadius: TsuzuriRadii.xl,
+                                borderRadius: SuhamaRadii.xl,
                                 onTap: () => onSelected(i),
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -229,25 +229,25 @@ class _AnimatedBottomNavBar extends StatelessWidget {
                                       width: pillWidth,
                                       height: pillHeight,
                                       child: AnimatedSwitcher(
-                                        duration: TsuzuriMotion.label,
-                                        switchInCurve: TsuzuriMotion.enter,
-                                        switchOutCurve: TsuzuriMotion.exit,
+                                        duration: SuhamaMotion.label,
+                                        switchInCurve: SuhamaMotion.enter,
+                                        switchOutCurve: SuhamaMotion.exit,
                                         child: Icon(
                                           i == safeIndex
                                               ? destinations[i].selectedIcon
                                               : destinations[i].icon,
                                           key: ValueKey<bool>(i == safeIndex),
-                                          size: TsuzuriSizes.navIcon,
+                                          size: SuhamaSizes.navIcon,
                                           color: i == safeIndex
                                               ? scheme.onSecondaryContainer
                                               : scheme.onSurfaceVariant,
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: TsuzuriSpacing.xs),
+                                    const SizedBox(height: SuhamaSpacing.xs),
                                     AnimatedDefaultTextStyle(
-                                      duration: TsuzuriMotion.label,
-                                      curve: TsuzuriMotion.enter,
+                                      duration: SuhamaMotion.label,
+                                      curve: SuhamaMotion.enter,
                                       style: text.labelMedium!.copyWith(
                                         fontWeight: i == safeIndex
                                             ? FontWeight.w700

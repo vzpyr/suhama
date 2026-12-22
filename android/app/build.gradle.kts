@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "me.tsuzuri"
+    namespace = "me.suhama"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -14,7 +14,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "me.tsuzuri"
+        applicationId = "me.suhama"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

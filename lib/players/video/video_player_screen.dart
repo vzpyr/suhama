@@ -14,7 +14,7 @@ import '../../widgets/expressive_loader.dart';
 import 'anime4k.dart';
 import 'player_panels.dart';
 import 'player_settings.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 
 enum _ActivePanel { none, source, subtitles, audio, settings }
 
@@ -104,7 +104,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         : widget.initialSourceIndex.clamp(0, _sources.length - 1);
 
     _player = Player(
-      configuration: const PlayerConfiguration(libass: false, title: 'Tsuzuri'),
+      configuration: const PlayerConfiguration(libass: false, title: 'Suhama'),
     );
     final PlayerSettings initialSettings = ref.read(playerSettingsProvider);
     _controller = VideoController(
@@ -521,7 +521,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: TsuzuriColors.canvas,
+        backgroundColor: SuhamaColors.canvas,
         body: LayoutBuilder(
           builder: (context, constraints) {
             return Stack(
@@ -541,12 +541,12 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                         shadows: [
                           const Shadow(
                             blurRadius: 6,
-                            color: TsuzuriColors.canvas,
+                            color: SuhamaColors.canvas,
                             offset: Offset(0, 1.5),
                           ),
                           Shadow(
                             blurRadius: 12,
-                            color: TsuzuriColors.canvas.withValues(alpha: 0.87),
+                            color: SuhamaColors.canvas.withValues(alpha: 0.87),
                           ),
                         ],
                       ),
@@ -563,10 +563,10 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   IgnorePointer(
                     child: AnimatedOpacity(
                       opacity: _controlsVisible ? 1 : 0,
-                      duration: TsuzuriMotion.medium,
-                      curve: TsuzuriMotion.enter,
+                      duration: SuhamaMotion.medium,
+                      curve: SuhamaMotion.enter,
                       child: ColoredBox(
-                        color: TsuzuriColors.canvas.withValues(alpha: 0.42),
+                        color: SuhamaColors.canvas.withValues(alpha: 0.42),
                       ),
                     ),
                   ),
@@ -626,10 +626,10 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                             _scheduleAutoHide();
                           },
                           style: FilledButton.styleFrom(
-                            backgroundColor: TsuzuriColors.scrim.withValues(
+                            backgroundColor: SuhamaColors.scrim.withValues(
                               alpha: 0.72,
                             ),
-                            foregroundColor: TsuzuriColors.onMedia,
+                            foregroundColor: SuhamaColors.onMedia,
                           ),
                           icon: const Icon(Icons.lock_open_rounded, size: 18),
                           label: const Text('Unlock'),
@@ -642,8 +642,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                     ignoring: !_controlsVisible,
                     child: AnimatedOpacity(
                       opacity: _controlsVisible ? 1 : 0,
-                      duration: TsuzuriMotion.medium,
-                      curve: TsuzuriMotion.enter,
+                      duration: SuhamaMotion.medium,
+                      curve: SuhamaMotion.enter,
                       child: _buildControlsOverlay(
                         context,
                         hasMultipleAudio: realAudioTracks.length > 1,
@@ -652,9 +652,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   ),
                 SafeArea(
                   child: AnimatedSwitcher(
-                    duration: TsuzuriMotion.medium,
-                    switchInCurve: TsuzuriMotion.enter,
-                    switchOutCurve: TsuzuriMotion.exit,
+                    duration: SuhamaMotion.medium,
+                    switchInCurve: SuhamaMotion.enter,
+                    switchOutCurve: SuhamaMotion.exit,
                     transitionBuilder:
                         (Widget child, Animation<double> animation) {
                           final Animation<Offset> position =
@@ -664,8 +664,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                               ).animate(
                                 CurvedAnimation(
                                   parent: animation,
-                                  curve: TsuzuriMotion.enter,
-                                  reverseCurve: TsuzuriMotion.exit,
+                                  curve: SuhamaMotion.enter,
+                                  reverseCurve: SuhamaMotion.exit,
                                 ),
                               );
                           return FadeTransition(
@@ -727,7 +727,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
               children: [
                 IconButton(
                   tooltip: 'Back',
-                  color: TsuzuriColors.onMedia,
+                  color: SuhamaColors.onMedia,
                   icon: const Icon(Icons.arrow_back_rounded),
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
@@ -741,14 +741,14 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(color: TsuzuriColors.onMedia),
+                            ?.copyWith(color: SuhamaColors.onMedia),
                       ),
                       Text(
                         epSubtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: TsuzuriColors.onMedia.withValues(alpha: 0.70),
+                          color: SuhamaColors.onMedia.withValues(alpha: 0.70),
                         ),
                       ),
                     ],
@@ -756,7 +756,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                 ),
                 IconButton(
                   tooltip: 'Lock controls',
-                  color: TsuzuriColors.onMedia,
+                  color: SuhamaColors.onMedia,
                   icon: const Icon(Icons.lock_outline_rounded),
                   onPressed: () {
                     HapticFeedback.selectionClick();
@@ -769,26 +769,26 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                 ),
                 IconButton(
                   tooltip: 'Source',
-                  color: TsuzuriColors.onMedia,
+                  color: SuhamaColors.onMedia,
                   icon: const Icon(Icons.dns_outlined),
                   onPressed: () => _openPanel(_ActivePanel.source),
                 ),
                 IconButton(
                   tooltip: 'Subtitles',
-                  color: TsuzuriColors.onMedia,
+                  color: SuhamaColors.onMedia,
                   icon: const Icon(Icons.subtitles_outlined),
                   onPressed: () => _openPanel(_ActivePanel.subtitles),
                 ),
                 if (hasMultipleAudio)
                   IconButton(
                     tooltip: 'Audio',
-                    color: TsuzuriColors.onMedia,
+                    color: SuhamaColors.onMedia,
                     icon: const Icon(Icons.audiotrack_outlined),
                     onPressed: () => _openPanel(_ActivePanel.audio),
                   ),
                 IconButton(
                   tooltip: 'Settings',
-                  color: TsuzuriColors.onMedia,
+                  color: SuhamaColors.onMedia,
                   icon: const Icon(Icons.settings_outlined),
                   onPressed: () => _openPanel(_ActivePanel.settings),
                 ),
@@ -802,7 +802,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   IconButton(
                     tooltip: 'Previous episode',
                     iconSize: 34,
-                    color: TsuzuriColors.onMedia,
+                    color: SuhamaColors.onMedia,
                     onPressed: () => _switchEpisode(_episodeIndex - 1),
                     icon: const Icon(Icons.skip_previous_rounded),
                   ),
@@ -811,7 +811,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   const SizedBox(width: 72, height: 72)
                 else
                   Material(
-                    color: TsuzuriColors.onMedia.withValues(alpha: 0.18),
+                    color: SuhamaColors.onMedia.withValues(alpha: 0.18),
                     shape: const CircleBorder(),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
@@ -828,7 +828,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
                           size: 42,
-                          color: TsuzuriColors.onMedia,
+                          color: SuhamaColors.onMedia,
                         ),
                       ),
                     ),
@@ -838,7 +838,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   IconButton(
                     tooltip: 'Next episode',
                     iconSize: 34,
-                    color: TsuzuriColors.onMedia,
+                    color: SuhamaColors.onMedia,
                     onPressed: () => _switchEpisode(_episodeIndex + 1),
                     icon: const Icon(Icons.skip_next_rounded),
                   ),
@@ -857,13 +857,13 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                           Duration(milliseconds: currentMs.round()),
                         ),
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: TsuzuriColors.onMedia,
+                          color: SuhamaColors.onMedia,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                       Expanded(
                         child: SliderTheme(
-                          data: TsuzuriPlayerColors.sliderTheme,
+                          data: SuhamaPlayerColors.sliderTheme,
                           child: Slider(
                             value: maxMs > 0 ? currentMs.clamp(0, maxMs) : 0,
                             secondaryTrackValue: maxMs > 0
@@ -899,7 +899,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                       Text(
                         _formatDuration(_duration),
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: TsuzuriColors.onMedia.withValues(alpha: 0.70),
+                          color: SuhamaColors.onMedia.withValues(alpha: 0.70),
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -1014,8 +1014,8 @@ class _SeekFeedbackPill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           decoration: BoxDecoration(
-            color: TsuzuriColors.canvas.withValues(alpha: 0.65),
-            borderRadius: TsuzuriRadii.pill,
+            color: SuhamaColors.canvas.withValues(alpha: 0.65),
+            borderRadius: SuhamaRadii.pill,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1024,14 +1024,14 @@ class _SeekFeedbackPill extends StatelessWidget {
                 isRight
                     ? Icons.fast_forward_rounded
                     : Icons.fast_rewind_rounded,
-                color: TsuzuriColors.onMedia,
+                color: SuhamaColors.onMedia,
                 size: 22,
               ),
               const SizedBox(width: 8),
               Text(
                 isRight ? '+$seconds s' : '-$seconds s',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: TsuzuriColors.onMedia,
+                  color: SuhamaColors.onMedia,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1065,24 +1065,24 @@ class _VerticalGestureHud extends StatelessWidget {
           width: 58,
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
           decoration: BoxDecoration(
-            color: TsuzuriColors.canvas.withValues(alpha: 0.68),
-            borderRadius: TsuzuriRadii.xl,
+            color: SuhamaColors.canvas.withValues(alpha: 0.68),
+            borderRadius: SuhamaRadii.xl,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: TsuzuriColors.onMedia, size: 22),
+              Icon(icon, color: SuhamaColors.onMedia, size: 22),
               const SizedBox(height: 10),
               SizedBox(
                 height: 112,
                 width: 6,
                 child: ClipRRect(
-                  borderRadius: TsuzuriRadii.pill,
+                  borderRadius: SuhamaRadii.pill,
                   child: Stack(
                     alignment: Alignment.bottomCenter,
                     children: [
                       Container(
-                        color: TsuzuriColors.onMedia.withValues(alpha: 0.24),
+                        color: SuhamaColors.onMedia.withValues(alpha: 0.24),
                       ),
                       FractionallySizedBox(
                         heightFactor: value.clamp(0.0, 1.0),
@@ -1098,7 +1098,7 @@ class _VerticalGestureHud extends StatelessWidget {
               Text(
                 '$percent%',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: TsuzuriColors.onMedia,
+                  color: SuhamaColors.onMedia,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1124,7 +1124,7 @@ class _PlayerErrorOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: TsuzuriColors.canvas.withValues(alpha: 0.72),
+      color: SuhamaColors.canvas.withValues(alpha: 0.72),
       alignment: Alignment.center,
       padding: const EdgeInsets.all(24),
       child: ConstrainedBox(
@@ -1134,7 +1134,7 @@ class _PlayerErrorOverlay extends StatelessWidget {
           children: [
             const Icon(
               Icons.error_outline_rounded,
-              color: TsuzuriColors.onMedia,
+              color: SuhamaColors.onMedia,
               size: 42,
             ),
             const SizedBox(height: 12),
@@ -1142,7 +1142,7 @@ class _PlayerErrorOverlay extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: TsuzuriColors.onMedia),
+                  ?.copyWith(color: SuhamaColors.onMedia),
             ),
             const SizedBox(height: 18),
             Wrap(
@@ -1151,9 +1151,9 @@ class _PlayerErrorOverlay extends StatelessWidget {
                 OutlinedButton(
                   onPressed: onPickSource,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: TsuzuriColors.onMedia,
+                    foregroundColor: SuhamaColors.onMedia,
                     side: BorderSide(
-                      color: TsuzuriColors.onMedia.withValues(alpha: 0.38),
+                      color: SuhamaColors.onMedia.withValues(alpha: 0.38),
                     ),
                   ),
                   child: const Text('Source'),
@@ -1161,8 +1161,8 @@ class _PlayerErrorOverlay extends StatelessWidget {
                 FilledButton(
                   onPressed: onRetry,
                   style: FilledButton.styleFrom(
-                    backgroundColor: TsuzuriColors.onMedia,
-                    foregroundColor: TsuzuriColors.canvas,
+                    backgroundColor: SuhamaColors.onMedia,
+                    foregroundColor: SuhamaColors.canvas,
                   ),
                   child: const Text('Retry'),
                 ),

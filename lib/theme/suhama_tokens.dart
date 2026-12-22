@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-abstract final class TsuzuriRadii {
+abstract final class SuhamaRadii {
   static const Radius rXs = Radius.circular(8);
   static const Radius rSm = Radius.circular(12);
   static const Radius rMd = Radius.circular(16);
@@ -19,7 +19,7 @@ abstract final class TsuzuriRadii {
   static const BorderRadius sheet = BorderRadius.vertical(top: rXxl);
 }
 
-abstract final class TsuzuriSpacing {
+abstract final class SuhamaSpacing {
   static const double xxs = 2;
   static const double xs = 4;
   static const double sm = 8;
@@ -30,7 +30,7 @@ abstract final class TsuzuriSpacing {
   static const double xxxl = 32;
 }
 
-abstract final class TsuzuriSizes {
+abstract final class SuhamaSizes {
   static const double searchHeight = 56;
   static const double headerHeight = 64;
   static const double iconTiny = 12;
@@ -55,7 +55,7 @@ abstract final class TsuzuriSizes {
   static const double playerAction = 42;
 }
 
-abstract final class TsuzuriMotion {
+abstract final class SuhamaMotion {
   static const Duration fast = Duration(milliseconds: 140);
   static const Duration label = Duration(milliseconds: 180);
   static const Duration medium = Duration(milliseconds: 220);
@@ -74,14 +74,14 @@ abstract final class TsuzuriMotion {
   );
 }
 
-abstract final class TsuzuriColors {
+abstract final class SuhamaColors {
   static const Color scrim = Color(0xFF080A0E);
   static const Color canvas = Color(0xFF000000);
   static const Color onMedia = Color(0xFFFFFFFF);
   static const Color rating = Color(0xFFFFCA28);
 }
 
-enum TsuzuriPaletteSwatch {
+enum SuhamaPaletteSwatch {
   red('Red', Color(0xFFF44336)),
   pink('Pink', Color(0xFFE91E63)),
   purple('Purple', Color(0xFF9C27B0)),
@@ -104,22 +104,22 @@ enum TsuzuriPaletteSwatch {
 
   static const Color defaultColor = Color(0xFF9C27B0);
 
-  const TsuzuriPaletteSwatch(this.label, this.color);
+  const SuhamaPaletteSwatch(this.label, this.color);
 
   final String label;
   final Color color;
 
-  static TsuzuriPaletteSwatch fromName(String? value) {
-    for (final TsuzuriPaletteSwatch swatch in TsuzuriPaletteSwatch.values) {
+  static SuhamaPaletteSwatch fromName(String? value) {
+    for (final SuhamaPaletteSwatch swatch in SuhamaPaletteSwatch.values) {
       if (swatch.name == value) {
         return swatch;
       }
     }
-    return TsuzuriPaletteSwatch.purple;
+    return SuhamaPaletteSwatch.purple;
   }
 }
 
-abstract final class TsuzuriPlayerColors {
+abstract final class SuhamaPlayerColors {
   static const Color panel = Color(0xFF16171C);
   static const Color panelScrim = Color(0xE816171C);
   static const Color panelSurface = Color(0xFF282A33);
@@ -131,20 +131,20 @@ abstract final class TsuzuriPlayerColors {
   static ColorScheme panelScheme(ColorScheme base) {
     return base.copyWith(
       brightness: Brightness.dark,
-      primary: TsuzuriColors.onMedia,
-      onPrimary: TsuzuriColors.canvas,
-      primaryContainer: TsuzuriColors.onMedia,
-      onPrimaryContainer: TsuzuriColors.canvas,
-      secondary: TsuzuriColors.onMedia,
-      onSecondary: TsuzuriColors.canvas,
-      secondaryContainer: TsuzuriColors.onMedia,
-      onSecondaryContainer: TsuzuriColors.canvas,
-      tertiary: TsuzuriColors.onMedia,
-      onTertiary: TsuzuriColors.canvas,
+      primary: SuhamaColors.onMedia,
+      onPrimary: SuhamaColors.canvas,
+      primaryContainer: SuhamaColors.onMedia,
+      onPrimaryContainer: SuhamaColors.canvas,
+      secondary: SuhamaColors.onMedia,
+      onSecondary: SuhamaColors.canvas,
+      secondaryContainer: SuhamaColors.onMedia,
+      onSecondaryContainer: SuhamaColors.canvas,
+      tertiary: SuhamaColors.onMedia,
+      onTertiary: SuhamaColors.canvas,
       tertiaryContainer: panelSurfaceHigh,
-      onTertiaryContainer: TsuzuriColors.onMedia,
+      onTertiaryContainer: SuhamaColors.onMedia,
       surface: panelSurface,
-      onSurface: TsuzuriColors.onMedia,
+      onSurface: SuhamaColors.onMedia,
       surfaceDim: panelSurface,
       surfaceBright: panelSurfaceHigh,
       surfaceContainerLowest: panel,
@@ -152,30 +152,30 @@ abstract final class TsuzuriPlayerColors {
       surfaceContainer: panelSurface,
       surfaceContainerHigh: panelSurface,
       surfaceContainerHighest: panelSurfaceHigh,
-      onSurfaceVariant: TsuzuriColors.onMedia.withValues(alpha: 0.70),
-      outline: TsuzuriColors.onMedia.withValues(alpha: 0.38),
-      outlineVariant: TsuzuriColors.onMedia.withValues(alpha: 0.24),
-      inverseSurface: TsuzuriColors.onMedia,
-      onInverseSurface: TsuzuriColors.canvas,
+      onSurfaceVariant: SuhamaColors.onMedia.withValues(alpha: 0.70),
+      outline: SuhamaColors.onMedia.withValues(alpha: 0.38),
+      outlineVariant: SuhamaColors.onMedia.withValues(alpha: 0.24),
+      inverseSurface: SuhamaColors.onMedia,
+      onInverseSurface: SuhamaColors.canvas,
       inversePrimary: panelSurface,
-      shadow: TsuzuriColors.canvas,
-      scrim: TsuzuriColors.canvas,
-      surfaceTint: TsuzuriColors.onMedia,
+      shadow: SuhamaColors.canvas,
+      scrim: SuhamaColors.canvas,
+      surfaceTint: SuhamaColors.onMedia,
     );
   }
 
   static SliderThemeData get sliderTheme => SliderThemeData(
-    activeTrackColor: TsuzuriColors.onMedia,
-    inactiveTrackColor: TsuzuriColors.onMedia.withValues(alpha: 0.24),
-    secondaryActiveTrackColor: TsuzuriColors.onMedia.withValues(alpha: 0.54),
-    thumbColor: TsuzuriColors.onMedia,
-    overlayColor: TsuzuriColors.onMedia.withValues(alpha: 0.24),
+    activeTrackColor: SuhamaColors.onMedia,
+    inactiveTrackColor: SuhamaColors.onMedia.withValues(alpha: 0.24),
+    secondaryActiveTrackColor: SuhamaColors.onMedia.withValues(alpha: 0.54),
+    thumbColor: SuhamaColors.onMedia,
+    overlayColor: SuhamaColors.onMedia.withValues(alpha: 0.24),
     trackHeight: 4,
     thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
   );
 }
 
-abstract final class TsuzuriReaderColors {
+abstract final class SuhamaReaderColors {
   static const Color paperLight = Color(0xFFFCFBF8);
   static const Color paper = Color(0xFFFAF8F3);
   static const Color paperWarm = Color(0xFFF4F1EA);

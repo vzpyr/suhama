@@ -12,8 +12,8 @@ import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
-import '../../widgets/tsuzuri_tab_header.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../widgets/suhama_tab_header.dart';
+import '../../theme/suhama_tokens.dart';
 import '../detail/detail_screen.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
@@ -77,7 +77,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           parent: BouncingScrollPhysics(),
         ),
         slivers: [
-          TsuzuriTabHeader(
+          SuhamaTabHeader(
             onOpenHistory: widget.onOpenHistory,
             onOpenSources: widget.onOpenSources,
             onOpenSettings: widget.onOpenSettings,
@@ -90,13 +90,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHigh,
-                  borderRadius: TsuzuriRadii.pill,
+                  borderRadius: SuhamaRadii.pill,
                 ),
                 child: TabBar(
                   controller: _tabController,
                   indicator: BoxDecoration(
                     color: scheme.secondaryContainer,
-                    borderRadius: TsuzuriRadii.pill,
+                    borderRadius: SuhamaRadii.pill,
                   ),
                   indicatorSize: TabBarIndicatorSize.tab,
                   dividerColor: Colors.transparent,
@@ -145,7 +145,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     label: Text(label),
                     selected: selected,
                     showCheckmark: false,
-                    chipAnimationStyle: TsuzuriMotion.instant,
+                    chipAnimationStyle: SuhamaMotion.instant,
                     onSelected: (_) {
                       if (selected) {
                         return;
@@ -183,7 +183,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerHigh,
-                          borderRadius: TsuzuriRadii.md,
+                          borderRadius: SuhamaRadii.md,
                         ),
                         child: Row(
                           children: [
@@ -225,9 +225,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           ),
           SliverToBoxAdapter(
             child: AnimatedSwitcher(
-              duration: TsuzuriMotion.slide,
-              switchInCurve: TsuzuriMotion.enter,
-              switchOutCurve: TsuzuriMotion.exit,
+              duration: SuhamaMotion.slide,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
               layoutBuilder:
                   (Widget? currentChild, List<Widget> previousChildren) =>
                       Stack(
@@ -443,25 +443,25 @@ class _ViewModeSwitcher extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surfaceContainerHigh,
-      borderRadius: TsuzuriRadii.md,
+      borderRadius: SuhamaRadii.md,
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(3),
         child: Stack(
           children: [
             AnimatedPositioned(
-              duration: TsuzuriMotion.medium,
-              curve: TsuzuriMotion.enter,
+              duration: SuhamaMotion.medium,
+              curve: SuhamaMotion.enter,
               left:
                   LibraryViewMode.values.indexOf(selected) *
-                  TsuzuriSizes.switcherSegmentWidth,
+                  SuhamaSizes.switcherSegmentWidth,
               top: 0,
-              width: TsuzuriSizes.switcherSegmentWidth,
-              height: TsuzuriSizes.switcherSegmentHeight,
+              width: SuhamaSizes.switcherSegmentWidth,
+              height: SuhamaSizes.switcherSegmentHeight,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: scheme.secondaryContainer,
-                  borderRadius: TsuzuriRadii.sm,
+                  borderRadius: SuhamaRadii.sm,
                 ),
               ),
             ),
@@ -472,18 +472,18 @@ class _ViewModeSwitcher extends StatelessWidget {
                   Tooltip(
                     message: mode.tooltip,
                     child: InkWell(
-                      borderRadius: TsuzuriRadii.sm,
+                      borderRadius: SuhamaRadii.sm,
                       onTap: () {
                         if (mode != selected) {
                           onChanged(mode);
                         }
                       },
                       child: SizedBox(
-                        width: TsuzuriSizes.switcherSegmentWidth,
-                        height: TsuzuriSizes.switcherSegmentHeight,
+                        width: SuhamaSizes.switcherSegmentWidth,
+                        height: SuhamaSizes.switcherSegmentHeight,
                         child: Icon(
                           _iconFor(mode),
-                          size: TsuzuriSizes.switcherIcon,
+                          size: SuhamaSizes.switcherIcon,
                           color: mode == selected
                               ? scheme.onSecondaryContainer
                               : scheme.onSurfaceVariant,
@@ -556,7 +556,7 @@ class _LibraryListTile extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: TsuzuriRadii.xl,
+      borderRadius: SuhamaRadii.xl,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -573,7 +573,7 @@ class _LibraryListTile extends StatelessWidget {
                   width: 62,
                   height: 88,
                   memCacheWidth: 186,
-                  borderRadius: TsuzuriRadii.md,
+                  borderRadius: SuhamaRadii.md,
                 ),
               ),
               const SizedBox(width: 14),
@@ -634,7 +634,7 @@ class _LibraryChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: TsuzuriRadii.pill,
+        borderRadius: SuhamaRadii.pill,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

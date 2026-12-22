@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tsuzuri/players/text/text_page_model.dart';
-import 'package:tsuzuri/players/text/text_reader_screen.dart';
+import 'package:suhama/players/text/text_page_model.dart';
+import 'package:suhama/players/text/text_reader_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,4 +1,4 @@
-package me.tsuzuri
+package me.suhama
 
 import io.flutter.embedding.android.FlutterActivity
 

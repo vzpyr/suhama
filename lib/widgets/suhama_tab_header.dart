@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/tsuzuri_tokens.dart';
+import '../theme/suhama_tokens.dart';
 
-class TsuzuriTabHeader extends StatelessWidget {
-  const TsuzuriTabHeader({
+class SuhamaTabHeader extends StatelessWidget {
+  const SuhamaTabHeader({
     super.key,
     required this.onOpenHistory,
     required this.onOpenSources,
@@ -19,9 +19,9 @@ class TsuzuriTabHeader extends StatelessWidget {
     return SliverAppBar(
       floating: true,
       snap: true,
-      titleSpacing: TsuzuriSpacing.lg,
-      toolbarHeight: TsuzuriSizes.headerHeight,
-      title: const Text('Tsuzuri'),
+      titleSpacing: SuhamaSpacing.lg,
+      toolbarHeight: SuhamaSizes.headerHeight,
+      title: const Text('Suhama'),
       actions: [
         IconButton(
           tooltip: 'History',
@@ -38,7 +38,7 @@ class TsuzuriTabHeader extends StatelessWidget {
           onPressed: onOpenSettings,
           icon: const Icon(Icons.settings_outlined),
         ),
-        const SizedBox(width: TsuzuriSpacing.xs),
+        const SizedBox(width: SuhamaSpacing.xs),
       ],
     );
   }

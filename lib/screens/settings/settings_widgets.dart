@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 
 class SettingsSectionHeader extends StatelessWidget {
   const SettingsSectionHeader({super.key, required this.title});
@@ -12,9 +12,9 @@ class SettingsSectionHeader extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        TsuzuriSpacing.sm,
+        SuhamaSpacing.sm,
         0,
-        TsuzuriSpacing.sm,
+        SuhamaSpacing.sm,
         10,
       ),
       child: Text(
@@ -37,7 +37,7 @@ class SettingsGroup extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: TsuzuriRadii.xl,
+      borderRadius: SuhamaRadii.xl,
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
     );
@@ -71,8 +71,8 @@ class SettingsRow extends StatelessWidget {
     final TextTheme text = theme.textTheme;
     final Widget content = Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: TsuzuriSpacing.lg,
-        vertical: TsuzuriSizes.rowVerticalPadding,
+        horizontal: SuhamaSpacing.lg,
+        vertical: SuhamaSizes.rowVerticalPadding,
       ),
       child: Row(
         children: [
@@ -81,7 +81,7 @@ class SettingsRow extends StatelessWidget {
             background: badgeBackground ?? scheme.surfaceContainerHigh,
             foreground: badgeForeground ?? scheme.onSurfaceVariant,
           ),
-          const SizedBox(width: TsuzuriSpacing.lg),
+          const SizedBox(width: SuhamaSpacing.lg),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,11 +100,11 @@ class SettingsRow extends StatelessWidget {
             ),
           ),
           if (trailing != null) ...[
-            const SizedBox(width: TsuzuriSpacing.md),
+            const SizedBox(width: SuhamaSpacing.md),
             IconTheme(
               data: IconThemeData(
                 color: scheme.onSurfaceVariant,
-                size: TsuzuriSizes.icon,
+                size: SuhamaSizes.icon,
               ),
               child: trailing!,
             ),
@@ -134,13 +134,13 @@ class SettingsIconBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: TsuzuriSizes.badge,
-      height: TsuzuriSizes.badge,
+      width: SuhamaSizes.badge,
+      height: SuhamaSizes.badge,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: TsuzuriRadii.md,
+        borderRadius: SuhamaRadii.md,
       ),
-      child: Icon(icon, size: TsuzuriSizes.icon, color: foreground),
+      child: Icon(icon, size: SuhamaSizes.icon, color: foreground),
     );
   }
 }

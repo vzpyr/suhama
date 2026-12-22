@@ -3,18 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:material_ui/material_ui.dart';
 
-class TsuzuriDynamicColorBuilder extends StatefulWidget {
-  const TsuzuriDynamicColorBuilder({super.key, required this.builder});
+class SuhamaDynamicColorBuilder extends StatefulWidget {
+  const SuhamaDynamicColorBuilder({super.key, required this.builder});
 
   final Widget Function(ColorScheme? light, ColorScheme? dark) builder;
 
   @override
-  State<TsuzuriDynamicColorBuilder> createState() =>
-      _TsuzuriDynamicColorBuilderState();
+  State<SuhamaDynamicColorBuilder> createState() =>
+      _SuhamaDynamicColorBuilderState();
 }
 
-class _TsuzuriDynamicColorBuilderState
-    extends State<TsuzuriDynamicColorBuilder> {
+class _SuhamaDynamicColorBuilderState extends State<SuhamaDynamicColorBuilder> {
   ColorScheme? _light;
   ColorScheme? _dark;
 

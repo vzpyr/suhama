@@ -10,7 +10,7 @@ import '../../extensions/extension_providers.dart';
 import '../../extensions/extension_service.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 
 class SourcesScreen extends ConsumerStatefulWidget {
   const SourcesScreen({super.key});
@@ -71,13 +71,13 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen>
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHigh,
-                borderRadius: TsuzuriRadii.pill,
+                borderRadius: SuhamaRadii.pill,
               ),
               child: TabBar(
                 controller: _tabController,
                 indicator: BoxDecoration(
                   color: scheme.secondaryContainer,
-                  borderRadius: TsuzuriRadii.pill,
+                  borderRadius: SuhamaRadii.pill,
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
@@ -281,7 +281,7 @@ class _ExtensionCard extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: TsuzuriRadii.xl,
+      borderRadius: SuhamaRadii.xl,
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -296,7 +296,7 @@ class _ExtensionCard extends StatelessWidget {
                 width: 54,
                 height: 54,
                 memCacheWidth: 162,
-                borderRadius: TsuzuriRadii.md,
+                borderRadius: SuhamaRadii.md,
               ),
             ),
             const SizedBox(width: 14),
@@ -372,7 +372,7 @@ class _ExtensionChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: emphasized ? scheme.errorContainer : scheme.secondaryContainer,
-        borderRadius: TsuzuriRadii.pill,
+        borderRadius: SuhamaRadii.pill,
       ),
       child: Text(
         label,

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/config.dart';
 import '../../theme/app_theme.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 import 'color_and_theme_screen.dart';
 import 'font_picker_screen.dart';
 import 'settings_widgets.dart';
@@ -19,10 +19,10 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
-          TsuzuriSpacing.lg,
-          TsuzuriSpacing.sm,
-          TsuzuriSpacing.lg,
-          TsuzuriSpacing.xxxl,
+          SuhamaSpacing.lg,
+          SuhamaSpacing.sm,
+          SuhamaSpacing.lg,
+          SuhamaSpacing.xxxl,
         ),
         children: [
           const SettingsSectionHeader(title: 'Appearance'),
@@ -57,7 +57,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: TsuzuriSpacing.xxl),
+          const SizedBox(height: SuhamaSpacing.xxl),
           const SettingsSectionHeader(title: 'About'),
           const SettingsGroup(
             children: [

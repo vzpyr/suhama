@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/tsuzuri_tokens.dart';
+import '../theme/suhama_tokens.dart';
 
-class TsuzuriSearchField extends StatefulWidget {
-  const TsuzuriSearchField({
+class SuhamaSearchField extends StatefulWidget {
+  const SuhamaSearchField({
     super.key,
     required this.controller,
     required this.focusNode,
@@ -21,10 +21,10 @@ class TsuzuriSearchField extends StatefulWidget {
   final VoidCallback onClear;
 
   @override
-  State<TsuzuriSearchField> createState() => _TsuzuriSearchFieldState();
+  State<SuhamaSearchField> createState() => _SuhamaSearchFieldState();
 }
 
-class _TsuzuriSearchFieldState extends State<TsuzuriSearchField> {
+class _SuhamaSearchFieldState extends State<SuhamaSearchField> {
   bool _focused = false;
 
   @override
@@ -35,7 +35,7 @@ class _TsuzuriSearchFieldState extends State<TsuzuriSearchField> {
   }
 
   @override
-  void didUpdateWidget(TsuzuriSearchField oldWidget) {
+  void didUpdateWidget(SuhamaSearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.focusNode != widget.focusNode) {
       oldWidget.focusNode.removeListener(_handleFocusChanged);
@@ -66,23 +66,23 @@ class _TsuzuriSearchFieldState extends State<TsuzuriSearchField> {
         : scheme.outlineVariant.withValues(alpha: 0.55);
 
     return AnimatedContainer(
-      duration: TsuzuriMotion.fast,
-      curve: TsuzuriMotion.enter,
-      height: TsuzuriSizes.searchHeight,
+      duration: SuhamaMotion.fast,
+      curve: SuhamaMotion.enter,
+      height: SuhamaSizes.searchHeight,
       padding: const EdgeInsets.only(left: 18, right: 6),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
-        borderRadius: TsuzuriRadii.pill,
+        borderRadius: SuhamaRadii.pill,
         border: Border.all(color: borderColor, width: _focused ? 1.6 : 1),
       ),
       child: Row(
         children: [
           Icon(
             Icons.search_rounded,
-            size: TsuzuriSizes.icon,
+            size: SuhamaSizes.icon,
             color: _focused ? scheme.primary : scheme.onSurfaceVariant,
           ),
-          const SizedBox(width: TsuzuriSpacing.md),
+          const SizedBox(width: SuhamaSpacing.md),
           Expanded(
             child: TextField(
               controller: widget.controller,

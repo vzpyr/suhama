@@ -1,6 +1,6 @@
 import 'dart:io';
 
-const String tokenPath = 'lib/theme/tsuzuri_tokens.dart';
+const String tokenPath = 'lib/theme/suhama_tokens.dart';
 
 const Set<String> typographyRendererFiles = {
   'lib/players/image/image_page_model.dart',

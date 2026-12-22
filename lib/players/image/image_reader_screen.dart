@@ -10,7 +10,7 @@ import '../../widgets/state_views.dart';
 import 'image_page_model.dart';
 import 'image_reader_panels.dart';
 import 'image_reader_settings.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 
 class ImageReaderScreen extends ConsumerStatefulWidget {
   const ImageReaderScreen({
@@ -723,19 +723,19 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           child: IgnorePointer(
             ignoring: !_chromeVisible,
             child: AnimatedSlide(
-              duration: TsuzuriMotion.medium,
-              curve: TsuzuriMotion.enter,
+              duration: SuhamaMotion.medium,
+              curve: SuhamaMotion.enter,
               offset: _chromeVisible ? Offset.zero : const Offset(0, -1.2),
               child: AnimatedOpacity(
-                duration: TsuzuriMotion.label,
+                duration: SuhamaMotion.label,
                 opacity: _chromeVisible ? 1 : 0,
                 child: Material(
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
-                  borderRadius: TsuzuriRadii.xl,
+                  borderRadius: SuhamaRadii.xl,
                   elevation: 3,
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: TsuzuriRadii.xl,
+                      borderRadius: SuhamaRadii.xl,
                       border: Border.all(
                         color: scheme.outlineVariant.withValues(alpha: 0.5),
                       ),
@@ -847,19 +847,19 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           child: IgnorePointer(
             ignoring: !_chromeVisible,
             child: AnimatedSlide(
-              duration: TsuzuriMotion.medium,
-              curve: TsuzuriMotion.enter,
+              duration: SuhamaMotion.medium,
+              curve: SuhamaMotion.enter,
               offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
               child: AnimatedOpacity(
-                duration: TsuzuriMotion.label,
+                duration: SuhamaMotion.label,
                 opacity: _chromeVisible ? 1 : 0,
                 child: Material(
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
-                  borderRadius: TsuzuriRadii.xxl,
+                  borderRadius: SuhamaRadii.xxl,
                   elevation: 3,
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: TsuzuriRadii.xxl,
+                      borderRadius: SuhamaRadii.xxl,
                       border: Border.all(
                         color: scheme.outlineVariant.withValues(alpha: 0.5),
                       ),
@@ -906,14 +906,14 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             child: Center(
               child: Material(
                 color: scheme.surfaceContainerHigh.withValues(alpha: 0.88),
-                borderRadius: TsuzuriRadii.pill,
+                borderRadius: SuhamaRadii.pill,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    borderRadius: TsuzuriRadii.pill,
+                    borderRadius: SuhamaRadii.pill,
                     border: Border.all(
                       color: scheme.outlineVariant.withValues(alpha: 0.45),
                     ),
@@ -1063,7 +1063,7 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
   void initState() {
     super.initState();
     _animationController =
-        AnimationController(vsync: this, duration: TsuzuriMotion.medium)
+        AnimationController(vsync: this, duration: SuhamaMotion.medium)
           ..addListener(() {
             if (_animation != null) {
               _controller.value = _animation!.value;
@@ -1113,7 +1113,7 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
 
   void _animateTo(Matrix4 target) {
     _animation = Matrix4Tween(begin: _controller.value, end: target).animate(
-      CurvedAnimation(parent: _animationController, curve: TsuzuriMotion.enter),
+      CurvedAnimation(parent: _animationController, curve: SuhamaMotion.enter),
     );
     _animationController
       ..reset()

@@ -5,7 +5,7 @@ import '../core/enums.dart';
 import '../core/formatters.dart';
 import '../core/models.dart';
 import '../core/navigation.dart';
-import '../theme/tsuzuri_tokens.dart';
+import '../theme/suhama_tokens.dart';
 import 'media_image.dart';
 
 class HeroBannerCarousel extends StatefulWidget {
@@ -42,7 +42,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
     _controller = PageController(initialPage: _currentPage);
     _storyController = AnimationController(
       vsync: this,
-      duration: TsuzuriMotion.story,
+      duration: SuhamaMotion.story,
     )..addStatusListener(_handleStoryStatus);
     if (widget.active) {
       _storyController.forward();
@@ -147,8 +147,8 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
         : _currentPage;
     _controller.animateToPage(
       currentPage + 1,
-      duration: TsuzuriMotion.slide,
-      curve: TsuzuriMotion.enter,
+      duration: SuhamaMotion.slide,
+      curve: SuhamaMotion.enter,
     );
   }
 
@@ -189,9 +189,9 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: TsuzuriSpacing.lg),
+          padding: const EdgeInsets.symmetric(horizontal: SuhamaSpacing.lg),
           child: SizedBox(
-            height: TsuzuriSizes.heroHeight,
+            height: SuhamaSizes.heroHeight,
             child: Listener(
               behavior: HitTestBehavior.translucent,
               onPointerDown: _pauseStory,
@@ -240,8 +240,8 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
             children: List<Widget>.generate(featured.length, (index) {
               final bool active = index == safeIndex;
               return AnimatedContainer(
-                duration: TsuzuriMotion.medium,
-                curve: TsuzuriMotion.enter,
+                duration: SuhamaMotion.medium,
+                curve: SuhamaMotion.enter,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 width: active ? 24 : 7,
                 height: 7,
@@ -249,7 +249,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
                   color: active
                       ? scheme.primary
                       : scheme.surfaceContainerHighest,
-                  borderRadius: TsuzuriRadii.pill,
+                  borderRadius: SuhamaRadii.pill,
                 ),
               );
             }),
@@ -290,7 +290,7 @@ class _HeroBannerCard extends StatelessWidget {
         : Icons.menu_book_rounded;
 
     return ClipRRect(
-      borderRadius: TsuzuriRadii.xxl,
+      borderRadius: SuhamaRadii.xxl,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -306,18 +306,18 @@ class _HeroBannerCard extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 stops: const [0, 0.34, 0.68, 1],
                 colors: [
-                  TsuzuriColors.scrim.withValues(alpha: 0.30),
-                  TsuzuriColors.scrim.withValues(alpha: 0.10),
-                  TsuzuriColors.scrim.withValues(alpha: 0.70),
-                  TsuzuriColors.scrim.withValues(alpha: 0.94),
+                  SuhamaColors.scrim.withValues(alpha: 0.30),
+                  SuhamaColors.scrim.withValues(alpha: 0.10),
+                  SuhamaColors.scrim.withValues(alpha: 0.70),
+                  SuhamaColors.scrim.withValues(alpha: 0.94),
                 ],
               ),
             ),
           ),
           Positioned(
-            top: TsuzuriSpacing.md,
-            left: TsuzuriSpacing.md,
-            right: TsuzuriSpacing.md,
+            top: SuhamaSpacing.md,
+            left: SuhamaSpacing.md,
+            right: SuhamaSpacing.md,
             child: AnimatedBuilder(
               animation: progress,
               builder: (context, child) => _StoryProgress(
@@ -352,7 +352,7 @@ class _HeroBannerCard extends StatelessWidget {
                       _MetaPill(
                         label: scoreText,
                         icon: Icons.star_rounded,
-                        iconColor: TsuzuriColors.rating,
+                        iconColor: SuhamaColors.rating,
                       ),
                   ],
                 ),
@@ -362,7 +362,7 @@ class _HeroBannerCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.headlineSmall?.copyWith(
-                    color: TsuzuriColors.onMedia,
+                    color: SuhamaColors.onMedia,
                     fontWeight: FontWeight.w800,
                     height: 1.12,
                   ),
@@ -374,7 +374,7 @@ class _HeroBannerCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.bodySmall?.copyWith(
-                      color: TsuzuriColors.onMedia.withValues(alpha: 0.84),
+                      color: SuhamaColors.onMedia.withValues(alpha: 0.84),
                       height: 1.38,
                     ),
                   ),
@@ -426,17 +426,17 @@ class _StoryProgress extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(
-                right: index == itemCount - 1 ? 0 : TsuzuriSpacing.xs,
+                right: index == itemCount - 1 ? 0 : SuhamaSpacing.xs,
               ),
               child: ClipRRect(
-                borderRadius: TsuzuriRadii.pill,
+                borderRadius: SuhamaRadii.pill,
                 child: SizedBox(
-                  height: TsuzuriSizes.storyBarHeight,
+                  height: SuhamaSizes.storyBarHeight,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       ColoredBox(
-                        color: TsuzuriColors.onMedia.withValues(alpha: 0.28),
+                        color: SuhamaColors.onMedia.withValues(alpha: 0.28),
                       ),
                       FractionallySizedBox(
                         alignment: Alignment.centerLeft,
@@ -445,7 +445,7 @@ class _StoryProgress extends StatelessWidget {
                             : index == activeIndex
                             ? clamped
                             : 0,
-                        child: const ColoredBox(color: TsuzuriColors.onMedia),
+                        child: const ColoredBox(color: SuhamaColors.onMedia),
                       ),
                     ],
                   ),
@@ -470,17 +470,15 @@ class _MetaPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: TsuzuriColors.onMedia.withValues(alpha: 0.16),
-        borderRadius: TsuzuriRadii.pill,
-        border: Border.all(
-          color: TsuzuriColors.onMedia.withValues(alpha: 0.14),
-        ),
+        color: SuhamaColors.onMedia.withValues(alpha: 0.16),
+        borderRadius: SuhamaRadii.pill,
+        border: Border.all(color: SuhamaColors.onMedia.withValues(alpha: 0.14)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: iconColor ?? TsuzuriColors.onMedia),
+            Icon(icon, size: 13, color: iconColor ?? SuhamaColors.onMedia),
             const SizedBox(width: 4),
           ],
           Flexible(
@@ -489,7 +487,7 @@ class _MetaPill extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: TsuzuriColors.onMedia,
+                color: SuhamaColors.onMedia,
                 fontWeight: FontWeight.w600,
               ),
             ),

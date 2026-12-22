@@ -14,7 +14,7 @@ import '../../library/library_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 import 'detail_details_tab.dart';
 import 'detail_media_tab.dart';
 
@@ -197,13 +197,13 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHigh,
-                      borderRadius: TsuzuriRadii.pill,
+                      borderRadius: SuhamaRadii.pill,
                     ),
                     child: TabBar(
                       controller: _tabController,
                       indicator: BoxDecoration(
                         color: scheme.secondaryContainer,
-                        borderRadius: TsuzuriRadii.pill,
+                        borderRadius: SuhamaRadii.pill,
                       ),
                       indicatorSize: TabBarIndicatorSize.tab,
                       dividerColor: Colors.transparent,
@@ -361,7 +361,7 @@ Future<void> _showCoverSheet(BuildContext context, MediaSummary summary) {
               url: summary.coverUrl,
               fit: BoxFit.cover,
               memCacheWidth: 1080,
-              borderRadius: TsuzuriRadii.xl,
+              borderRadius: SuhamaRadii.xl,
             ),
           ),
         ),
@@ -432,7 +432,7 @@ class _HeroBannerHeader extends StatelessWidget {
                             transitionOnUserGestures: true,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                borderRadius: TsuzuriRadii.lg,
+                                borderRadius: SuhamaRadii.lg,
                                 boxShadow: [
                                   BoxShadow(
                                     color: scheme.shadow.withValues(
@@ -445,7 +445,7 @@ class _HeroBannerHeader extends StatelessWidget {
                               ),
                               child: MediaImage(
                                 url: summary.coverUrl,
-                                borderRadius: TsuzuriRadii.lg,
+                                borderRadius: SuhamaRadii.lg,
                                 memCacheWidth: 420,
                               ),
                             ),
@@ -453,10 +453,10 @@ class _HeroBannerHeader extends StatelessWidget {
                           Material(
                             type: MaterialType.transparency,
                             clipBehavior: Clip.antiAlias,
-                            borderRadius: TsuzuriRadii.lg,
+                            borderRadius: SuhamaRadii.lg,
                             child: InkWell(
                               key: const ValueKey('detail_cover'),
-                              borderRadius: TsuzuriRadii.lg,
+                              borderRadius: SuhamaRadii.lg,
                               onTap: () => _showCoverSheet(context, summary),
                               child: const SizedBox.expand(),
                             ),
@@ -504,7 +504,7 @@ class _HeroBannerHeader extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: scheme.primaryContainer,
-                              borderRadius: TsuzuriRadii.pill,
+                              borderRadius: SuhamaRadii.pill,
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -535,7 +535,7 @@ class _HeroBannerHeader extends StatelessWidget {
                               color: scheme.surfaceContainerHigh.withValues(
                                 alpha: 0.92,
                               ),
-                              borderRadius: TsuzuriRadii.pill,
+                              borderRadius: SuhamaRadii.pill,
                             ),
                             child: Text(
                               chip,

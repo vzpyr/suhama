@@ -4,7 +4,7 @@
 
 Extensions are plain JavaScript ES modules executed by QuickJS.
 
-TypeScript is not an extension format. It may be used as an optional authoring or build step outside Tsuzuri, but the app imports `.js` files only. This keeps imports self-contained and avoids shipping a transpiler inside the app.
+TypeScript is not an extension format. It may be used as an optional authoring or build step outside Suhama, but the app imports `.js` files only. This keeps imports self-contained and avoids shipping a transpiler inside the app.
 
 One extension is one file:
 

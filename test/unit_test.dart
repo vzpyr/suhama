@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tsuzuri/core/enums.dart';
-import 'package:tsuzuri/core/formatters.dart';
-import 'package:tsuzuri/core/html_text.dart';
-import 'package:tsuzuri/players/image/image_page_model.dart';
-import 'package:tsuzuri/players/text/text_page_model.dart';
-import 'package:tsuzuri/players/text/text_reader_settings.dart';
-import 'package:tsuzuri/players/video/anime4k.dart';
+import 'package:suhama/core/enums.dart';
+import 'package:suhama/core/formatters.dart';
+import 'package:suhama/core/html_text.dart';
+import 'package:suhama/players/image/image_page_model.dart';
+import 'package:suhama/players/text/text_page_model.dart';
+import 'package:suhama/players/text/text_reader_settings.dart';
+import 'package:suhama/players/video/anime4k.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

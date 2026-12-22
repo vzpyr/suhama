@@ -1,9 +1,9 @@
 abstract final class AppConfig {
-  static const String appName = 'Tsuzuri';
-  static const String appSlug = 'tsuzuri';
+  static const String appName = 'Suhama';
+  static const String appSlug = 'suhama';
   static const String appVersion = '0.1.0';
-  static const String packageId = 'me.tsuzuri';
-  static const String userAgent = 'tsuzuri/0.1.0';
+  static const String packageId = 'me.suhama';
+  static const String userAgent = 'suhama/0.1.0';
 
   static const String simklClientId = String.fromEnvironment(
     'SIMKL_CLIENT_ID',

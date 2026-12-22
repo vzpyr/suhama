@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../theme/tsuzuri_tokens.dart';
+import '../../theme/suhama_tokens.dart';
 
 enum ReaderDirection {
   ltr,
@@ -69,8 +69,8 @@ enum ReaderBackground {
 
   Color resolve(ColorScheme scheme) => switch (this) {
     ReaderBackground.auto => scheme.surface,
-    ReaderBackground.black => TsuzuriReaderColors.black,
-    ReaderBackground.white => TsuzuriReaderColors.white,
+    ReaderBackground.black => SuhamaReaderColors.black,
+    ReaderBackground.white => SuhamaReaderColors.white,
   };
 
   static ReaderBackground fromName(String? value) {
