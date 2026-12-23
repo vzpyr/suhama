@@ -9,9 +9,7 @@ import 'playback_progress_storage.dart';
 final playbackProgressStorageProvider = FutureProvider<PlaybackProgressStorage>(
   (ref) async {
     final Directory support = await getApplicationSupportDirectory();
-    return PlaybackProgressStorage(
-      Directory('${support.path}${Platform.pathSeparator}progress'),
-    );
+    return PlaybackProgressStorage(Directory('${support.path}/data'));
   },
 );
 

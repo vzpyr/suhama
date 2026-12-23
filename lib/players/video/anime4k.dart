@@ -104,8 +104,8 @@ class Anime4kShaderManager {
     if (cached != null && await File(cached).exists()) {
       return cached;
     }
-    final Directory supportDir = await getApplicationSupportDirectory();
-    final Directory shaderDir = Directory('${supportDir.path}/shaders');
+    final Directory cacheDir = await getTemporaryDirectory();
+    final Directory shaderDir = Directory('${cacheDir.path}/shaders');
     if (!await shaderDir.exists()) {
       await shaderDir.create(recursive: true);
     }

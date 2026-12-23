@@ -8,9 +8,7 @@ import 'library_storage.dart';
 
 final libraryStorageProvider = FutureProvider<LibraryStorage>((ref) async {
   final Directory support = await getApplicationSupportDirectory();
-  return LibraryStorage(
-    Directory('${support.path}${Platform.pathSeparator}library'),
-  );
+  return LibraryStorage(Directory('${support.path}/data'));
 });
 
 final libraryProvider =

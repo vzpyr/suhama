@@ -8,9 +8,7 @@ import 'history_storage.dart';
 
 final historyStorageProvider = FutureProvider<HistoryStorage>((ref) async {
   final Directory support = await getApplicationSupportDirectory();
-  return HistoryStorage(
-    Directory('${support.path}${Platform.pathSeparator}history'),
-  );
+  return HistoryStorage(Directory('${support.path}/data'));
 });
 
 final historyProvider =

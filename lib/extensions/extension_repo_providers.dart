@@ -15,9 +15,7 @@ final extensionRepoStorageProvider = FutureProvider<ExtensionRepoStorage>((
   ref,
 ) async {
   final Directory support = await getApplicationSupportDirectory();
-  return ExtensionRepoStorage(
-    Directory('${support.path}${Platform.pathSeparator}extension_repos'),
-  );
+  return ExtensionRepoStorage(Directory('${support.path}/data'));
 });
 
 final extensionRepoServiceProvider = FutureProvider<ExtensionRepoService>((

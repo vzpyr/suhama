@@ -9,7 +9,7 @@ class PlaybackProgressStorage {
   final Directory directory;
 
   File get file =>
-      File('${directory.path}${Platform.pathSeparator}playback_progress.json');
+      File('${directory.path}${Platform.pathSeparator}progress.json');
 
   Future<Map<String, PlaybackProgress>> load() async {
     try {
