@@ -11,6 +11,16 @@ import 'text_reader_panels.dart';
 import 'text_reader_settings.dart';
 import '../../theme/suhama_tokens.dart';
 
+Widget _readerFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 class TextReaderScreen extends ConsumerStatefulWidget {
   const TextReaderScreen({
     super.key,
@@ -532,7 +542,11 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     );
   }
 
-  Widget _buildCounterPill(ColorScheme scheme, TextTheme text) {
+  Widget _buildCounterPill(
+    ColorScheme scheme,
+    TextTheme text, {
+    required bool visible,
+  }) {
     final int pageCount = _layout?.pages.length ?? 0;
     final int safeCurrent = pageCount == 0
         ? 0
@@ -548,28 +562,47 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
           child: Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Center(
-              child: Material(
-                color: scheme.surfaceContainerHigh.withValues(alpha: 0.88),
-                borderRadius: SuhamaRadii.pill,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: SuhamaRadii.pill,
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Text(
-                    pageCount == 0 ? '0/0' : '${safeCurrent + 1}/$pageCount',
-                    style: text.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
+              child: AnimatedSwitcher(
+                duration: SuhamaMotion.medium,
+                switchInCurve: SuhamaMotion.enter,
+                switchOutCurve: SuhamaMotion.exit,
+                transitionBuilder: _readerFadeScaleTransition,
+                child: visible
+                    ? Material(
+                        key: const ValueKey<String>('counter-visible'),
+                        color: scheme.surfaceContainerHigh.withValues(
+                          alpha: 0.88,
+                        ),
+                        borderRadius: SuhamaRadii.pill,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: SuhamaRadii.pill,
+                            border: Border.all(
+                              color: scheme.outlineVariant.withValues(
+                                alpha: 0.45,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            pageCount == 0
+                                ? '0/0'
+                                : '${safeCurrent + 1}/$pageCount',
+                            style: text.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(
+                        key: ValueKey<String>('counter-hidden'),
+                      ),
               ),
             ),
           ),
@@ -726,7 +759,7 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
             fit: StackFit.expand,
             children: [
               body,
-              if (showPill) _buildCounterPill(scheme, text),
+              _buildCounterPill(scheme, text, visible: showPill),
               _buildFloatingHeader(scheme, text),
               if (pageCount > 0)
                 _buildFloatingFooter(

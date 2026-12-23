@@ -41,6 +41,20 @@ const ColorFilter _invertColorFilter = ColorFilter.matrix(<double>[
   0,
 ]);
 
+Widget _readerFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
+Widget _readerFadeTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(opacity: animation, child: child);
+}
+
 class ImageReaderScreen extends ConsumerStatefulWidget {
   const ImageReaderScreen({
     super.key,
@@ -660,43 +674,62 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     }
   }
 
-  Widget _buildUpscalingPill(ColorScheme scheme, TextTheme text) {
+  Widget _buildUpscalingPill(
+    ColorScheme scheme,
+    TextTheme text, {
+    required bool visible,
+  }) {
     return Positioned(
       top: 0,
       right: 0,
       child: SafeArea(
         bottom: false,
         child: IgnorePointer(
-          child: Padding(
+          child: AnimatedPadding(
+            duration: SuhamaMotion.medium,
+            curve: SuhamaMotion.enter,
             padding: EdgeInsets.only(top: _chromeVisible ? 78 : 12, right: 16),
-            child: Material(
-              color: scheme.surfaceContainerHigh.withValues(alpha: 0.9),
-              borderRadius: SuhamaRadii.pill,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: SuhamaRadii.pill,
-                  border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.45),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ExpressiveLoader(size: 16, color: scheme.primary),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Upscaling',
-                      style: text.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+            child: AnimatedSwitcher(
+              duration: SuhamaMotion.medium,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _readerFadeScaleTransition,
+              child: visible
+                  ? Material(
+                      key: const ValueKey<String>('upscaling-visible'),
+                      color: scheme.surfaceContainerHigh.withValues(alpha: 0.9),
+                      borderRadius: SuhamaRadii.pill,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: SuhamaRadii.pill,
+                          border: Border.all(
+                            color: scheme.outlineVariant.withValues(
+                              alpha: 0.45,
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ExpressiveLoader(size: 16, color: scheme.primary),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Upscaling',
+                              style: text.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey<String>('upscaling-hidden'),
                     ),
-                  ],
-                ),
-              ),
             ),
           ),
         ),
@@ -732,18 +765,39 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
               int? frame,
               bool wasSynchronouslyLoaded,
             ) {
-              if (frame != null || wasSynchronouslyLoaded) {
-                return _maybeInvert(child, invertColors);
-              }
-              return Center(
-                child: SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: scheme.primary,
-                  ),
-                ),
+              final bool ready = frame != null || wasSynchronouslyLoaded;
+              return AnimatedSwitcher(
+                duration: SuhamaMotion.medium,
+                switchInCurve: SuhamaMotion.enter,
+                switchOutCurve: SuhamaMotion.exit,
+                transitionBuilder: _readerFadeTransition,
+                layoutBuilder:
+                    (Widget? currentChild, List<Widget> previousChildren) =>
+                        Stack(
+                          fit: StackFit.expand,
+                          alignment: Alignment.center,
+                          children: [...previousChildren, ?currentChild],
+                        ),
+                child: ready
+                    ? KeyedSubtree(
+                        key: ValueKey<String>('upscaled-ready-${page.id}'),
+                        child: _maybeInvert(child, invertColors),
+                      )
+                    : KeyedSubtree(
+                        key: ValueKey<String>(
+                          'upscaled-loading-${page.id}_$retryToken',
+                        ),
+                        child: Center(
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
               );
             },
       );
@@ -758,6 +812,9 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
         memCacheWidth: cacheWidth,
         fit: fit,
         alignment: alignment,
+        fadeInDuration: SuhamaMotion.medium,
+        fadeOutDuration: SuhamaMotion.fast,
+        fadeInCurve: SuhamaMotion.enter,
         imageBuilder: (BuildContext context, ImageProvider<Object> provider) {
           _probeAspectRatioIfNeeded(pageIndex, page, cacheWidth);
           return _maybeInvert(
@@ -807,19 +864,44 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             int? frame,
             bool wasSynchronouslyLoaded,
           ) {
-            if (frame != null || wasSynchronouslyLoaded) {
+            final bool ready = frame != null || wasSynchronouslyLoaded;
+            if (ready) {
               _probeAspectRatioIfNeeded(pageIndex, page, cacheWidth);
-              return _maybeInvert(child, invertColors);
             }
-            return Center(
-              child: SizedBox(
-                width: 28,
-                height: 28,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: scheme.primary,
-                ),
-              ),
+            return AnimatedSwitcher(
+              duration: SuhamaMotion.medium,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _readerFadeTransition,
+              layoutBuilder:
+                  (Widget? currentChild, List<Widget> previousChildren) =>
+                      Stack(
+                        fit: StackFit.expand,
+                        alignment: Alignment.center,
+                        children: [...previousChildren, ?currentChild],
+                      ),
+              child: ready
+                  ? KeyedSubtree(
+                      key: ValueKey<String>(
+                        'page-ready-${page.id}_$retryToken',
+                      ),
+                      child: _maybeInvert(child, invertColors),
+                    )
+                  : KeyedSubtree(
+                      key: ValueKey<String>(
+                        'page-loading-${page.id}_$retryToken',
+                      ),
+                      child: Center(
+                        child: SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    ),
             );
           },
       errorBuilder:
@@ -1121,15 +1203,25 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                           onPressed: _pages.isEmpty || _savingImage
                               ? null
                               : () => _saveCurrentImage(settings, spreads),
-                          icon: _savingImage
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+                          icon: AnimatedSwitcher(
+                            duration: SuhamaMotion.label,
+                            switchInCurve: SuhamaMotion.enter,
+                            switchOutCurve: SuhamaMotion.exit,
+                            transitionBuilder: _readerFadeScaleTransition,
+                            child: _savingImage
+                                ? const SizedBox(
+                                    key: ValueKey<String>('saving-image'),
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.download_rounded,
+                                    key: ValueKey<String>('save-image-idle'),
                                   ),
-                                )
-                              : const Icon(Icons.download_rounded),
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Source',
@@ -1244,9 +1336,15 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     );
   }
 
-  Widget _buildCounterPill(ColorScheme scheme, TextTheme text) {
+  Widget _buildCounterPill(
+    ColorScheme scheme,
+    TextTheme text, {
+    required bool visible,
+  }) {
     final int pageCount = _pages.length;
-    final int safeCurrent = _currentPageIndex.clamp(0, pageCount - 1);
+    final int safeCurrent = pageCount == 0
+        ? 0
+        : _currentPageIndex.clamp(0, pageCount - 1);
 
     return Positioned(
       left: 0,
@@ -1258,28 +1356,47 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           child: Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Center(
-              child: Material(
-                color: scheme.surfaceContainerHigh.withValues(alpha: 0.88),
-                borderRadius: SuhamaRadii.pill,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: SuhamaRadii.pill,
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Text(
-                    '${safeCurrent + 1}/$pageCount',
-                    style: text.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
+              child: AnimatedSwitcher(
+                duration: SuhamaMotion.medium,
+                switchInCurve: SuhamaMotion.enter,
+                switchOutCurve: SuhamaMotion.exit,
+                transitionBuilder: _readerFadeScaleTransition,
+                child: visible
+                    ? Material(
+                        key: const ValueKey<String>('counter-visible'),
+                        color: scheme.surfaceContainerHigh.withValues(
+                          alpha: 0.88,
+                        ),
+                        borderRadius: SuhamaRadii.pill,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: SuhamaRadii.pill,
+                            border: Border.all(
+                              color: scheme.outlineVariant.withValues(
+                                alpha: 0.45,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            pageCount == 0
+                                ? '0/0'
+                                : '${safeCurrent + 1}/$pageCount',
+                            style: text.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(
+                        key: ValueKey<String>('counter-hidden'),
+                      ),
               ),
             ),
           ),
@@ -1381,8 +1498,8 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             fit: StackFit.expand,
             children: [
               body,
-              if (isUpscalingCurrent) _buildUpscalingPill(scheme, text),
-              if (showPill) _buildCounterPill(scheme, text),
+              _buildUpscalingPill(scheme, text, visible: isUpscalingCurrent),
+              _buildCounterPill(scheme, text, visible: showPill),
               _buildFloatingHeader(scheme, text, settings, spreads),
               if (pages.isNotEmpty)
                 _buildFloatingFooter(

@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
+import '../../widgets/suhama_reveal.dart';
 import 'character_sheet.dart';
 import 'detail_screen.dart';
 import '../../theme/suhama_tokens.dart';
@@ -71,327 +72,337 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
         (detail.dropRate != null && detail.dropRate!.isNotEmpty) ||
         detail.statusCounts.isNotEmpty;
 
-    return ListView(
-      key: PageStorageKey<String>('detail_details_${detail.summary.heroTag}'),
-      padding: const EdgeInsets.fromLTRB(0, 16, 0, 40),
-      children: [
-        if (detail.nextAiring != null) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _NextAiringCard(info: detail.nextAiring!),
-          ),
-          const SizedBox(height: 16),
-        ],
-        if (cleanedSynopsis.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _SectionCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Synopsis', style: text.titleMedium),
-                  const SizedBox(height: 10),
-                  AnimatedSize(
-                    duration: SuhamaMotion.medium,
-                    curve: SuhamaMotion.enter,
-                    alignment: Alignment.topLeft,
-                    child: Text(
-                      cleanedSynopsis,
-                      maxLines: _state.synopsisExpanded ? null : 5,
-                      overflow: _state.synopsisExpanded
-                          ? TextOverflow.visible
-                          : TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  if (cleanedSynopsis.length > 220 ||
-                      cleanedSynopsis.split('\n').length > 4) ...[
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: () {
-                          setState(() {
-                            _state.synopsisExpanded = !_state.synopsisExpanded;
-                          });
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        child: Text(
-                          _state.synopsisExpanded ? 'Show less' : 'Show more',
+    return SuhamaReveal(
+      child: ListView(
+        key: PageStorageKey<String>('detail_details_${detail.summary.heroTag}'),
+        padding: const EdgeInsets.fromLTRB(0, 16, 0, 40),
+        children: [
+          if (detail.nextAiring != null) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _NextAiringCard(info: detail.nextAiring!),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (cleanedSynopsis.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Synopsis', style: text.titleMedium),
+                    const SizedBox(height: 10),
+                    AnimatedSize(
+                      duration: SuhamaMotion.medium,
+                      curve: SuhamaMotion.enter,
+                      alignment: Alignment.topLeft,
+                      child: Text(
+                        cleanedSynopsis,
+                        maxLines: _state.synopsisExpanded ? null : 5,
+                        overflow: _state.synopsisExpanded
+                            ? TextOverflow.visible
+                            : TextOverflow.ellipsis,
+                        style: text.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ),
+                    if (cleanedSynopsis.length > 220 ||
+                        cleanedSynopsis.split('\n').length > 4) ...[
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _state.synopsisExpanded =
+                                  !_state.synopsisExpanded;
+                            });
+                          },
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          child: Text(
+                            _state.synopsisExpanded ? 'Show less' : 'Show more',
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (hasStatsStrip) ...[
+            _StatsStrip(detail: detail),
+            const SizedBox(height: 16),
+          ],
+          if (detail.rankings.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final MediaRanking ranking in detail.rankings)
+                    _RankingBadge(ranking: ranking),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        if (hasStatsStrip) ...[
-          _StatsStrip(detail: detail),
-          const SizedBox(height: 16),
-        ],
-        if (detail.rankings.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final MediaRanking ranking in detail.rankings)
-                  _RankingBadge(ranking: ranking),
-              ],
+            const SizedBox(height: 16),
+          ],
+          if (infoEntries.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Information', style: text.titleMedium),
+                    const SizedBox(height: 12),
+                    for (int i = 0; i < infoEntries.length; i++) ...[
+                      if (i > 0)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Divider(
+                            color: scheme.outlineVariant.withValues(
+                              alpha: 0.35,
+                            ),
+                          ),
+                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 112,
+                            child: Text(
+                              infoEntries[i].label,
+                              style: text.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              infoEntries[i].value,
+                              style: text.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        if (infoEntries.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _SectionCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 20),
+          ],
+          if (detail.genres.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: _SectionTitle(title: 'Genres'),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Text('Information', style: text.titleMedium),
-                  const SizedBox(height: 12),
-                  for (int i = 0; i < infoEntries.length; i++) ...[
-                    if (i > 0)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Divider(
-                          color: scheme.outlineVariant.withValues(alpha: 0.35),
+                  for (final String genre in detail.genres)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: SuhamaRadii.pill,
+                      ),
+                      child: Text(
+                        genre,
+                        style: text.labelLarge?.copyWith(
+                          color: scheme.onSurface,
                         ),
                       ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 112,
-                          child: Text(
-                            infoEntries[i].label,
-                            style: text.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            infoEntries[i].value,
-                            style: text.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
-                  ],
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 20),
-        ],
-        if (detail.genres.isNotEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: _SectionTitle(title: 'Genres'),
-          ),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final String genre in detail.genres)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHigh,
-                      borderRadius: SuhamaRadii.pill,
-                    ),
-                    child: Text(
-                      genre,
-                      style: text.labelLarge?.copyWith(color: scheme.onSurface),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-        ],
-        if (detail.tags.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                const Expanded(child: _SectionTitle(title: 'Tags')),
-                if (hasSpoilers)
-                  FilterChip(
-                    selected: _state.showSpoilers,
-                    showCheckmark: false,
-                    chipAnimationStyle: SuhamaMotion.instant,
-                    label: Text(
-                      _state.showSpoilers ? 'Hide spoilers' : 'Show spoilers',
-                    ),
-                    onSelected: (selected) {
-                      setState(() {
-                        _state.showSpoilers = selected;
-                      });
-                    },
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final MediaTag tag in visibleTags)
-                  _TagChip(tag: tag, onTap: () => _showTagSheet(context, tag)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-        ],
-        if (detail.characters.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                const Expanded(child: _SectionTitle(title: 'Characters')),
-                if (availableLanguages.length > 1)
-                  _LanguagePickerButton(
-                    languages: availableLanguages,
-                    selected: activeLanguage ?? availableLanguages.first,
-                    onSelected: (value) {
-                      setState(() {
-                        _state.selectedLanguage = value;
-                      });
-                    },
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 230,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
+            const SizedBox(height: 20),
+          ],
+          if (detail.tags.isNotEmpty) ...[
+            Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: detail.characters.length,
-              separatorBuilder: (context, index) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final CharacterRole character = detail.characters[index];
-                final VoiceActorInfo? actor = _pickVoiceActor(
-                  character,
-                  activeLanguage,
-                );
-                return _CharacterCard(
-                  character: character,
-                  voiceActor: actor,
-                  onTap: () => showCharacterSheet(context, character),
-                );
-              },
+              child: Row(
+                children: [
+                  const Expanded(child: _SectionTitle(title: 'Tags')),
+                  if (hasSpoilers)
+                    FilterChip(
+                      selected: _state.showSpoilers,
+                      showCheckmark: false,
+                      chipAnimationStyle: SuhamaMotion.instant,
+                      label: Text(
+                        _state.showSpoilers ? 'Hide spoilers' : 'Show spoilers',
+                      ),
+                      onSelected: (selected) {
+                        setState(() {
+                          _state.showSpoilers = selected;
+                        });
+                      },
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 24),
-        ],
-        if (detail.staff.isNotEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: _SectionTitle(title: 'Staff'),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 174,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
+            const SizedBox(height: 10),
+            Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: detail.staff.length,
-              separatorBuilder: (context, index) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                return _StaffCard(member: detail.staff[index]);
-              },
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final MediaTag tag in visibleTags)
+                    _TagChip(
+                      tag: tag,
+                      onTap: () => _showTagSheet(context, tag),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 24),
-        ],
-        if (detail.relations.isNotEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: _SectionTitle(title: 'Relations'),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 244,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
+            const SizedBox(height: 24),
+          ],
+          if (detail.characters.isNotEmpty) ...[
+            Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: detail.relations.length,
-              separatorBuilder: (context, index) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final MediaRelation relation = detail.relations[index];
-                return _RelationCard(
-                  relation: relation,
-                  onTap: () => _openDetail(context, relation.summary),
-                );
-              },
+              child: Row(
+                children: [
+                  const Expanded(child: _SectionTitle(title: 'Characters')),
+                  if (availableLanguages.length > 1)
+                    _LanguagePickerButton(
+                      languages: availableLanguages,
+                      selected: activeLanguage ?? availableLanguages.first,
+                      onSelected: (value) {
+                        setState(() {
+                          _state.selectedLanguage = value;
+                        });
+                      },
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 24),
-        ],
-        if (detail.recommendations.isNotEmpty) ...[
-          MediaCarousel(
-            title: 'Recommendations',
-            items: detail.recommendations,
-            cardWidth: 126,
-            aspectRatio: 126 / 178,
-            titleStyle: text.titleMedium,
-            headerPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            onItemTap: (item) => _openDetail(context, item),
-          ),
-          const SizedBox(height: 20),
-        ],
-        if (detail.externalLinks.isNotEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: _SectionTitle(title: 'Links'),
-          ),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final ExternalLinkInfo link in detail.externalLinks)
-                  ActionChip(
-                    avatar: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: Text(link.label),
-                    onPressed: () => _launchExternalUrl(context, link.url),
-                  ),
-              ],
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 230,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: detail.characters.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  final CharacterRole character = detail.characters[index];
+                  final VoiceActorInfo? actor = _pickVoiceActor(
+                    character,
+                    activeLanguage,
+                  );
+                  return _CharacterCard(
+                    character: character,
+                    voiceActor: actor,
+                    onTap: () => showCharacterSheet(context, character),
+                  );
+                },
+              ),
             ),
-          ),
+            const SizedBox(height: 24),
+          ],
+          if (detail.staff.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: _SectionTitle(title: 'Staff'),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 174,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: detail.staff.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  return _StaffCard(member: detail.staff[index]);
+                },
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+          if (detail.relations.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: _SectionTitle(title: 'Relations'),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 244,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: detail.relations.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  final MediaRelation relation = detail.relations[index];
+                  return _RelationCard(
+                    relation: relation,
+                    onTap: () => _openDetail(context, relation.summary),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+          if (detail.recommendations.isNotEmpty) ...[
+            MediaCarousel(
+              title: 'Recommendations',
+              items: detail.recommendations,
+              cardWidth: 126,
+              aspectRatio: 126 / 178,
+              titleStyle: text.titleMedium,
+              headerPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              onItemTap: (item) => _openDetail(context, item),
+            ),
+            const SizedBox(height: 20),
+          ],
+          if (detail.externalLinks.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: _SectionTitle(title: 'Links'),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final ExternalLinkInfo link in detail.externalLinks)
+                    ActionChip(
+                      avatar: const Icon(Icons.open_in_new_rounded, size: 16),
+                      label: Text(link.label),
+                      onPressed: () => _launchExternalUrl(context, link.url),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

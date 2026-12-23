@@ -7,6 +7,16 @@ import '../widgets/expressive_loader.dart';
 import 'yamtrack_tracker_models.dart';
 import 'yamtrack_tracker_providers.dart';
 
+Widget _yamtrackFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 Future<YamtrackAuthState?> showYamtrackAuthSheet(BuildContext context) {
   return showModalBottomSheet<YamtrackAuthState>(
     context: context,
@@ -111,10 +121,17 @@ class _YamtrackAuthSheetState extends ConsumerState<YamtrackAuthSheet> {
                 onPressed: () {
                   setState(() => _obscureToken = !_obscureToken);
                 },
-                icon: Icon(
-                  _obscureToken
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                icon: AnimatedSwitcher(
+                  duration: SuhamaMotion.label,
+                  switchInCurve: SuhamaMotion.enter,
+                  switchOutCurve: SuhamaMotion.exit,
+                  transitionBuilder: _yamtrackFadeScaleTransition,
+                  child: Icon(
+                    _obscureToken
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    key: ValueKey<bool>(_obscureToken),
+                  ),
                 ),
               ),
             ),
@@ -122,13 +139,23 @@ class _YamtrackAuthSheetState extends ConsumerState<YamtrackAuthSheet> {
           const SizedBox(height: SuhamaSpacing.lg),
           FilledButton(
             onPressed: _submitting ? null : _submit,
-            child: _submitting
-                ? const SizedBox(
-                    height: 22,
-                    width: 22,
-                    child: ExpressiveLoader(),
-                  )
-                : const Text('Log in'),
+            child: AnimatedSwitcher(
+              duration: SuhamaMotion.label,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _yamtrackFadeScaleTransition,
+              child: _submitting
+                  ? const SizedBox(
+                      key: ValueKey<String>('yamtrack-submitting'),
+                      height: 22,
+                      width: 22,
+                      child: ExpressiveLoader(),
+                    )
+                  : const Text(
+                      'Log in',
+                      key: ValueKey<String>('yamtrack-idle'),
+                    ),
+            ),
           ),
           const SizedBox(height: SuhamaSpacing.md),
           Text(

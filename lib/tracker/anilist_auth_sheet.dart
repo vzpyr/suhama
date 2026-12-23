@@ -9,6 +9,16 @@ import '../widgets/expressive_loader.dart';
 import 'anilist_tracker_models.dart';
 import 'anilist_tracker_providers.dart';
 
+Widget _anilistFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 typedef AniListOAuthLauncher = Future<bool> Function(Uri uri);
 
 Future<bool> _defaultLauncher(Uri uri) {
@@ -103,71 +113,136 @@ class _AniListAuthSheetState extends ConsumerState<AniListAuthSheet>
             ),
           ),
           const SizedBox(height: SuhamaSpacing.xl),
-          if (!_showTokenInput) ...[
-            FilledButton.icon(
-              onPressed: _openBrowser,
-              icon: const Icon(Icons.open_in_new_rounded),
-              label: const Text('Open in browser'),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: SuhamaSpacing.md),
-              Text(
-                _error!,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
-              ),
-            ],
-            const SizedBox(height: SuhamaSpacing.xs),
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _showTokenInput = true;
-                  _error = null;
-                });
-              },
-              child: const Text('Already have a token'),
-            ),
-          ] else ...[
-            TextField(
-              controller: _tokenController,
-              obscureText: _obscureToken,
-              autocorrect: false,
-              enableSuggestions: false,
-              enabled: !_submitting,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: 'Auth token',
-                errorText: _error,
-                suffixIcon: IconButton(
-                  tooltip: _obscureToken ? 'Show token' : 'Hide token',
-                  onPressed: () {
-                    setState(() => _obscureToken = !_obscureToken);
-                  },
-                  icon: Icon(
-                    _obscureToken
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: SuhamaSpacing.lg),
-            FilledButton(
-              onPressed: _submitting ? null : _submit,
-              child: _submitting
-                  ? const SizedBox(
-                      height: 22,
-                      width: 22,
-                      child: ExpressiveLoader(),
+          AnimatedSize(
+            duration: SuhamaMotion.medium,
+            curve: SuhamaMotion.enter,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: SuhamaMotion.medium,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _anilistFadeScaleTransition,
+              child: !_showTokenInput
+                  ? Column(
+                      key: const ValueKey<String>('anilist-browser-flow'),
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _openBrowser,
+                          icon: const Icon(Icons.open_in_new_rounded),
+                          label: const Text('Open in browser'),
+                        ),
+                        AnimatedSize(
+                          duration: SuhamaMotion.medium,
+                          curve: SuhamaMotion.enter,
+                          alignment: Alignment.topCenter,
+                          child: AnimatedSwitcher(
+                            duration: SuhamaMotion.fast,
+                            switchInCurve: SuhamaMotion.enter,
+                            switchOutCurve: SuhamaMotion.exit,
+                            transitionBuilder: _anilistFadeScaleTransition,
+                            child: _error == null
+                                ? const SizedBox.shrink(
+                                    key: ValueKey<String>(
+                                      'anilist-error-hidden',
+                                    ),
+                                  )
+                                : Padding(
+                                    key: ValueKey<String>(
+                                      'anilist-error-$_error',
+                                    ),
+                                    padding: const EdgeInsets.only(
+                                      top: SuhamaSpacing.md,
+                                    ),
+                                    child: Text(
+                                      _error!,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: scheme.error),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: SuhamaSpacing.xs),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _showTokenInput = true;
+                              _error = null;
+                            });
+                          },
+                          child: const Text('Already have a token'),
+                        ),
+                      ],
                     )
-                  : const Text('Log in'),
+                  : Column(
+                      key: const ValueKey<String>('anilist-token-flow'),
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _tokenController,
+                          obscureText: _obscureToken,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          enabled: !_submitting,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            labelText: 'Auth token',
+                            errorText: _error,
+                            suffixIcon: IconButton(
+                              tooltip: _obscureToken
+                                  ? 'Show token'
+                                  : 'Hide token',
+                              onPressed: () {
+                                setState(() => _obscureToken = !_obscureToken);
+                              },
+                              icon: AnimatedSwitcher(
+                                duration: SuhamaMotion.label,
+                                switchInCurve: SuhamaMotion.enter,
+                                switchOutCurve: SuhamaMotion.exit,
+                                transitionBuilder: _anilistFadeScaleTransition,
+                                child: Icon(
+                                  _obscureToken
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  key: ValueKey<bool>(_obscureToken),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: SuhamaSpacing.lg),
+                        FilledButton(
+                          onPressed: _submitting ? null : _submit,
+                          child: AnimatedSwitcher(
+                            duration: SuhamaMotion.label,
+                            switchInCurve: SuhamaMotion.enter,
+                            switchOutCurve: SuhamaMotion.exit,
+                            transitionBuilder: _anilistFadeScaleTransition,
+                            child: _submitting
+                                ? const SizedBox(
+                                    key: ValueKey<String>('anilist-submitting'),
+                                    height: 22,
+                                    width: 22,
+                                    child: ExpressiveLoader(),
+                                  )
+                                : const Text(
+                                    'Log in',
+                                    key: ValueKey<String>('anilist-idle'),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: SuhamaSpacing.xs),
+                        TextButton(
+                          onPressed: _submitting ? null : _openBrowser,
+                          child: const Text('Open in browser'),
+                        ),
+                      ],
+                    ),
             ),
-            const SizedBox(height: SuhamaSpacing.xs),
-            TextButton(
-              onPressed: _submitting ? null : _openBrowser,
-              child: const Text('Open in browser'),
-            ),
-          ],
+          ),
         ],
       ),
     );

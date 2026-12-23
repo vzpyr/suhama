@@ -24,9 +24,20 @@ import '../../tracker/yamtrack_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/suhama_reveal.dart';
 import '../../widgets/suhama_search_field.dart';
 import '../extensions/extensions_screen.dart';
 import '../../theme/suhama_tokens.dart';
+
+Widget _mediaFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
 
 class DetailMediaTabState extends ChangeNotifier {
   int? selectedSeason;
@@ -374,56 +385,90 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       for (int i = 0; i < sortedEntries.length; i++) sortedEntries[i].key: i,
     };
 
-    return ListView(
-      key: PageStorageKey<String>('detail_media_${summary.heroTag}'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-      children: [
-        _ExtensionSelectorCard(
-          extensions: domainExtensions,
-          selectedExtension: selectedExtension,
-          loadingExtensions: installedAsync.isLoading,
-          onSelectExtension: (String? id) {
-            if (id == null) {
-              return;
-            }
-            final ExtensionRecord? record = _findExtension(
-              domainExtensions,
-              id,
-            );
-            if (record != null) {
-              _selectExtension(record);
-            }
-          },
-          onOpenSearchResults:
-              hasSelectedExtension &&
-                  domainExtensions.any(
-                    (ExtensionRecord record) =>
-                        record.metadata.id == selectedExtension.metadata.id,
-                  )
-              ? _openSearchResults
-              : null,
-          onManageExtensions: () => _openExtensions(context),
-        ),
-        const SizedBox(height: 20),
-        if (hasSelectedExtension) ...[
-          if (_loadingExtension ||
-              (_extensionDetail == null && _extensionError == null))
-            LoadingStateView(
-              message: 'Loading from ${selectedExtension.metadata.title}',
-            )
-          else if (_extensionError != null)
-            _ExtensionErrorCard(
-              message: _extensionError!,
-              onRetry: _loadingExtension ? null : _retryExtension,
-            )
-          else if (orderedEntries.isNotEmpty)
+    return SuhamaReveal(
+      child: ListView(
+        key: PageStorageKey<String>('detail_media_${summary.heroTag}'),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          _ExtensionSelectorCard(
+            extensions: domainExtensions,
+            selectedExtension: selectedExtension,
+            loadingExtensions: installedAsync.isLoading,
+            onSelectExtension: (String? id) {
+              if (id == null) {
+                return;
+              }
+              final ExtensionRecord? record = _findExtension(
+                domainExtensions,
+                id,
+              );
+              if (record != null) {
+                _selectExtension(record);
+              }
+            },
+            onOpenSearchResults:
+                hasSelectedExtension &&
+                    domainExtensions.any(
+                      (ExtensionRecord record) =>
+                          record.metadata.id == selectedExtension.metadata.id,
+                    )
+                ? _openSearchResults
+                : null,
+            onManageExtensions: () => _openExtensions(context),
+          ),
+          const SizedBox(height: 20),
+          if (hasSelectedExtension) ...[
+            if (_loadingExtension ||
+                (_extensionDetail == null && _extensionError == null))
+              LoadingStateView(
+                message: 'Loading from ${selectedExtension.metadata.title}',
+              )
+            else if (_extensionError != null)
+              _ExtensionErrorCard(
+                message: _extensionError!,
+                onRetry: _loadingExtension ? null : _retryExtension,
+              )
+            else if (orderedEntries.isNotEmpty)
+              ..._buildEntriesSection(
+                context,
+                domain,
+                orderedEntries,
+                seasons,
+                activeSeason,
+                isExtensionContent: true,
+                localTarget: localTarget,
+                trackerTarget: trackerTarget,
+                upNextKeys: upNextKeys,
+                entryIndices: entryIndices,
+                hasMultipleSeasons: hasMultipleSeasons,
+                localProgress: localProgress,
+                anilistProgress: anilistProgress,
+                simklEntry: simklEntry,
+                yamtrackProgress: yamtrackProgress,
+                yamtrackWatched: yamtrackWatched,
+                primaryTracker: primaryTracker,
+                savedProgress: savedProgress,
+                isMovie: summary.isMovie,
+                movieWatched: movieWatched,
+              )
+            else
+              EmptyStateView(
+                icon: domain.medium == MediaMedium.video
+                    ? Icons.video_library_outlined
+                    : Icons.menu_book_outlined,
+                title: domain.medium == MediaMedium.video
+                    ? 'No episodes loaded'
+                    : 'No chapters loaded',
+                subtitle: 'Choose another extension to load content',
+              ),
+          ] else if (detail.episodes.isNotEmpty)
             ..._buildEntriesSection(
               context,
               domain,
               orderedEntries,
               seasons,
               activeSeason,
-              isExtensionContent: true,
+              isExtensionContent: false,
               localTarget: localTarget,
               trackerTarget: trackerTarget,
               upNextKeys: upNextKeys,
@@ -439,58 +484,26 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               isMovie: summary.isMovie,
               movieWatched: movieWatched,
             )
+          else if (detail.summary.isMovie)
+            _ReadyToPlayCard(domain: domain)
           else
-            EmptyStateView(
-              icon: domain.medium == MediaMedium.video
-                  ? Icons.video_library_outlined
-                  : Icons.menu_book_outlined,
-              title: domain.medium == MediaMedium.video
-                  ? 'No episodes loaded'
-                  : 'No chapters loaded',
-              subtitle: 'Choose another extension to load content',
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28),
+              child: EmptyStateView(
+                icon: domain.medium == MediaMedium.video
+                    ? Icons.video_library_outlined
+                    : domain.medium == MediaMedium.text
+                    ? Icons.article_outlined
+                    : Icons.menu_book_outlined,
+                title: domain.medium == MediaMedium.video
+                    ? 'No episodes loaded'
+                    : 'No chapters loaded',
+                subtitle:
+                    'Select an extension above to load ${domain.unitPlural.toLowerCase()} for this title',
+              ),
             ),
-        ] else if (detail.episodes.isNotEmpty)
-          ..._buildEntriesSection(
-            context,
-            domain,
-            orderedEntries,
-            seasons,
-            activeSeason,
-            isExtensionContent: false,
-            localTarget: localTarget,
-            trackerTarget: trackerTarget,
-            upNextKeys: upNextKeys,
-            entryIndices: entryIndices,
-            hasMultipleSeasons: hasMultipleSeasons,
-            localProgress: localProgress,
-            anilistProgress: anilistProgress,
-            simklEntry: simklEntry,
-            yamtrackProgress: yamtrackProgress,
-            yamtrackWatched: yamtrackWatched,
-            primaryTracker: primaryTracker,
-            savedProgress: savedProgress,
-            isMovie: summary.isMovie,
-            movieWatched: movieWatched,
-          )
-        else if (detail.summary.isMovie)
-          _ReadyToPlayCard(domain: domain)
-        else
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: EmptyStateView(
-              icon: domain.medium == MediaMedium.video
-                  ? Icons.video_library_outlined
-                  : domain.medium == MediaMedium.text
-                  ? Icons.article_outlined
-                  : Icons.menu_book_outlined,
-              title: domain.medium == MediaMedium.video
-                  ? 'No episodes loaded'
-                  : 'No chapters loaded',
-              subtitle:
-                  'Select an extension above to load ${domain.unitPlural.toLowerCase()} for this title',
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -536,17 +549,31 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     }
 
     return [
-      if (hasContinue) ...[
-        _ContinueBar(
-          domain: domain,
-          localTarget: localTarget,
-          trackerTarget: trackerTarget,
-          hasMultipleSeasons: hasMultipleSeasons,
-          loadingEntryId: isExtensionContent ? _loadingEntryId : null,
-          onTapTarget: openTarget,
+      AnimatedSize(
+        duration: SuhamaMotion.medium,
+        curve: SuhamaMotion.enter,
+        alignment: Alignment.topCenter,
+        child: AnimatedSwitcher(
+          duration: SuhamaMotion.fast,
+          switchInCurve: SuhamaMotion.enter,
+          switchOutCurve: SuhamaMotion.exit,
+          transitionBuilder: _mediaFadeScaleTransition,
+          child: hasContinue
+              ? Padding(
+                  key: const ValueKey<String>('continue-visible'),
+                  padding: const EdgeInsets.only(bottom: SuhamaSpacing.lg),
+                  child: _ContinueBar(
+                    domain: domain,
+                    localTarget: localTarget,
+                    trackerTarget: trackerTarget,
+                    hasMultipleSeasons: hasMultipleSeasons,
+                    loadingEntryId: isExtensionContent ? _loadingEntryId : null,
+                    onTapTarget: openTarget,
+                  ),
+                )
+              : const SizedBox.shrink(key: ValueKey<String>('continue-hidden')),
         ),
-        const SizedBox(height: SuhamaSpacing.lg),
-      ],
+      ),
       if (seasons.length > 1) ...[
         SizedBox(
           height: 44,
@@ -1631,17 +1658,25 @@ class _ContinueCard extends StatelessWidget {
                   color: onContainer.withValues(alpha: 0.14),
                   borderRadius: SuhamaRadii.md,
                 ),
-                child: isLoading
-                    ? Center(
-                        child: ExpressiveLoader(size: 20, color: onContainer),
-                      )
-                    : Icon(
-                        isVideo
-                            ? Icons.play_arrow_rounded
-                            : Icons.menu_book_rounded,
-                        size: SuhamaSizes.icon,
-                        color: onContainer,
-                      ),
+                child: AnimatedSwitcher(
+                  duration: SuhamaMotion.label,
+                  switchInCurve: SuhamaMotion.enter,
+                  switchOutCurve: SuhamaMotion.exit,
+                  transitionBuilder: _mediaFadeScaleTransition,
+                  child: isLoading
+                      ? Center(
+                          key: const ValueKey<String>('continue-loading'),
+                          child: ExpressiveLoader(size: 20, color: onContainer),
+                        )
+                      : Icon(
+                          isVideo
+                              ? Icons.play_arrow_rounded
+                              : Icons.menu_book_rounded,
+                          key: const ValueKey<String>('continue-idle'),
+                          size: SuhamaSizes.icon,
+                          color: onContainer,
+                        ),
+                ),
               ),
               const SizedBox(width: SuhamaSpacing.md),
               Expanded(
@@ -2214,17 +2249,30 @@ class _EpisodeCard extends StatelessWidget {
               ],
             ),
           ),
-          if (isLoading)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ColoredBox(
-                  color: scheme.surface.withValues(alpha: 0.52),
-                  child: Center(
-                    child: ExpressiveLoader(size: 32, color: scheme.primary),
-                  ),
-                ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedSwitcher(
+                duration: SuhamaMotion.fast,
+                switchInCurve: SuhamaMotion.enter,
+                switchOutCurve: SuhamaMotion.exit,
+                transitionBuilder: _mediaFadeScaleTransition,
+                child: isLoading
+                    ? ColoredBox(
+                        key: const ValueKey<String>('episode-loading'),
+                        color: scheme.surface.withValues(alpha: 0.52),
+                        child: Center(
+                          child: ExpressiveLoader(
+                            size: 32,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(
+                        key: ValueKey<String>('episode-idle'),
+                      ),
               ),
             ),
+          ),
         ],
       ),
     );

@@ -14,6 +14,19 @@ import 'simkl_tracker_client.dart';
 import 'simkl_tracker_models.dart';
 import 'simkl_tracker_providers.dart';
 
+Widget _simklEntryFadeScaleTransition(
+  Widget child,
+  Animation<double> animation,
+) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 Future<void> showSimklEntrySheet(
   BuildContext context, {
   required MediaSummary summary,
@@ -621,32 +634,62 @@ class _SimklEntryFormState extends ConsumerState<_SimklEntryForm> {
                             },
                     ),
                   ),
-                  if (_actionError != null) ...[
-                    const SizedBox(height: SuhamaSpacing.lg),
-                    Container(
-                      padding: const EdgeInsets.all(SuhamaSpacing.md),
-                      decoration: BoxDecoration(
-                        color: scheme.errorContainer,
-                        borderRadius: SuhamaRadii.md,
-                      ),
-                      child: Text(
-                        _actionError!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onErrorContainer,
-                        ),
-                      ),
+                  AnimatedSize(
+                    duration: SuhamaMotion.medium,
+                    curve: SuhamaMotion.enter,
+                    alignment: Alignment.topCenter,
+                    child: AnimatedSwitcher(
+                      duration: SuhamaMotion.fast,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _simklEntryFadeScaleTransition,
+                      child: _actionError == null
+                          ? const SizedBox.shrink(
+                              key: ValueKey<String>('simkl-error-hidden'),
+                            )
+                          : Padding(
+                              key: ValueKey<String>(
+                                'simkl-error-$_actionError',
+                              ),
+                              padding: const EdgeInsets.only(
+                                top: SuhamaSpacing.lg,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(SuhamaSpacing.md),
+                                decoration: BoxDecoration(
+                                  color: scheme.errorContainer,
+                                  borderRadius: SuhamaRadii.md,
+                                ),
+                                child: Text(
+                                  _actionError!,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onErrorContainer,
+                                  ),
+                                ),
+                              ),
+                            ),
                     ),
-                  ],
+                  ),
                   const SizedBox(height: SuhamaSpacing.xl),
                   FilledButton(
                     onPressed: _busy ? null : _save,
-                    child: _busy
-                        ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: ExpressiveLoader(),
-                          )
-                        : const Text('Save'),
+                    child: AnimatedSwitcher(
+                      duration: SuhamaMotion.label,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _simklEntryFadeScaleTransition,
+                      child: _busy
+                          ? const SizedBox(
+                              key: ValueKey<String>('simkl-saving'),
+                              height: 22,
+                              width: 22,
+                              child: ExpressiveLoader(),
+                            )
+                          : const Text(
+                              'Save',
+                              key: ValueKey<String>('simkl-save-idle'),
+                            ),
+                    ),
                   ),
                   if (_hasExisting) ...[
                     const SizedBox(height: SuhamaSpacing.sm),

@@ -263,42 +263,86 @@ class _ImageReaderSettingsSheetState
                       ),
                   ],
                 ),
-                if (_downloadingModel != null) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Downloading ${_downloadingModel!.label}',
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                AnimatedSize(
+                  duration: SuhamaMotion.medium,
+                  curve: SuhamaMotion.enter,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: SuhamaMotion.fast,
+                    switchInCurve: SuhamaMotion.enter,
+                    switchOutCurve: SuhamaMotion.exit,
+                    child: _downloadingModel == null
+                        ? const SizedBox.shrink(
+                            key: ValueKey<String>('upscale-download-idle'),
+                          )
+                        : Column(
+                            key: ValueKey<String>(
+                              'upscale-download-${_downloadingModel!.name}',
+                            ),
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Downloading ${_downloadingModel!.label}',
+                                      style: text.bodySmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${(_downloadProgress * 100).round()}%',
+                                    style: text.labelSmall?.copyWith(
+                                      color: scheme.primary,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: SuhamaRadii.pill,
+                                child: LinearProgressIndicator(
+                                  value: _downloadProgress > 0
+                                      ? _downloadProgress
+                                      : null,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ),
-                      Text(
-                        '${(_downloadProgress * 100).round()}%',
-                        style: text.labelSmall?.copyWith(
-                          color: scheme.primary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
                   ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: SuhamaRadii.pill,
-                    child: LinearProgressIndicator(
-                      value: _downloadProgress > 0 ? _downloadProgress : null,
-                    ),
+                ),
+                AnimatedSize(
+                  duration: SuhamaMotion.medium,
+                  curve: SuhamaMotion.enter,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: SuhamaMotion.fast,
+                    switchInCurve: SuhamaMotion.enter,
+                    switchOutCurve: SuhamaMotion.exit,
+                    child: _downloadError == null
+                        ? const SizedBox.shrink(
+                            key: ValueKey<String>('upscale-error-hidden'),
+                          )
+                        : Padding(
+                            key: ValueKey<String>(
+                              'upscale-error-$_downloadError',
+                            ),
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text(
+                              _downloadError!,
+                              style: text.bodySmall?.copyWith(
+                                color: scheme.error,
+                              ),
+                            ),
+                          ),
                   ),
-                ],
-                if (_downloadError != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _downloadError!,
-                    style: text.bodySmall?.copyWith(color: scheme.error),
-                  ),
-                ],
+                ),
               ],
             ),
             const SizedBox(height: 12),

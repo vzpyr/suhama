@@ -7,6 +7,16 @@ import '../../players/image/manga_upscaler.dart';
 import '../../theme/suhama_tokens.dart';
 import 'settings_widgets.dart';
 
+Widget _upscalerFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 class UpscalerSettingsScreen extends ConsumerStatefulWidget {
   const UpscalerSettingsScreen({super.key});
 
@@ -238,11 +248,13 @@ class _UpscalerSettingsScreenState
           const SettingsSectionHeader(title: 'Storage'),
           SettingsGroup(
             children: [
-              Opacity(
+              AnimatedOpacity(
                 opacity:
                     !_busy && _downloadingModel == null && info.cacheBytes > 0
                     ? 1
                     : 0.45,
+                duration: SuhamaMotion.fast,
+                curve: SuhamaMotion.enter,
                 child: SettingsRow(
                   icon: Icons.cleaning_services_outlined,
                   title: 'Clear upscaled cache',
@@ -256,13 +268,15 @@ class _UpscalerSettingsScreenState
                 ),
               ),
               const Divider(indent: 70, endIndent: 16),
-              Opacity(
+              AnimatedOpacity(
                 opacity:
                     !_busy &&
                         _downloadingModel == null &&
                         info.downloadedModels.isNotEmpty
                     ? 1
                     : 0.45,
+                duration: SuhamaMotion.fast,
+                curve: SuhamaMotion.enter,
                 child: SettingsRow(
                   icon: Icons.delete_outline_rounded,
                   title: 'Delete all models',
@@ -303,27 +317,36 @@ class _UpscalerSettingsScreenState
       icon: Icons.auto_awesome_outlined,
       title: model.label,
       subtitle: subtitle,
-      trailing: isDownloading
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : downloaded
-          ? IconButton(
-              tooltip: 'Delete model',
-              onPressed: _busy || _downloadingModel != null
-                  ? null
-                  : () => _deleteModel(model),
-              icon: const Icon(Icons.delete_outline_rounded),
-            )
-          : IconButton(
-              tooltip: 'Download model',
-              onPressed: _busy || _downloadingModel != null
-                  ? null
-                  : () => _downloadModel(model),
-              icon: const Icon(Icons.download_rounded),
-            ),
+      trailing: AnimatedSwitcher(
+        duration: SuhamaMotion.label,
+        switchInCurve: SuhamaMotion.enter,
+        switchOutCurve: SuhamaMotion.exit,
+        transitionBuilder: _upscalerFadeScaleTransition,
+        child: isDownloading
+            ? const SizedBox(
+                key: ValueKey<String>('downloading-model'),
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : downloaded
+            ? IconButton(
+                key: const ValueKey<String>('delete-model'),
+                tooltip: 'Delete model',
+                onPressed: _busy || _downloadingModel != null
+                    ? null
+                    : () => _deleteModel(model),
+                icon: const Icon(Icons.delete_outline_rounded),
+              )
+            : IconButton(
+                key: const ValueKey<String>('download-model'),
+                tooltip: 'Download model',
+                onPressed: _busy || _downloadingModel != null
+                    ? null
+                    : () => _downloadModel(model),
+                icon: const Icon(Icons.download_rounded),
+              ),
+      ),
       onTap: isDownloading || _busy || _downloadingModel != null
           ? null
           : downloaded

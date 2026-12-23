@@ -2,6 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/suhama_tokens.dart';
 
+Widget _searchFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 class SuhamaSearchField extends StatefulWidget {
   const SuhamaSearchField({
     super.key,
@@ -26,12 +36,15 @@ class SuhamaSearchField extends StatefulWidget {
 
 class _SuhamaSearchFieldState extends State<SuhamaSearchField> {
   bool _focused = false;
+  bool _hasText = false;
 
   @override
   void initState() {
     super.initState();
     _focused = widget.focusNode.hasFocus;
+    _hasText = widget.controller.text.isNotEmpty;
     widget.focusNode.addListener(_handleFocusChanged);
+    widget.controller.addListener(_handleTextChanged);
   }
 
   @override
@@ -42,11 +55,17 @@ class _SuhamaSearchFieldState extends State<SuhamaSearchField> {
       _focused = widget.focusNode.hasFocus;
       widget.focusNode.addListener(_handleFocusChanged);
     }
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_handleTextChanged);
+      _hasText = widget.controller.text.isNotEmpty;
+      widget.controller.addListener(_handleTextChanged);
+    }
   }
 
   @override
   void dispose() {
     widget.focusNode.removeListener(_handleFocusChanged);
+    widget.controller.removeListener(_handleTextChanged);
     super.dispose();
   }
 
@@ -54,6 +73,13 @@ class _SuhamaSearchFieldState extends State<SuhamaSearchField> {
     final bool focused = widget.focusNode.hasFocus;
     if (focused != _focused && mounted) {
       setState(() => _focused = focused);
+    }
+  }
+
+  void _handleTextChanged() {
+    final bool hasText = widget.controller.text.isNotEmpty;
+    if (hasText != _hasText && mounted) {
+      setState(() => _hasText = hasText);
     }
   }
 
@@ -110,12 +136,27 @@ class _SuhamaSearchFieldState extends State<SuhamaSearchField> {
               ),
             ),
           ),
-          if (widget.controller.text.isNotEmpty)
-            IconButton(
-              tooltip: 'Clear search',
-              onPressed: widget.onClear,
-              icon: const Icon(Icons.close_rounded),
+          AnimatedSize(
+            duration: SuhamaMotion.fast,
+            curve: SuhamaMotion.enter,
+            alignment: Alignment.centerRight,
+            child: AnimatedSwitcher(
+              duration: SuhamaMotion.label,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _searchFadeScaleTransition,
+              child: _hasText
+                  ? IconButton(
+                      key: const ValueKey<String>('search-clear'),
+                      tooltip: 'Clear search',
+                      onPressed: widget.onClear,
+                      icon: const Icon(Icons.close_rounded),
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey<String>('search-clear-hidden'),
+                    ),
             ),
+          ),
         ],
       ),
     );

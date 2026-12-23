@@ -25,6 +25,16 @@ import '../../theme/suhama_tokens.dart';
 import 'detail_details_tab.dart';
 import 'detail_media_tab.dart';
 
+Widget _detailFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 class DetailScreen extends ConsumerStatefulWidget {
   const DetailScreen({super.key, required this.summary});
 
@@ -164,19 +174,34 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                 ),
               ),
               actions: [
-                if (browserUrl != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: IconButton(
-                      tooltip: 'Open in browser',
-                      style: IconButton.styleFrom(
-                        backgroundColor: scheme.surface.withValues(alpha: 0.72),
-                        foregroundColor: scheme.onSurface,
-                      ),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 20),
-                      onPressed: () => _openUrl(context, browserUrl),
-                    ),
-                  ),
+                AnimatedSwitcher(
+                  duration: SuhamaMotion.fast,
+                  switchInCurve: SuhamaMotion.enter,
+                  switchOutCurve: SuhamaMotion.exit,
+                  transitionBuilder: _detailFadeScaleTransition,
+                  child: browserUrl == null
+                      ? const SizedBox.shrink(
+                          key: ValueKey<String>('browser-action-hidden'),
+                        )
+                      : Padding(
+                          key: const ValueKey<String>('browser-action-visible'),
+                          padding: const EdgeInsets.only(right: 8),
+                          child: IconButton(
+                            tooltip: 'Open in browser',
+                            style: IconButton.styleFrom(
+                              backgroundColor: scheme.surface.withValues(
+                                alpha: 0.72,
+                              ),
+                              foregroundColor: scheme.onSurface,
+                            ),
+                            icon: const Icon(
+                              Icons.open_in_new_rounded,
+                              size: 20,
+                            ),
+                            onPressed: () => _openUrl(context, browserUrl),
+                          ),
+                        ),
+                ),
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: IconButton(
@@ -185,7 +210,17 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                       backgroundColor: scheme.surface.withValues(alpha: 0.72),
                       foregroundColor: scheme.onSurface,
                     ),
-                    icon: Icon(entryIcon, size: 20),
+                    icon: AnimatedSwitcher(
+                      duration: SuhamaMotion.label,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _detailFadeScaleTransition,
+                      child: Icon(
+                        entryIcon,
+                        key: ValueKey<IconData>(entryIcon),
+                        size: 20,
+                      ),
+                    ),
                     onPressed: () =>
                         _openEntrySheet(context, summary, detail, savedEntry),
                   ),
@@ -535,25 +570,54 @@ class _ImagePreviewSheetState extends State<_ImagePreviewSheet> {
           const SizedBox(height: SuhamaSpacing.lg),
           FilledButton.icon(
             onPressed: _saving || !_hasUrl ? null : _save,
-            icon: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: ExpressiveLoader(),
-                  )
-                : const Icon(Icons.download_rounded, size: 20),
+            icon: AnimatedSwitcher(
+              duration: SuhamaMotion.label,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _detailFadeScaleTransition,
+              child: _saving
+                  ? const SizedBox(
+                      key: ValueKey<String>('gallery-saving'),
+                      width: 18,
+                      height: 18,
+                      child: ExpressiveLoader(),
+                    )
+                  : const Icon(
+                      Icons.download_rounded,
+                      key: ValueKey<String>('gallery-idle'),
+                      size: 20,
+                    ),
+            ),
             label: const Text('Save to gallery'),
           ),
-          if (_status != null) ...[
-            const SizedBox(height: SuhamaSpacing.sm),
-            Text(
-              _status!,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: _isError ? scheme.error : scheme.onSurfaceVariant,
-              ),
+          AnimatedSize(
+            duration: SuhamaMotion.medium,
+            curve: SuhamaMotion.enter,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: SuhamaMotion.fast,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _detailFadeScaleTransition,
+              child: _status == null
+                  ? const SizedBox.shrink(
+                      key: ValueKey<String>('gallery-status-hidden'),
+                    )
+                  : Padding(
+                      key: ValueKey<String>('$_status-$_isError'),
+                      padding: const EdgeInsets.only(top: SuhamaSpacing.sm),
+                      child: Text(
+                        _status!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: _isError
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -844,14 +908,36 @@ class _ActionButtonsRow extends StatelessWidget {
               label: Text(summary.domain.actionLabel),
             ),
           ),
-          if (trailerUrl != null && trailerUrl!.isNotEmpty) ...[
-            const SizedBox(width: 10),
-            OutlinedButton.icon(
-              onPressed: onTrailerTap,
-              icon: const Icon(Icons.smart_display_outlined, size: 20),
-              label: const Text('Trailer'),
+          AnimatedSize(
+            duration: SuhamaMotion.medium,
+            curve: SuhamaMotion.enter,
+            alignment: Alignment.centerRight,
+            child: AnimatedSwitcher(
+              duration: SuhamaMotion.fast,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _detailFadeScaleTransition,
+              child: trailerUrl != null && trailerUrl!.isNotEmpty
+                  ? Row(
+                      key: const ValueKey<String>('trailer-visible'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(width: 10),
+                        OutlinedButton.icon(
+                          onPressed: onTrailerTap,
+                          icon: const Icon(
+                            Icons.smart_display_outlined,
+                            size: 20,
+                          ),
+                          label: const Text('Trailer'),
+                        ),
+                      ],
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey<String>('trailer-hidden'),
+                    ),
             ),
-          ],
+          ),
         ],
       ),
     );

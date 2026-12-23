@@ -6,6 +6,16 @@ import '../../core/network_settings.dart';
 import '../../theme/suhama_tokens.dart';
 import 'settings_widgets.dart';
 
+Widget _networkFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 class NetworkScreen extends ConsumerStatefulWidget {
   const NetworkScreen({super.key});
 
@@ -58,41 +68,78 @@ class _NetworkScreenState extends ConsumerState<NetworkScreen> {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _pickDohPreset(settings),
               ),
-              if (settings.dohPreset == DohPreset.custom) ...[
-                const Divider(indent: 70, endIndent: 16),
-                SettingsRow(
-                  icon: Icons.link_rounded,
-                  title: 'Server URL',
-                  subtitle: customDohSubtitle,
-                  trailing: const Icon(Icons.edit_outlined),
-                  onTap: () => _editCustomDohUrl(settings.customDohUrl),
+              AnimatedSize(
+                duration: SuhamaMotion.medium,
+                curve: SuhamaMotion.enter,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: SuhamaMotion.fast,
+                  switchInCurve: SuhamaMotion.enter,
+                  switchOutCurve: SuhamaMotion.exit,
+                  transitionBuilder: _networkFadeScaleTransition,
+                  child: settings.dohPreset == DohPreset.custom
+                      ? Column(
+                          key: const ValueKey<String>('custom-doh'),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Divider(indent: 70, endIndent: 16),
+                            SettingsRow(
+                              icon: Icons.link_rounded,
+                              title: 'Server URL',
+                              subtitle: customDohSubtitle,
+                              trailing: const Icon(Icons.edit_outlined),
+                              onTap: () =>
+                                  _editCustomDohUrl(settings.customDohUrl),
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(
+                          key: ValueKey<String>('custom-doh-hidden'),
+                        ),
                 ),
-              ],
+              ),
               const Divider(indent: 70, endIndent: 16),
-              Opacity(
+              AnimatedOpacity(
                 opacity: dohEnabled ? 1 : 0.45,
+                duration: SuhamaMotion.fast,
+                curve: SuhamaMotion.enter,
                 child: SettingsRow(
                   icon: Icons.network_check_rounded,
                   title: 'Test DNS',
                   subtitle: testSubtitle,
-                  trailing: _testingDns
-                      ? const SizedBox(
-                          width: SuhamaSizes.iconSmall,
-                          height: SuhamaSizes.iconSmall,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          _dnsTestResult == null
-                              ? Icons.chevron_right_rounded
-                              : _dnsTestFailed
-                              ? Icons.error_outline_rounded
-                              : Icons.check_circle_outline_rounded,
-                          color: _dnsTestResult == null
-                              ? null
-                              : _dnsTestFailed
-                              ? scheme.error
-                              : scheme.primary,
-                        ),
+                  trailing: AnimatedSwitcher(
+                    duration: SuhamaMotion.label,
+                    switchInCurve: SuhamaMotion.enter,
+                    switchOutCurve: SuhamaMotion.exit,
+                    transitionBuilder: _networkFadeScaleTransition,
+                    child: _testingDns
+                        ? const SizedBox(
+                            key: ValueKey<String>('dns-testing'),
+                            width: SuhamaSizes.iconSmall,
+                            height: SuhamaSizes.iconSmall,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            _dnsTestResult == null
+                                ? Icons.chevron_right_rounded
+                                : _dnsTestFailed
+                                ? Icons.error_outline_rounded
+                                : Icons.check_circle_outline_rounded,
+                            key: ValueKey<String>(
+                              _dnsTestResult == null
+                                  ? 'dns-idle'
+                                  : _dnsTestFailed
+                                  ? 'dns-failed'
+                                  : 'dns-ok',
+                            ),
+                            color: _dnsTestResult == null
+                                ? null
+                                : _dnsTestFailed
+                                ? scheme.error
+                                : scheme.primary,
+                          ),
+                  ),
                   onTap: dohEnabled && !_testingDns
                       ? () => _testDns(settings)
                       : null,
@@ -124,16 +171,38 @@ class _NetworkScreenState extends ConsumerState<NetworkScreen> {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _pickUserAgentPreset(settings),
               ),
-              if (settings.userAgentPreset == UserAgentPreset.custom) ...[
-                const Divider(indent: 70, endIndent: 16),
-                SettingsRow(
-                  icon: Icons.edit_outlined,
-                  title: 'Custom user agent',
-                  subtitle: customUaSubtitle,
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _editCustomUserAgent(settings.customUserAgent),
+              AnimatedSize(
+                duration: SuhamaMotion.medium,
+                curve: SuhamaMotion.enter,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: SuhamaMotion.fast,
+                  switchInCurve: SuhamaMotion.enter,
+                  switchOutCurve: SuhamaMotion.exit,
+                  transitionBuilder: _networkFadeScaleTransition,
+                  child: settings.userAgentPreset == UserAgentPreset.custom
+                      ? Column(
+                          key: const ValueKey<String>('custom-user-agent'),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Divider(indent: 70, endIndent: 16),
+                            SettingsRow(
+                              icon: Icons.edit_outlined,
+                              title: 'Custom user agent',
+                              subtitle: customUaSubtitle,
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () => _editCustomUserAgent(
+                                settings.customUserAgent,
+                              ),
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(
+                          key: ValueKey<String>('custom-user-agent-hidden'),
+                        ),
                 ),
-              ],
+              ),
               const Divider(indent: 70, endIndent: 16),
               SettingsRow(
                 icon: Icons.sync_lock_rounded,

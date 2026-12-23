@@ -14,6 +14,16 @@ import '../../tracker/yamtrack_tracker_models.dart';
 import '../../tracker/yamtrack_tracker_providers.dart';
 import 'settings_widgets.dart';
 
+Widget _trackersFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 class TrackersScreen extends ConsumerStatefulWidget {
   const TrackersScreen({super.key, this.oauthLauncher, this.simklLauncher});
 
@@ -149,17 +159,12 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
                 ),
                 title: 'AniList',
                 subtitle: anilistSubtitle,
-                trailing: anilistLoading
-                    ? null
-                    : anilistAuth.isLoggedIn
-                    ? OutlinedButton(
-                        onPressed: () => _confirmLogoutAniList(context),
-                        child: const Text('Log out'),
-                      )
-                    : FilledButton.tonal(
-                        onPressed: () => _loginAniList(context),
-                        child: const Text('Log in'),
-                      ),
+                trailing: _accountAction(
+                  loading: anilistLoading,
+                  loggedIn: anilistAuth.isLoggedIn,
+                  onLogout: () => _confirmLogoutAniList(context),
+                  onLogin: () => _loginAniList(context),
+                ),
               ),
               const Divider(indent: 70, endIndent: 16),
               SettingsRow(
@@ -169,17 +174,12 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
                 ),
                 title: 'Simkl',
                 subtitle: simklSubtitle,
-                trailing: simklLoading
-                    ? null
-                    : simklAuth.isLoggedIn
-                    ? OutlinedButton(
-                        onPressed: () => _confirmLogoutSimkl(context),
-                        child: const Text('Log out'),
-                      )
-                    : FilledButton.tonal(
-                        onPressed: () => _loginSimkl(context),
-                        child: const Text('Log in'),
-                      ),
+                trailing: _accountAction(
+                  loading: simklLoading,
+                  loggedIn: simklAuth.isLoggedIn,
+                  onLogout: () => _confirmLogoutSimkl(context),
+                  onLogin: () => _loginSimkl(context),
+                ),
               ),
               const Divider(indent: 70, endIndent: 16),
               SettingsRow(
@@ -189,38 +189,76 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
                 ),
                 title: 'Yamtrack',
                 subtitle: yamtrackSubtitle,
-                trailing: yamtrackLoading
-                    ? null
-                    : yamtrackAuth.isLoggedIn
-                    ? OutlinedButton(
-                        onPressed: () => _confirmLogoutYamtrack(context),
-                        child: const Text('Log out'),
-                      )
-                    : FilledButton.tonal(
-                        onPressed: () => _loginYamtrack(context),
-                        child: const Text('Log in'),
-                      ),
+                trailing: _accountAction(
+                  loading: yamtrackLoading,
+                  loggedIn: yamtrackAuth.isLoggedIn,
+                  onLogout: () => _confirmLogoutYamtrack(context),
+                  onLogin: () => _loginYamtrack(context),
+                ),
               ),
             ],
           ),
-          if (showPrimaryTracker) ...[
-            const SizedBox(height: SuhamaSpacing.xl),
-            const SettingsSectionHeader(title: 'Preferences'),
-            SettingsGroup(
-              children: [
-                SettingsRow(
-                  icon: Icons.cloud_outlined,
-                  title: 'Primary tracker',
-                  subtitle: primaryTracker.label,
-                  trailing: const Icon(Icons.expand_more_rounded),
-                  onTap: () =>
-                      _pickPrimaryTracker(context, current: primaryTracker),
-                ),
-              ],
-            ),
-          ],
+          AnimatedSwitcher(
+            duration: SuhamaMotion.medium,
+            switchInCurve: SuhamaMotion.enter,
+            switchOutCurve: SuhamaMotion.exit,
+            transitionBuilder: _trackersFadeScaleTransition,
+            child: showPrimaryTracker
+                ? Column(
+                    key: const ValueKey<String>('primary-tracker'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: SuhamaSpacing.xl),
+                      const SettingsSectionHeader(title: 'Preferences'),
+                      SettingsGroup(
+                        children: [
+                          SettingsRow(
+                            icon: Icons.cloud_outlined,
+                            title: 'Primary tracker',
+                            subtitle: primaryTracker.label,
+                            trailing: const Icon(Icons.expand_more_rounded),
+                            onTap: () => _pickPrimaryTracker(
+                              context,
+                              current: primaryTracker,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink(
+                    key: ValueKey<String>('primary-tracker-hidden'),
+                  ),
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _accountAction({
+    required bool loading,
+    required bool loggedIn,
+    required VoidCallback onLogout,
+    required VoidCallback onLogin,
+  }) {
+    return AnimatedSwitcher(
+      duration: SuhamaMotion.label,
+      switchInCurve: SuhamaMotion.enter,
+      switchOutCurve: SuhamaMotion.exit,
+      transitionBuilder: _trackersFadeScaleTransition,
+      child: loading
+          ? const SizedBox.shrink(key: ValueKey<String>('account-loading'))
+          : loggedIn
+          ? OutlinedButton(
+              key: const ValueKey<String>('account-logout'),
+              onPressed: onLogout,
+              child: const Text('Log out'),
+            )
+          : FilledButton.tonal(
+              key: const ValueKey<String>('account-login'),
+              onPressed: onLogin,
+              child: const Text('Log in'),
+            ),
     );
   }
 

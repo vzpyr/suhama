@@ -46,8 +46,10 @@ class AppLockScreen extends ConsumerWidget {
                 onTap: () => _toggleAppLock(context, ref, !enabled),
               ),
               const Divider(indent: 70, endIndent: 16),
-              Opacity(
+              AnimatedOpacity(
                 opacity: enabled ? 1 : 0.45,
+                duration: SuhamaMotion.fast,
+                curve: SuhamaMotion.enter,
                 child: SettingsRow(
                   icon: Icons.pin_outlined,
                   title: 'Change PIN',
@@ -62,8 +64,10 @@ class AppLockScreen extends ConsumerWidget {
           const SettingsSectionHeader(title: 'Biometrics'),
           SettingsGroup(
             children: [
-              Opacity(
+              AnimatedOpacity(
                 opacity: biometricsSelectable ? 1 : 0.45,
+                duration: SuhamaMotion.fast,
+                curve: SuhamaMotion.enter,
                 child: SettingsRow(
                   icon: Icons.fingerprint_rounded,
                   title: 'Biometric unlock',

@@ -388,17 +388,44 @@ class _FontPreviewTileState extends ConsumerState<_FontPreviewTile> {
                         ],
                       ),
                     ),
-                    if (widget.loading) ...[
-                      const SizedBox(width: SuhamaSpacing.md),
-                      const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                    AnimatedSize(
+                      duration: SuhamaMotion.label,
+                      curve: SuhamaMotion.enter,
+                      alignment: Alignment.centerRight,
+                      child: AnimatedSwitcher(
+                        duration: SuhamaMotion.label,
+                        switchInCurve: SuhamaMotion.enter,
+                        switchOutCurve: SuhamaMotion.exit,
+                        child: widget.loading
+                            ? const Padding(
+                                key: ValueKey<String>('font-loading'),
+                                padding: EdgeInsets.only(
+                                  left: SuhamaSpacing.md,
+                                ),
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
+                                ),
+                              )
+                            : widget.selected
+                            ? Padding(
+                                key: const ValueKey<String>('font-selected'),
+                                padding: const EdgeInsets.only(
+                                  left: SuhamaSpacing.md,
+                                ),
+                                child: Icon(
+                                  Icons.check_rounded,
+                                  color: scheme.primary,
+                                ),
+                              )
+                            : const SizedBox.shrink(
+                                key: ValueKey<String>('font-idle'),
+                              ),
                       ),
-                    ] else if (widget.selected) ...[
-                      const SizedBox(width: SuhamaSpacing.md),
-                      Icon(Icons.check_rounded, color: scheme.primary),
-                    ],
+                    ),
                   ],
                 ),
               ),

@@ -5,6 +5,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/suhama_tokens.dart';
 
+Widget _pinFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 final List<RoundedPolygon> expressivePinPolygons = [
   MaterialShapes.softBurst,
   MaterialShapes.clover4Leaf,
@@ -296,15 +306,24 @@ class ExpressivePinKeypad extends StatelessWidget {
               SizedBox(
                 width: SuhamaSizes.pinKeySize,
                 height: SuhamaSizes.pinKeySize,
-                child: onBiometric == null
-                    ? const SizedBox.shrink()
-                    : _KeypadActionButton(
-                        icon: Icons.fingerprint_rounded,
-                        tooltip: 'Use biometrics',
-                        backgroundColor: scheme.secondaryContainer,
-                        foregroundColor: scheme.onSecondaryContainer,
-                        onTap: enabled ? onBiometric : null,
-                      ),
+                child: AnimatedSwitcher(
+                  duration: SuhamaMotion.label,
+                  switchInCurve: SuhamaMotion.enter,
+                  switchOutCurve: SuhamaMotion.exit,
+                  transitionBuilder: _pinFadeScaleTransition,
+                  child: onBiometric == null
+                      ? const SizedBox.shrink(
+                          key: ValueKey<String>('biometric-hidden'),
+                        )
+                      : _KeypadActionButton(
+                          key: const ValueKey<String>('biometric-visible'),
+                          icon: Icons.fingerprint_rounded,
+                          tooltip: 'Use biometrics',
+                          backgroundColor: scheme.secondaryContainer,
+                          foregroundColor: scheme.onSecondaryContainer,
+                          onTap: enabled ? onBiometric : null,
+                        ),
+                ),
               ),
               _KeypadDigitButton(
                 digit: '0',
@@ -417,6 +436,7 @@ class _KeypadDigitButtonState extends State<_KeypadDigitButton> {
 
 class _KeypadActionButton extends StatefulWidget {
   const _KeypadActionButton({
+    super.key,
     required this.icon,
     required this.tooltip,
     required this.backgroundColor,

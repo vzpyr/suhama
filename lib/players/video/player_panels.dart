@@ -12,6 +12,16 @@ ThemeData playerPanelTheme(ColorScheme base) {
       .copyWith(sliderTheme: SuhamaPlayerColors.sliderTheme);
 }
 
+Widget _panelFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 class FloatingPlayerPanel extends StatelessWidget {
   const FloatingPlayerPanel({
     super.key,
@@ -155,14 +165,24 @@ class PlayerSettingsPanel extends StatelessWidget {
                   style: text.labelLarge?.copyWith(color: scheme.primary),
                 ),
               ),
-              if ((settings.playbackSpeed - 1.0).abs() >= 0.01)
-                TextButton(
-                  onPressed: () => onSpeedChanged(1.0),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  child: const Text('Reset'),
-                ),
+              AnimatedSwitcher(
+                duration: SuhamaMotion.fast,
+                switchInCurve: SuhamaMotion.enter,
+                switchOutCurve: SuhamaMotion.exit,
+                transitionBuilder: _panelFadeScaleTransition,
+                child: (settings.playbackSpeed - 1.0).abs() >= 0.01
+                    ? TextButton(
+                        key: const ValueKey<String>('speed-reset'),
+                        onPressed: () => onSpeedChanged(1.0),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: const Text('Reset'),
+                      )
+                    : const SizedBox.shrink(
+                        key: ValueKey<String>('speed-reset-hidden'),
+                      ),
+              ),
               Text(
                 _formatSpeed(settings.playbackSpeed),
                 style: text.labelLarge?.copyWith(color: SuhamaColors.onMedia),
@@ -242,23 +262,33 @@ class PlayerSettingsPanel extends StatelessWidget {
                 style: text.labelLarge?.copyWith(color: scheme.primary),
               ),
               const SizedBox(width: 8),
-              if (settings.anime4k != Anime4kPreset.off)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: SuhamaRadii.pill,
-                  ),
-                  child: Text(
-                    'Active',
-                    style: text.labelSmall?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                    ),
-                  ),
-                ),
+              AnimatedSwitcher(
+                duration: SuhamaMotion.label,
+                switchInCurve: SuhamaMotion.enter,
+                switchOutCurve: SuhamaMotion.exit,
+                transitionBuilder: _panelFadeScaleTransition,
+                child: settings.anime4k != Anime4kPreset.off
+                    ? Container(
+                        key: const ValueKey<String>('anime4k-active'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: SuhamaRadii.pill,
+                        ),
+                        child: Text(
+                          'Active',
+                          style: text.labelSmall?.copyWith(
+                            color: scheme.onPrimaryContainer,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(
+                        key: ValueKey<String>('anime4k-active-hidden'),
+                      ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -662,12 +692,22 @@ class _SelectableRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              if (selected)
-                Icon(
-                  Icons.check_circle_rounded,
-                  size: 20,
-                  color: scheme.primary,
-                ),
+              AnimatedSwitcher(
+                duration: SuhamaMotion.label,
+                switchInCurve: SuhamaMotion.enter,
+                switchOutCurve: SuhamaMotion.exit,
+                transitionBuilder: _panelFadeScaleTransition,
+                child: selected
+                    ? Icon(
+                        Icons.check_circle_rounded,
+                        key: const ValueKey<String>('selected'),
+                        size: 20,
+                        color: scheme.primary,
+                      )
+                    : const SizedBox.shrink(
+                        key: ValueKey<String>('unselected'),
+                      ),
+              ),
             ],
           ),
         ),

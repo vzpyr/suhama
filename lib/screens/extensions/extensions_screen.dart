@@ -18,6 +18,19 @@ import '../../widgets/state_views.dart';
 import '../../widgets/suhama_search_field.dart';
 import 'extension_repos_screen.dart';
 
+Widget _extensionsFadeScaleTransition(
+  Widget child,
+  Animation<double> animation,
+) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 class ExtensionsScreen extends ConsumerStatefulWidget {
   const ExtensionsScreen({super.key});
 
@@ -161,52 +174,105 @@ class _ExtensionsScreenState extends ConsumerState<ExtensionsScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Extensions'),
-        actions: _isDownloadable
-            ? [
-                IconButton(
-                  tooltip: 'Refresh repositories',
-                  onPressed:
-                      _refreshingRepos || (reposAsync.value ?? const []).isEmpty
-                      ? null
-                      : _refreshRepos,
-                  icon: _refreshingRepos
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.5),
-                        )
-                      : const Icon(Icons.refresh_rounded),
-                ),
-                IconButton(
-                  tooltip: 'Manage repositories',
-                  onPressed: _openReposScreen,
-                  icon: const Icon(Icons.inventory_2_outlined),
-                ),
-              ]
-            : [
-                IconButton(
-                  tooltip: 'Import Mangayomi extension',
-                  icon: _importingMangayomi
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.5),
-                        )
-                      : const Icon(Icons.swap_horiz_rounded),
-                  onPressed: _busy ? null : _importMangayomiExtension,
-                ),
-                IconButton(
-                  tooltip: 'Import extension',
-                  icon: _importing
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.5),
-                        )
-                      : const Icon(Icons.add_rounded),
-                  onPressed: _busy ? null : _importExtension,
-                ),
-              ],
+        actions: [
+          AnimatedSwitcher(
+            duration: SuhamaMotion.label,
+            switchInCurve: SuhamaMotion.enter,
+            switchOutCurve: SuhamaMotion.exit,
+            transitionBuilder: _extensionsFadeScaleTransition,
+            child: _isDownloadable
+                ? Row(
+                    key: const ValueKey<String>('downloadable-actions'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Refresh repositories',
+                        onPressed:
+                            _refreshingRepos ||
+                                (reposAsync.value ?? const []).isEmpty
+                            ? null
+                            : _refreshRepos,
+                        icon: AnimatedSwitcher(
+                          duration: SuhamaMotion.label,
+                          switchInCurve: SuhamaMotion.enter,
+                          switchOutCurve: SuhamaMotion.exit,
+                          transitionBuilder: _extensionsFadeScaleTransition,
+                          child: _refreshingRepos
+                              ? const SizedBox(
+                                  key: ValueKey<String>('repos-refreshing'),
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.refresh_rounded,
+                                  key: ValueKey<String>('repos-idle'),
+                                ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Manage repositories',
+                        onPressed: _openReposScreen,
+                        icon: const Icon(Icons.inventory_2_outlined),
+                      ),
+                    ],
+                  )
+                : Row(
+                    key: const ValueKey<String>('installed-actions'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Import Mangayomi extension',
+                        icon: AnimatedSwitcher(
+                          duration: SuhamaMotion.label,
+                          switchInCurve: SuhamaMotion.enter,
+                          switchOutCurve: SuhamaMotion.exit,
+                          transitionBuilder: _extensionsFadeScaleTransition,
+                          child: _importingMangayomi
+                              ? const SizedBox(
+                                  key: ValueKey<String>('mangayomi-busy'),
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.swap_horiz_rounded,
+                                  key: ValueKey<String>('mangayomi-idle'),
+                                ),
+                        ),
+                        onPressed: _busy ? null : _importMangayomiExtension,
+                      ),
+                      IconButton(
+                        tooltip: 'Import extension',
+                        icon: AnimatedSwitcher(
+                          duration: SuhamaMotion.label,
+                          switchInCurve: SuhamaMotion.enter,
+                          switchOutCurve: SuhamaMotion.exit,
+                          transitionBuilder: _extensionsFadeScaleTransition,
+                          child: _importing
+                              ? const SizedBox(
+                                  key: ValueKey<String>('extension-busy'),
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.add_rounded,
+                                  key: ValueKey<String>('extension-idle'),
+                                ),
+                        ),
+                        onPressed: _busy ? null : _importExtension,
+                      ),
+                    ],
+                  ),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(116),
           child: Padding(
@@ -847,13 +913,23 @@ class _UpdateAllBanner extends StatelessWidget {
             const SizedBox(width: SuhamaSpacing.sm),
             FilledButton.tonal(
               onPressed: updating ? null : onUpdateAll,
-              child: updating
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Update all'),
+              child: AnimatedSwitcher(
+                duration: SuhamaMotion.label,
+                switchInCurve: SuhamaMotion.enter,
+                switchOutCurve: SuhamaMotion.exit,
+                transitionBuilder: _extensionsFadeScaleTransition,
+                child: updating
+                    ? const SizedBox(
+                        key: ValueKey<String>('update-all-busy'),
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Update all',
+                        key: ValueKey<String>('update-all-idle'),
+                      ),
+              ),
             ),
           ],
         ),
@@ -1102,13 +1178,23 @@ class _ExtensionCard extends StatelessWidget {
             if (update != null) ...[
               FilledButton.tonal(
                 onPressed: updating ? null : onUpdate,
-                child: updating
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Update'),
+                child: AnimatedSwitcher(
+                  duration: SuhamaMotion.label,
+                  switchInCurve: SuhamaMotion.enter,
+                  switchOutCurve: SuhamaMotion.exit,
+                  transitionBuilder: _extensionsFadeScaleTransition,
+                  child: updating
+                      ? const SizedBox(
+                          key: ValueKey<String>('update-busy'),
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text(
+                          'Update',
+                          key: ValueKey<String>('update-idle'),
+                        ),
+                ),
               ),
               const SizedBox(width: SuhamaSpacing.xs),
             ],
@@ -1248,7 +1334,26 @@ class _DownloadableExtensionCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: SuhamaSpacing.sm),
-            action,
+            AnimatedSwitcher(
+              duration: SuhamaMotion.label,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _extensionsFadeScaleTransition,
+              child: KeyedSubtree(
+                key: ValueKey<String>(
+                  busy
+                      ? 'busy'
+                      : !supported
+                      ? 'unsupported'
+                      : hasUpdate
+                      ? 'update'
+                      : upToDate
+                      ? 'installed'
+                      : 'install',
+                ),
+                child: action,
+              ),
+            ),
           ],
         ),
       ),

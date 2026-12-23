@@ -10,6 +10,16 @@ import '../../theme/suhama_tokens.dart';
 import '../../widgets/state_views.dart';
 import '../settings/settings_widgets.dart';
 
+Widget _reposFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 class ExtensionReposScreen extends ConsumerStatefulWidget {
   const ExtensionReposScreen({super.key});
 
@@ -36,13 +46,23 @@ class _ExtensionReposScreenState extends ConsumerState<ExtensionReposScreen> {
           IconButton(
             tooltip: 'Refresh repositories',
             onPressed: repos.isEmpty || _refreshingAll ? null : _refreshAll,
-            icon: _refreshingAll
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  )
-                : const Icon(Icons.refresh_rounded),
+            icon: AnimatedSwitcher(
+              duration: SuhamaMotion.label,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _reposFadeScaleTransition,
+              child: _refreshingAll
+                  ? const SizedBox(
+                      key: ValueKey<String>('repos-all-busy'),
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    )
+                  : const Icon(
+                      Icons.refresh_rounded,
+                      key: ValueKey<String>('repos-all-idle'),
+                    ),
+            ),
           ),
           IconButton(
             tooltip: 'Add repository',
@@ -327,15 +347,34 @@ class _RepoRow extends StatelessWidget {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-                if (error != null && error.isNotEmpty) ...[
-                  const SizedBox(height: SuhamaSpacing.xs),
-                  Text(
-                    'Could not refresh: $error',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(color: scheme.error),
+                AnimatedSize(
+                  duration: SuhamaMotion.medium,
+                  curve: SuhamaMotion.enter,
+                  alignment: Alignment.topLeft,
+                  child: AnimatedSwitcher(
+                    duration: SuhamaMotion.fast,
+                    switchInCurve: SuhamaMotion.enter,
+                    switchOutCurve: SuhamaMotion.exit,
+                    child: error != null && error.isNotEmpty
+                        ? Padding(
+                            key: ValueKey<String>('repo-error-$error'),
+                            padding: const EdgeInsets.only(
+                              top: SuhamaSpacing.xs,
+                            ),
+                            child: Text(
+                              'Could not refresh: $error',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: scheme.error,
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(
+                            key: ValueKey<String>('repo-error-hidden'),
+                          ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -343,13 +382,23 @@ class _RepoRow extends StatelessWidget {
           IconButton(
             tooltip: 'Refresh repository',
             onPressed: refreshing ? null : onRefresh,
-            icon: refreshing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh_rounded),
+            icon: AnimatedSwitcher(
+              duration: SuhamaMotion.label,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _reposFadeScaleTransition,
+              child: refreshing
+                  ? const SizedBox(
+                      key: ValueKey<String>('repo-busy'),
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(
+                      Icons.refresh_rounded,
+                      key: ValueKey<String>('repo-idle'),
+                    ),
+            ),
           ),
           IconButton(
             tooltip: 'Remove repository',
@@ -438,13 +487,20 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
         ),
         FilledButton(
           onPressed: _submitting ? null : _submit,
-          child: _submitting
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Add'),
+          child: AnimatedSwitcher(
+            duration: SuhamaMotion.label,
+            switchInCurve: SuhamaMotion.enter,
+            switchOutCurve: SuhamaMotion.exit,
+            transitionBuilder: _reposFadeScaleTransition,
+            child: _submitting
+                ? const SizedBox(
+                    key: ValueKey<String>('repo-submitting'),
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Add', key: ValueKey<String>('repo-idle-add')),
+          ),
         ),
       ],
     );

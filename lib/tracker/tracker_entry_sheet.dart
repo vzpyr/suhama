@@ -16,6 +16,16 @@ import 'yamtrack_entry_sheet.dart';
 import 'yamtrack_tracker_models.dart';
 import 'yamtrack_tracker_providers.dart';
 
+Widget _entryFadeScaleTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
+      child: child,
+    ),
+  );
+}
+
 Future<LibrarySheetResult?> showTrackerEntrySheet(
   BuildContext context, {
   required MediaSummary summary,
@@ -193,7 +203,18 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
             },
           ),
         ),
-        Flexible(child: activeSheet),
+        Flexible(
+          child: AnimatedSwitcher(
+            duration: SuhamaMotion.medium,
+            switchInCurve: SuhamaMotion.enter,
+            switchOutCurve: SuhamaMotion.exit,
+            transitionBuilder: _entryFadeScaleTransition,
+            child: KeyedSubtree(
+              key: ValueKey<_EntryTab>(selected),
+              child: activeSheet,
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -250,14 +271,21 @@ class _EntryPillSwitcher extends StatelessWidget {
                           child: SizedBox(
                             height: 36,
                             child: Center(
-                              child: Text(
-                                labels[index],
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: index == selectedIndex
-                                      ? scheme.onSecondaryContainer
-                                      : scheme.onSurfaceVariant,
+                              child: AnimatedDefaultTextStyle(
+                                duration: SuhamaMotion.label,
+                                curve: SuhamaMotion.enter,
+                                style:
+                                    (theme.textTheme.labelLarge ??
+                                            const TextStyle())
+                                        .copyWith(
+                                          color: index == selectedIndex
+                                              ? scheme.onSecondaryContainer
+                                              : scheme.onSurfaceVariant,
+                                        ),
+                                child: Text(
+                                  labels[index],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ),

@@ -19,6 +19,10 @@ import '../../widgets/suhama_tab_header.dart';
 import '../detail/detail_screen.dart';
 import '../../theme/suhama_tokens.dart';
 
+Widget _browseFadeTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(opacity: animation, child: child);
+}
+
 class BrowseScreen extends ConsumerStatefulWidget {
   const BrowseScreen({
     super.key,
@@ -282,13 +286,26 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final bool showWavy = feedAsync.isLoading;
 
     return [
-      if (showWavy)
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 6, 16, 2),
-            child: ExpressiveWavyBar(),
+      SliverToBoxAdapter(
+        child: AnimatedSize(
+          duration: SuhamaMotion.medium,
+          curve: SuhamaMotion.enter,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: SuhamaMotion.fast,
+            switchInCurve: SuhamaMotion.enter,
+            switchOutCurve: SuhamaMotion.exit,
+            transitionBuilder: _browseFadeTransition,
+            child: showWavy
+                ? const Padding(
+                    key: ValueKey<String>('wavy-visible'),
+                    padding: EdgeInsets.fromLTRB(16, 6, 16, 2),
+                    child: ExpressiveWavyBar(),
+                  )
+                : const SizedBox.shrink(key: ValueKey<String>('wavy-hidden')),
           ),
         ),
+      ),
       if (feed.featured.isNotEmpty)
         SliverToBoxAdapter(
           child: Padding(
@@ -480,18 +497,39 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             }, childCount: items.length),
           ),
         ),
-        if (_loadingMoreSearch || _searchMoreError != null || hasMore)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                horizontalPadding,
-                SuhamaSpacing.sm,
-                horizontalPadding,
-                SuhamaSpacing.xxl,
-              ),
-              child: _buildSearchFooter(activeFilter, hasMore),
+        SliverToBoxAdapter(
+          child: AnimatedSize(
+            duration: SuhamaMotion.medium,
+            curve: SuhamaMotion.enter,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: SuhamaMotion.fast,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              transitionBuilder: _browseFadeTransition,
+              child: _loadingMoreSearch || _searchMoreError != null || hasMore
+                  ? Padding(
+                      key: ValueKey<String>(
+                        _loadingMoreSearch
+                            ? 'footer-loading'
+                            : _searchMoreError != null
+                            ? 'footer-error'
+                            : 'footer-load-more',
+                      ),
+                      padding: const EdgeInsets.fromLTRB(
+                        horizontalPadding,
+                        SuhamaSpacing.sm,
+                        horizontalPadding,
+                        SuhamaSpacing.xxl,
+                      ),
+                      child: _buildSearchFooter(activeFilter, hasMore),
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey<String>('footer-hidden'),
+                    ),
             ),
           ),
+        ),
       ],
     ];
   }

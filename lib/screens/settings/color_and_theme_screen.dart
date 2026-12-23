@@ -45,8 +45,10 @@ class ColorAndThemeScreen extends ConsumerWidget {
                 },
               ),
               const Divider(indent: 70, endIndent: 16),
-              Opacity(
+              AnimatedOpacity(
                 opacity: dynamicColor ? 0.45 : 1,
+                duration: SuhamaMotion.fast,
+                curve: SuhamaMotion.enter,
                 child: SettingsRow(
                   icon: Icons.colorize_outlined,
                   title: 'Palette color',
@@ -101,8 +103,10 @@ class ColorAndThemeScreen extends ConsumerWidget {
                 ),
               ),
               const Divider(indent: 70, endIndent: 16),
-              Opacity(
+              AnimatedOpacity(
                 opacity: dynamicColor ? 0.45 : 1,
+                duration: SuhamaMotion.fast,
+                curve: SuhamaMotion.enter,
                 child: SettingsRow(
                   icon: Icons.tune_rounded,
                   title: 'Palette style',
@@ -292,8 +296,10 @@ class _SwatchButton extends StatelessWidget {
         selected: selected,
         enabled: enabled,
         label: label,
-        child: Opacity(
+        child: AnimatedOpacity(
           opacity: enabled ? 1 : 0.35,
+          duration: SuhamaMotion.fast,
+          curve: SuhamaMotion.enter,
           child: SizedBox(
             width: SuhamaSizes.paletteSwatchRing,
             height: SuhamaSizes.paletteSwatchRing,
