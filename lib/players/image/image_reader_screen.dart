@@ -8,11 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/network.dart';
+import '../../widgets/expressive_loader.dart';
 import '../../widgets/state_views.dart';
 import 'image_gallery_saver.dart';
 import 'image_page_model.dart';
 import 'image_reader_panels.dart';
 import 'image_reader_settings.dart';
+import 'manga_upscaler.dart';
 import '../../theme/suhama_tokens.dart';
 
 const ColorFilter _invertColorFilter = ColorFilter.matrix(<double>[
@@ -75,8 +77,12 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   final Map<int, double> _aspectRatios = {};
   final Map<int, int> _retryTokens = {};
   final Map<int, GlobalKey> _continuousKeys = {};
+  final Map<String, String> _upscaledPaths = {};
   final Set<String> _precachedKeys = {};
+  final Set<String> _upscalingKeys = {};
+  final Set<String> _upscaleSkippedKeys = {};
   final Set<int> _probingAspectIndices = {};
+  bool _upscalePumpRunning = false;
 
   PageController _pageController = PageController();
   final ScrollController _scrollController = ScrollController();
@@ -137,6 +143,9 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     _aspectRatios.clear();
     _retryTokens.clear();
     _continuousKeys.clear();
+    _upscaledPaths.clear();
+    _upscalingKeys.clear();
+    _upscaleSkippedKeys.clear();
     _precachedKeys.clear();
     _probingAspectIndices.clear();
     _isZoomed = false;
@@ -160,21 +169,6 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     }
     setState(() {
       _activeSourceIndex = index;
-      _currentPageIndex = 0;
-      _resetSourceCaches();
-      _seedKnownAspectRatios();
-      _pageController.dispose();
-      _pageController = PageController(initialPage: 0);
-    });
-    if (_scrollController.hasClients) {
-      _scrollController.jumpTo(0);
-    }
-  }
-
-  void _addSource(ReaderChapterSource source) {
-    setState(() {
-      _sources = [source, ..._sources];
-      _activeSourceIndex = 0;
       _currentPageIndex = 0;
       _resetSourceCaches();
       _seedKnownAspectRatios();
@@ -526,6 +520,150 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     return ColorFiltered(colorFilter: _invertColorFilter, child: child);
   }
 
+  String _upscaleStateKey(MangaPageSource page, MangaUpscaleModel model) =>
+      '${page.id}_${model.name}';
+
+  void _maybeUpscaleNearby(int anchorIndex, ImageReaderSettings settings) {
+    if (_upscalePumpRunning || !settings.upscaleModel.isEnabled) {
+      return;
+    }
+    if (_pages.isEmpty) {
+      return;
+    }
+    final MangaUpscaleModel model = settings.upscaleModel;
+    final List<MangaPageSource> pages = _pages;
+    final int anchor = anchorIndex.clamp(0, pages.length - 1);
+    final int end = math.min(pages.length - 1, anchor + settings.preloadCount);
+    bool hasWork = false;
+    for (int i = anchor; i <= end; i++) {
+      final String key = _upscaleStateKey(pages[i], model);
+      if (!_upscaledPaths.containsKey(key) &&
+          !_upscaleSkippedKeys.contains(key)) {
+        hasWork = true;
+        break;
+      }
+    }
+    if (!hasWork) {
+      return;
+    }
+    _upscalePumpRunning = true;
+    _runUpscalePump();
+  }
+
+  Future<void> _runUpscalePump() async {
+    try {
+      while (mounted) {
+        final ImageReaderSettings settings = ref.read(
+          imageReaderSettingsProvider,
+        );
+        final MangaUpscaleModel model = settings.upscaleModel;
+        if (!model.isEnabled) {
+          return;
+        }
+        final List<MangaPageSource> pages = _pages;
+        if (pages.isEmpty) {
+          return;
+        }
+        final int anchor = _currentPageIndex.clamp(0, pages.length - 1);
+        final int end = math.min(
+          pages.length - 1,
+          anchor + settings.preloadCount,
+        );
+        int? nextIndex;
+        for (int i = anchor; i <= end; i++) {
+          final String key = _upscaleStateKey(pages[i], model);
+          if (!_upscaledPaths.containsKey(key) &&
+              !_upscaleSkippedKeys.contains(key)) {
+            nextIndex = i;
+            break;
+          }
+        }
+        if (nextIndex == null) {
+          return;
+        }
+        final MangaPageSource targetPage = pages[nextIndex];
+        final String targetKey = _upscaleStateKey(targetPage, model);
+        _upscalingKeys.add(targetKey);
+        if (nextIndex == anchor) {
+          setState(() {});
+        }
+        final String? path = await ref
+            .read(mangaUpscalerServiceProvider)
+            .upscalePage(page: targetPage, model: model);
+        _upscalingKeys.remove(targetKey);
+        if (!mounted) {
+          return;
+        }
+        if (ref.read(imageReaderSettingsProvider).upscaleModel != model) {
+          continue;
+        }
+        if (path == null) {
+          _upscaleSkippedKeys.add(targetKey);
+          if (nextIndex == _currentPageIndex.clamp(0, _pages.length - 1)) {
+            setState(() {});
+          }
+          continue;
+        }
+        try {
+          await precacheImage(FileImage(File(path)), context);
+        } catch (_) {}
+        if (!mounted) {
+          return;
+        }
+        ref.invalidate(mangaUpscalerStorageProvider);
+        setState(() {
+          _upscaledPaths[targetKey] = path;
+        });
+      }
+    } finally {
+      _upscalePumpRunning = false;
+    }
+  }
+
+  Widget _buildUpscalingPill(ColorScheme scheme, TextTheme text) {
+    return Positioned(
+      top: 0,
+      right: 0,
+      child: SafeArea(
+        bottom: false,
+        child: IgnorePointer(
+          child: Padding(
+            padding: EdgeInsets.only(top: _chromeVisible ? 78 : 12, right: 16),
+            child: Material(
+              color: scheme.surfaceContainerHigh.withValues(alpha: 0.9),
+              borderRadius: SuhamaRadii.pill,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: SuhamaRadii.pill,
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ExpressiveLoader(size: 16, color: scheme.primary),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Upscaling',
+                      style: text.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPageImage(
     int pageIndex,
     MangaPageSource page, {
@@ -533,9 +671,43 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     required Alignment alignment,
     required int cacheWidth,
     required bool invertColors,
+    required MangaUpscaleModel upscaleModel,
   }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final int retryToken = _retryTokens[pageIndex] ?? 0;
+    final String? upscaledPath = upscaleModel.isEnabled
+        ? _upscaledPaths[_upscaleStateKey(page, upscaleModel)]
+        : null;
+    if (upscaledPath != null) {
+      return Image(
+        key: ValueKey('${page.id}_${upscaleModel.name}_upscaled'),
+        image: FileImage(File(upscaledPath)),
+        fit: fit,
+        alignment: alignment,
+        gaplessPlayback: true,
+        frameBuilder:
+            (
+              BuildContext context,
+              Widget child,
+              int? frame,
+              bool wasSynchronouslyLoaded,
+            ) {
+              if (frame != null || wasSynchronouslyLoaded) {
+                return _maybeInvert(child, invertColors);
+              }
+              return Center(
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: scheme.primary,
+                  ),
+                ),
+              );
+            },
+      );
+    }
 
     if (page.kind == MangaPageKind.network) {
       return CachedNetworkImage(
@@ -642,6 +814,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           alignment: Alignment.center,
           cacheWidth: cacheWidth,
           invertColors: settings.invertColors,
+          upscaleModel: settings.upscaleModel,
         ),
       );
     }
@@ -663,6 +836,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             alignment: Alignment.centerRight,
             cacheWidth: cacheWidth,
             invertColors: settings.invertColors,
+            upscaleModel: settings.upscaleModel,
           ),
         ),
         Expanded(
@@ -673,6 +847,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             alignment: Alignment.centerLeft,
             cacheWidth: cacheWidth,
             invertColors: settings.invertColors,
+            upscaleModel: settings.upscaleModel,
           ),
         ),
       ],
@@ -781,6 +956,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                   alignment: Alignment.center,
                   cacheWidth: cacheWidth,
                   invertColors: settings.invertColors,
+                  upscaleModel: settings.upscaleModel,
                 );
 
                 Widget sizedItem;
@@ -922,7 +1098,6 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                             sources: _sources,
                             activeIndex: _activeSourceIndex,
                             onSelectSource: _selectSource,
-                            onAddSource: _addSource,
                           ),
                           icon: const Icon(Icons.layers_rounded),
                         ),
@@ -1116,6 +1291,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
                 _precacheNearby(_currentPageIndex, settings, cacheWidth);
+                _maybeUpscaleNearby(_currentPageIndex, settings);
               }
             });
           }
@@ -1125,19 +1301,10 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             body = GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggleChrome,
-              child: EmptyStateView(
+              child: const EmptyStateView(
                 icon: Icons.menu_book_rounded,
                 title: 'No pages',
-                subtitle:
-                    'Choose a CBZ archive or image files to start reading',
-                actionLabel: 'Open source',
-                onAction: () => showImageReaderSourceSheet(
-                  context,
-                  sources: _sources,
-                  activeIndex: _activeSourceIndex,
-                  onSelectSource: _selectSource,
-                  onAddSource: _addSource,
-                ),
+                subtitle: 'No pages available for this chapter',
               ),
             );
           } else if (settings.layoutMode == ReaderLayoutMode.paged) {
@@ -1160,10 +1327,21 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             body = _buildContinuousReader(settings, viewportSize, cacheWidth);
           }
 
+          final bool isUpscalingCurrent =
+              settings.upscaleModel.isEnabled &&
+              pages.isNotEmpty &&
+              _upscalingKeys.contains(
+                _upscaleStateKey(
+                  pages[_currentPageIndex.clamp(0, pages.length - 1)],
+                  settings.upscaleModel,
+                ),
+              );
+
           return Stack(
             fit: StackFit.expand,
             children: [
               body,
+              if (isUpscalingCurrent) _buildUpscalingPill(scheme, text),
               if (showPill) _buildCounterPill(scheme, text),
               _buildFloatingHeader(scheme, text, settings, spreads),
               if (pages.isNotEmpty)

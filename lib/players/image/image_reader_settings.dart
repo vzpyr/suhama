@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../theme/suhama_tokens.dart';
+import 'manga_upscaler.dart';
 
 enum ReaderDirection {
   ltr,
@@ -117,6 +118,7 @@ class ImageReaderSettings {
     this.background = ReaderBackground.auto,
     this.fitMode = ReaderFitMode.fitScreen,
     this.invertColors = false,
+    this.upscaleModel = MangaUpscaleModel.off,
     this.doublePage = true,
     this.preloadCount = 3,
     this.pageGap = 0.0,
@@ -129,6 +131,7 @@ class ImageReaderSettings {
   final ReaderBackground background;
   final ReaderFitMode fitMode;
   final bool invertColors;
+  final MangaUpscaleModel upscaleModel;
   final bool doublePage;
   final int preloadCount;
   final double pageGap;
@@ -141,6 +144,7 @@ class ImageReaderSettings {
     ReaderBackground? background,
     ReaderFitMode? fitMode,
     bool? invertColors,
+    MangaUpscaleModel? upscaleModel,
     bool? doublePage,
     int? preloadCount,
     double? pageGap,
@@ -153,6 +157,7 @@ class ImageReaderSettings {
       background: background ?? this.background,
       fitMode: fitMode ?? this.fitMode,
       invertColors: invertColors ?? this.invertColors,
+      upscaleModel: upscaleModel ?? this.upscaleModel,
       doublePage: doublePage ?? this.doublePage,
       preloadCount: preloadCount ?? this.preloadCount,
       pageGap: pageGap ?? this.pageGap,
@@ -168,6 +173,7 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
   static const String _keyBackground = 'image_reader_background';
   static const String _keyFitMode = 'image_reader_fit_mode';
   static const String _keyInvertColors = 'image_reader_invert_colors';
+  static const String _keyUpscaleModel = 'image_reader_upscale_model';
   static const String _keyDoublePage = 'image_reader_double_page';
   static const String _keyPreloadCount = 'image_reader_preload_count';
   static const String _keyPageGap = 'image_reader_page_gap';
@@ -199,6 +205,9 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
       background: ReaderBackground.fromName(prefs.getString(_keyBackground)),
       fitMode: ReaderFitMode.fromName(prefs.getString(_keyFitMode)),
       invertColors: prefs.getBool(_keyInvertColors) ?? false,
+      upscaleModel: MangaUpscaleModel.fromName(
+        prefs.getString(_keyUpscaleModel),
+      ),
       doublePage: prefs.getBool(_keyDoublePage) ?? true,
       preloadCount: loadedPreload,
       pageGap: loadedGap,
@@ -240,6 +249,13 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
     state = state.copyWith(invertColors: invertColors);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyInvertColors, invertColors);
+  }
+
+  Future<void> setUpscaleModel(MangaUpscaleModel upscaleModel) async {
+    _mutationVersion += 1;
+    state = state.copyWith(upscaleModel: upscaleModel);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyUpscaleModel, upscaleModel.name);
   }
 
   Future<void> setDoublePage(bool doublePage) async {

@@ -1,9 +1,10 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/network.dart';
 import 'image_page_model.dart';
 import 'image_reader_settings.dart';
+import 'manga_upscaler.dart';
 import '../../theme/suhama_tokens.dart';
 
 Future<void> showImageReaderSettingsSheet(BuildContext context) {
@@ -21,7 +22,6 @@ Future<void> showImageReaderSourceSheet(
   required List<ReaderChapterSource> sources,
   required int activeIndex,
   required ValueChanged<int> onSelectSource,
-  required ValueChanged<ReaderChapterSource> onAddSource,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -32,16 +32,84 @@ Future<void> showImageReaderSourceSheet(
       sources: sources,
       activeIndex: activeIndex,
       onSelectSource: onSelectSource,
-      onAddSource: onAddSource,
     ),
   );
 }
 
-class ImageReaderSettingsSheet extends ConsumerWidget {
+class ImageReaderSettingsSheet extends ConsumerStatefulWidget {
   const ImageReaderSettingsSheet({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ImageReaderSettingsSheet> createState() =>
+      _ImageReaderSettingsSheetState();
+}
+
+class _ImageReaderSettingsSheetState
+    extends ConsumerState<ImageReaderSettingsSheet> {
+  MangaUpscaleModel? _downloadingModel;
+  double _downloadProgress = 0;
+  String? _downloadError;
+
+  Future<void> _selectUpscaleModel(MangaUpscaleModel model) async {
+    if (_downloadingModel != null) {
+      return;
+    }
+    final ImageReaderSettingsNotifier notifier = ref.read(
+      imageReaderSettingsProvider.notifier,
+    );
+    if (!model.isEnabled) {
+      setState(() => _downloadError = null);
+      await notifier.setUpscaleModel(model);
+      return;
+    }
+    final MangaUpscalerService service = ref.read(mangaUpscalerServiceProvider);
+    final bool downloaded = await service.isModelDownloaded(model);
+    if (downloaded) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _downloadError = null);
+      await notifier.setUpscaleModel(model);
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _downloadingModel = model;
+      _downloadProgress = 0;
+      _downloadError = null;
+    });
+    try {
+      await service.downloadModel(
+        model,
+        onProgress: (double progress) {
+          if (mounted) {
+            setState(() => _downloadProgress = progress);
+          }
+        },
+      );
+      ref.invalidate(mangaUpscalerStorageProvider);
+      if (!mounted) {
+        return;
+      }
+      await notifier.setUpscaleModel(model);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _downloadError =
+              'Could not download model: ${describeAppError(error)}';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _downloadingModel = null);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ImageReaderSettings settings = ref.watch(imageReaderSettingsProvider);
     final ImageReaderSettingsNotifier notifier = ref.read(
       imageReaderSettingsProvider.notifier,
@@ -166,6 +234,76 @@ class ImageReaderSettingsSheet extends ConsumerWidget {
             const SizedBox(height: 12),
             _SettingsGroup(
               children: [
+                Text(
+                  'Image upscaler',
+                  style: text.labelLarge?.copyWith(color: scheme.primary),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Downloads a Waifu2x model on demand and skips already high-resolution pages',
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final MangaUpscaleModel model
+                        in MangaUpscaleModel.values)
+                      ChoiceChip(
+                        label: Text(model.label),
+                        selected: settings.upscaleModel == model,
+                        showCheckmark: false,
+                        chipAnimationStyle: SuhamaMotion.instant,
+                        onSelected: _downloadingModel != null
+                            ? null
+                            : (_) => _selectUpscaleModel(model),
+                      ),
+                  ],
+                ),
+                if (_downloadingModel != null) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Downloading ${_downloadingModel!.label}',
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${(_downloadProgress * 100).round()}%',
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.primary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: SuhamaRadii.pill,
+                    child: LinearProgressIndicator(
+                      value: _downloadProgress > 0 ? _downloadProgress : null,
+                    ),
+                  ),
+                ],
+                if (_downloadError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _downloadError!,
+                    style: text.bodySmall?.copyWith(color: scheme.error),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            _SettingsGroup(
+              children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Double page'),
@@ -272,142 +410,17 @@ class ImageReaderSettingsSheet extends ConsumerWidget {
   }
 }
 
-class ImageReaderSourceSheet extends StatefulWidget {
+class ImageReaderSourceSheet extends StatelessWidget {
   const ImageReaderSourceSheet({
     super.key,
     required this.sources,
     required this.activeIndex,
     required this.onSelectSource,
-    required this.onAddSource,
   });
 
   final List<ReaderChapterSource> sources;
   final int activeIndex;
   final ValueChanged<int> onSelectSource;
-  final ValueChanged<ReaderChapterSource> onAddSource;
-
-  @override
-  State<ImageReaderSourceSheet> createState() => _ImageReaderSourceSheetState();
-}
-
-class _ImageReaderSourceSheetState extends State<ImageReaderSourceSheet> {
-  bool _busy = false;
-  String? _statusError;
-
-  Future<void> _openCbzArchive() async {
-    if (_busy) {
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _statusError = null;
-    });
-
-    try {
-      final PlatformFile? file = await FilePicker.pickFile(
-        dialogTitle: 'Select CBZ archive',
-        type: FileType.custom,
-        allowedExtensions: const ['cbz', 'zip'],
-      );
-      final String? path = file?.path;
-      if (path == null || path.isEmpty) {
-        if (mounted) {
-          setState(() => _busy = false);
-        }
-        return;
-      }
-
-      final List<MangaPageSource> pages = await loadCbzPages(path);
-      if (!mounted) {
-        return;
-      }
-      if (pages.isEmpty) {
-        setState(() {
-          _busy = false;
-          _statusError = 'No images found in archive';
-        });
-        return;
-      }
-
-      final String label = file?.name.isNotEmpty == true
-          ? file!.name
-          : 'CBZ archive';
-      widget.onAddSource(
-        ReaderChapterSource(
-          label: label,
-          description: 'Local archive',
-          pages: pages,
-        ),
-      );
-      Navigator.of(context).pop();
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _busy = false;
-        _statusError = 'Could not open archive: $error';
-      });
-    }
-  }
-
-  Future<void> _openImages() async {
-    if (_busy) {
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _statusError = null;
-    });
-
-    try {
-      final List<PlatformFile> files = await FilePicker.pickFiles(
-        dialogTitle: 'Select images',
-        type: FileType.image,
-      );
-      final List<PlatformFile> validFiles = files
-          .where((file) => file.path != null && file.path!.isNotEmpty)
-          .toList();
-      if (validFiles.isEmpty) {
-        if (mounted) {
-          setState(() => _busy = false);
-        }
-        return;
-      }
-
-      validFiles.sort((a, b) => compareNaturalNames(a.name, b.name));
-      final List<MangaPageSource> pages = [
-        for (int i = 0; i < validFiles.length; i++)
-          MangaPageSource.file(
-            id: 'local_${DateTime.now().microsecondsSinceEpoch}_$i',
-            uri: validFiles[i].path!,
-          ),
-      ];
-      final String label = validFiles.length == 1
-          ? validFiles.first.name
-          : 'Local images';
-
-      if (!mounted) {
-        return;
-      }
-      widget.onAddSource(
-        ReaderChapterSource(
-          label: label,
-          description: 'Selected from device',
-          pages: pages,
-        ),
-      );
-      Navigator.of(context).pop();
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _busy = false;
-        _statusError = 'Could not open images: $error';
-      });
-    }
-  }
 
   String _formatPageCount(int count) {
     return count == 1 ? '1 page' : '$count pages';
@@ -426,7 +439,19 @@ class _ImageReaderSourceSheetState extends State<ImageReaderSourceSheet> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            if (widget.sources.isNotEmpty) ...[
+            if (sources.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: Text(
+                    'No sources available',
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              )
+            else
               _SettingsGroup(
                 children: [
                   Text(
@@ -434,91 +459,25 @@ class _ImageReaderSourceSheetState extends State<ImageReaderSourceSheet> {
                     style: text.labelLarge?.copyWith(color: scheme.primary),
                   ),
                   const SizedBox(height: 10),
-                  for (int i = 0; i < widget.sources.length; i++) ...[
+                  for (int i = 0; i < sources.length; i++) ...[
                     _SourceOptionTile(
-                      title: widget.sources[i].label,
+                      title: sources[i].label,
                       subtitle: [
-                        _formatPageCount(widget.sources[i].pages.length),
-                        if (widget.sources[i].description != null &&
-                            widget.sources[i].description!.trim().isNotEmpty)
-                          widget.sources[i].description!.trim(),
+                        _formatPageCount(sources[i].pages.length),
+                        if (sources[i].description != null &&
+                            sources[i].description!.trim().isNotEmpty)
+                          sources[i].description!.trim(),
                       ].join(' · '),
-                      selected: i == widget.activeIndex,
-                      onTap: _busy
-                          ? null
-                          : () {
-                              widget.onSelectSource(i);
-                              Navigator.of(context).pop();
-                            },
+                      selected: i == activeIndex,
+                      onTap: () {
+                        onSelectSource(i);
+                        Navigator.of(context).pop();
+                      },
                     ),
-                    if (i < widget.sources.length - 1)
-                      const SizedBox(height: 8),
+                    if (i < sources.length - 1) const SizedBox(height: 8),
                   ],
                 ],
               ),
-              const SizedBox(height: 12),
-            ],
-            _SettingsGroup(
-              children: [
-                Text(
-                  'Open local files',
-                  style: text.labelLarge?.copyWith(color: scheme.primary),
-                ),
-                const SizedBox(height: 10),
-                _SourceActionTile(
-                  icon: Icons.folder_zip_rounded,
-                  title: 'Open CBZ archive',
-                  subtitle: 'Extract and read a CBZ or ZIP file',
-                  onTap: _busy ? null : _openCbzArchive,
-                ),
-                const SizedBox(height: 8),
-                _SourceActionTile(
-                  icon: Icons.photo_library_rounded,
-                  title: 'Open images',
-                  subtitle: 'Select one or more image files',
-                  onTap: _busy ? null : _openImages,
-                ),
-              ],
-            ),
-            if (_busy) ...[
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2.2),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Loading pages',
-                    style: text.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (_statusError != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.errorContainer,
-                  borderRadius: SuhamaRadii.md,
-                ),
-                child: Text(
-                  _statusError!,
-                  style: text.bodyMedium?.copyWith(
-                    color: scheme.onErrorContainer,
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -678,72 +637,6 @@ class _SourceOptionTile extends StatelessWidget {
                   color: scheme.primary,
                 ),
               ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SourceActionTile extends StatelessWidget {
-  const _SourceActionTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final TextTheme text = theme.textTheme;
-
-    return Material(
-      color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-      borderRadius: SuhamaRadii.md,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: SuhamaRadii.sm,
-                ),
-                alignment: Alignment.center,
-                child: Icon(icon, size: 20, color: scheme.onPrimaryContainer),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: text.titleSmall?.copyWith(color: scheme.onSurface),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),

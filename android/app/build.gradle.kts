@@ -1,6 +1,65 @@
+import java.net.URI
+import java.util.zip.ZipInputStream
+
 plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val ncnnVersion = "20261020"
+val ncnnZipName = "ncnn-$ncnnVersion-android-vulkan-shared.zip"
+val ncnnUrl = "https://github.com/Tencent/ncnn/releases/download/$ncnnVersion/$ncnnZipName"
+val ncnnRootDir = layout.buildDirectory.dir("ncnn").get().asFile
+val ncnnDir = File(ncnnRootDir, "ncnn-$ncnnVersion-android-vulkan-shared")
+val ncnnJniLibsDir = File(ncnnRootDir, "jniLibs")
+
+val downloadNcnn by tasks.registering {
+    outputs.dir(ncnnDir)
+    outputs.dir(ncnnJniLibsDir)
+    doLast {
+        val marker = File(ncnnDir, "arm64-v8a/lib/cmake/ncnn/ncnnConfig.cmake")
+        val soMarker = File(ncnnJniLibsDir, "arm64-v8a/libncnn.so")
+        if (marker.exists() && soMarker.exists()) {
+            return@doLast
+        }
+        ncnnRootDir.mkdirs()
+        val zipFile = File(ncnnRootDir, ncnnZipName)
+        if (!zipFile.exists() || zipFile.length() == 0L) {
+            URI(ncnnUrl).toURL().openStream().use { input ->
+                zipFile.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        ZipInputStream(zipFile.inputStream().buffered()).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                val outFile = File(ncnnRootDir, entry.name)
+                if (!outFile.canonicalPath.startsWith(ncnnRootDir.canonicalPath)) {
+                    throw SecurityException("Blocked zip slip entry: ${entry.name}")
+                }
+                if (entry.isDirectory) {
+                    outFile.mkdirs()
+                } else {
+                    outFile.parentFile?.mkdirs()
+                    outFile.outputStream().use { output -> zip.copyTo(output) }
+                }
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+        zipFile.delete()
+        listOf("arm64-v8a", "armeabi-v7a").forEach { abi ->
+            val srcSo = File(ncnnDir, "$abi/lib/libncnn.so")
+            val dstSo = File(ncnnJniLibsDir, "$abi/libncnn.so")
+            if (srcSo.exists()) {
+                dstSo.parentFile?.mkdirs()
+                srcSo.copyTo(dstSo, overwrite = true)
+            }
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(downloadNcnn)
 }
 
 android {
@@ -19,6 +78,30 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf(
+                    "-DNCNN_DIR=${ncnnDir.absolutePath}",
+                    "-DANDROID_STL=c++_shared",
+                )
+            }
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDir(ncnnJniLibsDir)
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     signingConfigs {

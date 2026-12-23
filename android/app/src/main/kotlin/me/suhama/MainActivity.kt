@@ -10,9 +10,13 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterFragmentActivity() {
     private val galleryChannel = "me.suhama/gallery"
+    private val upscalerChannel = "me.suhama/upscaler"
+    private val upscaler = MangaUpscaler()
+    private val upscaleExecutor = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -40,6 +44,62 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }.start()
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, upscalerChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "upscaleImage" -> {
+                        val inputPath = call.argument<String>("inputPath")
+                        val outputPath = call.argument<String>("outputPath")
+                        val paramPath = call.argument<String>("paramPath")
+                        val binPath = call.argument<String>("binPath")
+                        val prepadding = call.argument<Int>("prepadding") ?: 18
+                        val tileSize = call.argument<Int>("tileSize") ?: 256
+                        if (inputPath.isNullOrBlank() ||
+                            outputPath.isNullOrBlank() ||
+                            paramPath.isNullOrBlank() ||
+                            binPath.isNullOrBlank()
+                        ) {
+                            result.error("INVALID_ARGS", "Missing upscaler arguments", null)
+                            return@setMethodCallHandler
+                        }
+                        upscaleExecutor.execute {
+                            try {
+                                val ok = upscaler.upscaleImage(
+                                    inputPath,
+                                    outputPath,
+                                    paramPath,
+                                    binPath,
+                                    prepadding,
+                                    tileSize,
+                                )
+                                runOnUiThread { result.success(ok) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.error(
+                                        "UPSCALE_FAILED",
+                                        error.message ?: "Could not upscale image",
+                                        null,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    "releaseModel" -> {
+                        upscaleExecutor.execute {
+                            upscaler.releaseModel()
+                            runOnUiThread { result.success(true) }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    override fun onDestroy() {
+        upscaleExecutor.shutdown()
+        upscaler.releaseModel()
+        super.onDestroy()
     }
 
     private fun saveImageToGallery(bytes: ByteArray, fileName: String, mimeType: String) {
