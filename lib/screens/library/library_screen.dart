@@ -44,14 +44,22 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen>
     with SingleTickerProviderStateMixin {
   static const String _sourcePrefKey = 'library_source';
+  static const String _domainPrefKey = 'library_domain';
+  static const String _statusFilterPrefKey = 'library_status_filter';
+  static const String _sortPrefKey = 'library_sort';
+  static const String _viewModePrefKey = 'library_view_mode';
 
   late final TabController _tabController;
   LibrarySource _source = LibrarySource.local;
   bool _sourceChosen = false;
   MediaDomain _domain = MediaDomain.anime;
+  bool _domainChosen = false;
   LibraryTrackingStatus? _statusFilter;
+  bool _statusFilterChosen = false;
   LibrarySort _sort = LibrarySort.updated;
+  bool _sortChosen = false;
   LibraryViewMode _viewMode = LibraryViewMode.grid;
+  bool _viewModeChosen = false;
   int _slideDirection = 1;
 
   bool get _isMangaDomain =>
@@ -66,28 +74,88 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       length: MediaDomain.values.length,
       vsync: this,
     );
-    _loadSavedSource();
+    _loadSavedState();
   }
 
-  Future<void> _loadSavedSource() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String? saved = prefs.getString(_sourcePrefKey);
-    if (!mounted || _sourceChosen || saved == null) {
-      return;
+  T? _enumByName<T extends Enum>(List<T> values, String? name) {
+    if (name == null) {
+      return null;
     }
-    for (final LibrarySource source in LibrarySource.values) {
-      if (source.name == saved && source != _source) {
-        setState(() {
-          _source = source;
-        });
-        return;
+    for (final T value in values) {
+      if (value.name == name) {
+        return value;
       }
     }
+    return null;
   }
 
-  Future<void> _saveSource(LibrarySource source) async {
+  Future<void> _loadSavedState() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_sourcePrefKey, source.name);
+    if (!mounted) {
+      return;
+    }
+    final LibrarySource? savedSource = _enumByName(
+      LibrarySource.values,
+      prefs.getString(_sourcePrefKey),
+    );
+    final MediaDomain? savedDomain = _enumByName(
+      MediaDomain.values,
+      prefs.getString(_domainPrefKey),
+    );
+    final bool hasSavedStatus = prefs.containsKey(_statusFilterPrefKey);
+    final LibraryTrackingStatus? savedStatus = hasSavedStatus
+        ? _enumByName(
+            LibraryTrackingStatus.values,
+            prefs.getString(_statusFilterPrefKey),
+          )
+        : null;
+    final LibrarySort? savedSort = _enumByName(
+      LibrarySort.values,
+      prefs.getString(_sortPrefKey),
+    );
+    final LibraryViewMode? savedViewMode = _enumByName(
+      LibraryViewMode.values,
+      prefs.getString(_viewModePrefKey),
+    );
+
+    bool changed = false;
+    if (!_sourceChosen && savedSource != null && savedSource != _source) {
+      _source = savedSource;
+      changed = true;
+    }
+    if (!_domainChosen && savedDomain != null && savedDomain != _domain) {
+      _domain = savedDomain;
+      _tabController.index = savedDomain.index;
+      changed = true;
+    }
+    if (!_statusFilterChosen &&
+        hasSavedStatus &&
+        savedStatus != _statusFilter) {
+      _statusFilter = savedStatus;
+      changed = true;
+    }
+    if (!_sortChosen && savedSort != null && savedSort != _sort) {
+      _sort = savedSort;
+      changed = true;
+    }
+    if (!_viewModeChosen &&
+        savedViewMode != null &&
+        savedViewMode != _viewMode) {
+      _viewMode = savedViewMode;
+      changed = true;
+    }
+    if (changed) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _saveStringPref(String key, String? value) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (value == null) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, value);
+    }
   }
 
   @override
@@ -167,7 +235,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     _slideDirection = next == LibrarySource.remote ? 1 : -1;
                     _source = next;
                   });
-                  _saveSource(next);
+                  _saveStringPref(_sourcePrefKey, next.name);
                 },
               ),
             ),
@@ -202,10 +270,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       return;
                     }
                     HapticFeedback.selectionClick();
+                    _domainChosen = true;
                     setState(() {
                       _slideDirection = index > _domain.index ? 1 : -1;
                       _domain = next;
                     });
+                    _saveStringPref(_domainPrefKey, next.name);
                   },
                 ),
               ),
@@ -242,7 +312,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                           return;
                         }
                         HapticFeedback.selectionClick();
+                        _statusFilterChosen = true;
                         setState(() => _statusFilter = status);
+                        _saveStringPref(_statusFilterPrefKey, status?.name);
                       },
                     );
                   },
@@ -260,7 +332,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         tooltip: '',
                         onSelected: (LibrarySort sort) {
                           HapticFeedback.selectionClick();
+                          _sortChosen = true;
                           setState(() => _sort = sort);
+                          _saveStringPref(_sortPrefKey, sort.name);
                         },
                         itemBuilder: (BuildContext context) => [
                           for (final LibrarySort sort in LibrarySort.values)
@@ -307,7 +381,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       selected: _viewMode,
                       onChanged: (LibraryViewMode mode) {
                         HapticFeedback.selectionClick();
+                        _viewModeChosen = true;
                         setState(() => _viewMode = mode);
+                        _saveStringPref(_viewModePrefKey, mode.name);
                       },
                     ),
                   ],

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suhama/catalogs/catalog_registry.dart';
 import 'package:suhama/core/enums.dart';
@@ -419,4 +420,61 @@ void main() {
     expect(find.text('Paused'), findsNothing);
     expect(find.text('Rewatching'), findsNothing);
   });
+
+  testWidgets(
+    'library persists source, category, filter, sort, and view mode',
+    (WidgetTester tester) async {
+      _setPhoneSize(tester);
+      SharedPreferences.setMockInitialValues({
+        'library_source': 'local',
+        'library_domain': 'manga',
+        'library_status_filter': 'inProgress',
+        'library_sort': 'titleAsc',
+        'library_view_mode': 'list',
+      });
+      final _MemoryLibraryStorage storage = _MemoryLibraryStorage();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            libraryStorageProvider.overrideWith((ref) async => storage),
+          ],
+          child: _app(
+            Scaffold(
+              body: LibraryScreen(
+                onOpenHistory: () {},
+                onOpenExtensions: () {},
+                onOpenSettings: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final TabBar tabBar = tester.widget<TabBar>(find.byType(TabBar));
+      expect(tabBar.controller!.index, MediaDomain.manga.index);
+      expect(find.text('Title A-Z'), findsOneWidget);
+      final ChoiceChip readingChip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Reading'),
+      );
+      expect(readingChip.selected, isTrue);
+
+      await tester.tap(find.text('Novels'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Title A-Z'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rating high to low').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.grid_view_rounded));
+      await tester.pumpAndSettle();
+
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('library_domain'), 'novels');
+      expect(prefs.containsKey('library_status_filter'), isFalse);
+      expect(prefs.getString('library_sort'), 'ratingHigh');
+      expect(prefs.getString('library_view_mode'), 'grid');
+    },
+  );
 }
