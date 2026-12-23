@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
@@ -244,11 +245,50 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     setState(() => _savingImage = true);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     try {
+      final MangaUpscaleModel upscaleModel = settings.upscaleModel;
+      Map<int, Uint8List>? upscaledBytes;
+      if (upscaleModel.isEnabled) {
+        final Map<int, String> paths = {};
+        bool allReady = true;
+        for (final int pageIndex in spread.pageIndices) {
+          final String? path =
+              _upscaledPaths[_upscaleStateKey(pages[pageIndex], upscaleModel)];
+          if (path == null) {
+            allReady = false;
+            break;
+          }
+          paths[pageIndex] = path;
+        }
+        if (allReady) {
+          final Map<int, Uint8List> loaded = {};
+          for (final MapEntry<int, String> entry in paths.entries) {
+            try {
+              final File file = File(entry.value);
+              if (!await file.exists()) {
+                allReady = false;
+                break;
+              }
+              loaded[entry.key] = await file.readAsBytes();
+            } catch (_) {
+              allReady = false;
+              break;
+            }
+          }
+          if (allReady) {
+            upscaledBytes = loaded;
+          }
+        }
+      }
       await saveSpreadToGallery(
         pages: pages,
         spread: spread,
         isRtl: settings.direction == ReaderDirection.rtl,
         title: widget.title,
+        pageBytesLoader: upscaledBytes == null
+            ? null
+            : (MangaPageSource page, int pageIndex) async {
+                return upscaledBytes![pageIndex];
+              },
       );
       if (!mounted) {
         return;

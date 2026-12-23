@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -9,6 +11,23 @@ import 'package:suhama/players/image/image_gallery_saver.dart';
 import 'package:suhama/players/image/image_page_model.dart';
 import 'package:suhama/players/image/image_reader_screen.dart';
 import 'package:suhama/players/image/image_reader_settings.dart';
+import 'package:suhama/players/image/manga_upscaler.dart';
+
+class _FakeUpscalerService extends MangaUpscalerService {
+  _FakeUpscalerService(this.outputPath, {Future<String?>? pending})
+    : _pending = pending;
+
+  final String? outputPath;
+  final Future<String?>? _pending;
+
+  @override
+  Future<String?> upscalePage({
+    required MangaPageSource page,
+    required MangaUpscaleModel model,
+  }) {
+    return _pending ?? Future<String?>.value(outputPath);
+  }
+}
 
 Future<Uint8List> _solidPng(int width, int height, Color color) async {
   final ui.PictureRecorder recorder = ui.PictureRecorder();
@@ -147,6 +166,178 @@ void main() {
     expect(find.text('Saved to gallery'), findsOneWidget);
   });
 
+  testWidgets(
+    'save button saves upscaled page bytes when page is already upscaled',
+    (WidgetTester tester) async {
+      final Uint8List redPage = (await tester.runAsync(
+        () => _solidPng(40, 60, const Color.fromARGB(255, 220, 20, 20)),
+      ))!;
+      final Uint8List bluePage = (await tester.runAsync(
+        () => _solidPng(40, 60, const Color.fromARGB(255, 20, 20, 220)),
+      ))!;
+      final Directory temp = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('suhama_image_save_test_'),
+      ))!;
+      addTearDown(() async {
+        if (await temp.exists()) {
+          await temp.delete(recursive: true);
+        }
+      });
+      final File upscaled = File('${temp.path}/upscaled.png');
+      await tester.runAsync(() => upscaled.writeAsBytes(bluePage, flush: true));
+      SharedPreferences.setMockInitialValues({
+        'image_reader_upscale_model': MangaUpscaleModel.upconv7Fast.name,
+      });
+      Uint8List? savedBytes;
+      String? savedFileName;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('me.suhama/gallery'), (
+            MethodCall call,
+          ) async {
+            final Map<Object?, Object?> args =
+                call.arguments as Map<Object?, Object?>;
+            savedBytes = args['bytes'] as Uint8List;
+            savedFileName = args['fileName'] as String;
+            return true;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('me.suhama/gallery'),
+              null,
+            );
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            mangaUpscalerServiceProvider.overrideWithValue(
+              _FakeUpscalerService(upscaled.path),
+            ),
+            mangaUpscalerStorageProvider.overrideWith(
+              (ref) async => const MangaUpscalerStorageInfo(),
+            ),
+          ],
+          child: MaterialApp(
+            home: ImageReaderScreen(
+              title: 'Test Manga',
+              chapterLabel: 'Chapter 1',
+              sources: [
+                ReaderChapterSource(
+                  label: 'Chapter 1',
+                  pages: [MangaPageSource.memory(id: 'p1', bytes: redPage)],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final Finder upscaledImage = find.byKey(
+        const ValueKey('p1_upconv7Fast_upscaled'),
+      );
+      for (int i = 0; i < 20 && upscaledImage.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(upscaledImage, findsOneWidget);
+
+      await tester.tap(find.byTooltip('Save image'));
+      await tester.pump();
+      for (int i = 0; i < 20 && savedBytes == null; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+
+      expect(savedBytes, equals(bluePage));
+      expect(savedFileName, 'suhama_test_manga_p1.png');
+      expect(find.text('Saved to gallery'), findsOneWidget);
+    },
+  );
+
+  testWidgets('save button saves original page when upscale is still pending', (
+    WidgetTester tester,
+  ) async {
+    final Uint8List redPage = (await tester.runAsync(
+      () => _solidPng(40, 60, const Color.fromARGB(255, 220, 20, 20)),
+    ))!;
+    SharedPreferences.setMockInitialValues({
+      'image_reader_upscale_model': MangaUpscaleModel.upconv7Fast.name,
+    });
+    final Completer<String?> pending = Completer<String?>();
+    addTearDown(() {
+      if (!pending.isCompleted) {
+        pending.complete(null);
+      }
+    });
+    Uint8List? savedBytes;
+    String? savedFileName;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('me.suhama/gallery'), (
+          MethodCall call,
+        ) async {
+          final Map<Object?, Object?> args =
+              call.arguments as Map<Object?, Object?>;
+          savedBytes = args['bytes'] as Uint8List;
+          savedFileName = args['fileName'] as String;
+          return true;
+        });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('me.suhama/gallery'),
+            null,
+          );
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          mangaUpscalerServiceProvider.overrideWithValue(
+            _FakeUpscalerService(null, pending: pending.future),
+          ),
+          mangaUpscalerStorageProvider.overrideWith(
+            (ref) async => const MangaUpscalerStorageInfo(),
+          ),
+        ],
+        child: MaterialApp(
+          home: ImageReaderScreen(
+            title: 'Test Manga',
+            chapterLabel: 'Chapter 1',
+            sources: [
+              ReaderChapterSource(
+                label: 'Chapter 1',
+                pages: [MangaPageSource.memory(id: 'p1', bytes: redPage)],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Upscaling'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Save image'));
+    await tester.pump();
+    for (int i = 0; i < 20 && savedBytes == null; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+
+    expect(savedBytes, equals(redPage));
+    expect(savedFileName, 'suhama_test_manga_p1.png');
+    expect(find.text('Saved to gallery'), findsOneWidget);
+    pending.complete(null);
+    await tester.pump();
+  });
+
   test(
     'saveRemoteImageToGallery detects format and writes to gallery',
     () async {
@@ -179,6 +370,50 @@ void main() {
       expect(savedMime, 'image/png');
     },
   );
+
+  test('saveSpreadToGallery stitches provided upscaled page bytes', () async {
+    final Uint8List original = await _solidPng(
+      40,
+      60,
+      const Color.fromARGB(255, 255, 0, 0),
+    );
+    final Uint8List upscaledLeft = await _solidPng(
+      40,
+      60,
+      const Color.fromARGB(255, 0, 255, 0),
+    );
+    final Uint8List upscaledRight = await _solidPng(
+      40,
+      60,
+      const Color.fromARGB(255, 0, 0, 255),
+    );
+    Uint8List? savedBytes;
+    String? savedName;
+    await saveSpreadToGallery(
+      pages: [
+        MangaPageSource.memory(id: 'p1', bytes: original),
+        MangaPageSource.memory(id: 'p2', bytes: original),
+      ],
+      spread: const ReaderSpread([0, 1]),
+      isRtl: false,
+      title: 'My Manga',
+      pageBytesLoader: (MangaPageSource page, int pageIndex) async {
+        return page.id == 'p1' ? upscaledLeft : upscaledRight;
+      },
+      writeToGallery:
+          ({
+            required Uint8List bytes,
+            required String fileName,
+            required String mimeType,
+          }) async {
+            savedBytes = bytes;
+            savedName = fileName;
+          },
+    );
+    expect(savedName, 'suhama_my_manga_p1-2.png');
+    expect(await _samplePixel(savedBytes!, 10, 10), (r: 0, g: 255, b: 0));
+    expect(await _samplePixel(savedBytes!, 60, 10), (r: 0, g: 0, b: 255));
+  });
 
   test('saveSpreadToGallery stitches double pages in reading order', () async {
     final Uint8List page1 = await _solidPng(

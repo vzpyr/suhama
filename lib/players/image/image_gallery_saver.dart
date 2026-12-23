@@ -18,6 +18,11 @@ typedef GalleryWriteCallback = Future<void> Function({
 
 typedef GalleryImageDownloader = Future<Uint8List> Function(String url);
 
+typedef MangaPageBytesLoader = Future<Uint8List?> Function(
+  MangaPageSource page,
+  int pageIndex,
+);
+
 Future<void> _defaultWriteToGallery({
   required Uint8List bytes,
   required String fileName,
@@ -77,17 +82,29 @@ Future<void> saveSpreadToGallery({
   required bool isRtl,
   required String title,
   GalleryWriteCallback? writeToGallery,
+  MangaPageBytesLoader? pageBytesLoader,
 }) async {
   if (spread.pageIndices.isEmpty) {
     throw const AppNetworkException('No page open');
   }
+  Future<Uint8List> loadPage(int pageIndex) async {
+    final MangaPageSource page = pages[pageIndex];
+    if (pageBytesLoader != null) {
+      final Uint8List? overrideBytes = await pageBytesLoader(page, pageIndex);
+      if (overrideBytes != null && overrideBytes.isNotEmpty) {
+        return overrideBytes;
+      }
+    }
+    return _loadPageBytes(page);
+  }
+
   final GalleryWriteCallback writer = writeToGallery ?? _defaultWriteToGallery;
   final String slug = _sanitizeFileName(title);
 
   if (!spread.isDouble) {
     final int pageIndex = spread.pageIndices.first;
     final MangaPageSource page = pages[pageIndex];
-    final Uint8List bytes = await _loadPageBytes(page);
+    final Uint8List bytes = await loadPage(pageIndex);
     final ({String extension, String mimeType}) format = _detectImageFormat(
       bytes,
       page.uri,
@@ -103,8 +120,8 @@ Future<void> saveSpreadToGallery({
   final int leftIndex = isRtl ? spread.pageIndices[1] : spread.pageIndices[0];
   final int rightIndex = isRtl ? spread.pageIndices[0] : spread.pageIndices[1];
   final List<Uint8List> loaded = await Future.wait([
-    _loadPageBytes(pages[leftIndex]),
-    _loadPageBytes(pages[rightIndex]),
+    loadPage(leftIndex),
+    loadPage(rightIndex),
   ]);
   final Uint8List stitched = await stitchImagesSideBySide(loaded[0], loaded[1]);
   final int firstNumber = math.min(leftIndex, rightIndex) + 1;
