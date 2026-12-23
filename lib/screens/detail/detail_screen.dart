@@ -446,7 +446,7 @@ Future<void> _showBannerSheet(BuildContext context, MediaSummary summary) {
     title: summary.title,
     suffix: hasBanner ? 'banner' : 'cover',
     aspectRatio: hasBanner ? 16 / 9 : 0.68,
-    fit: hasBanner ? BoxFit.contain : BoxFit.cover,
+    fit: BoxFit.cover,
   );
 }
 
