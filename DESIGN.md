@@ -82,6 +82,7 @@ Only `SuhamaMotion` durations and curves are legal for UI animation.
 | `nav` | 280 ms | bottom navigation indicator movement |
 | `slide` | 320 ms | page/tab slide changes |
 | `loader` | 1100 ms | looping expressive loaders |
+| `blush` | 3000 ms | logo blush reaction: quick fade in, long hold, fade out |
 
 Curves:
 - `enter` = `Curves.easeOutCubic` for entrances, movement, focus, expansion
@@ -130,7 +131,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 
 ### Chrome and navigation
 - User-facing copy always calls installed JavaScript modules `Extensions`; `Source` is reserved for selectable playback streams and reader chapter choices.
-- All five tab screens use `SuhamaTabHeader` (`lib/widgets/suhama_tab_header.dart`): a floating/snapping `SliverAppBar` with a `SuhamaLogoPill` brand mark at left (the kanji glyph at 72×32 using `onSurface` with no pill background) and the `History`, `Extensions`, and `Settings` icon buttons at right. Tapping the brand mark plays a brief `SuhamaMotion.loader` blush overlay using `SuhamaLogoColors.blush` with a fade in, hold, and fade out and no ink splash. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
+- All five tab screens use `SuhamaTabHeader` (`lib/widgets/suhama_tab_header.dart`): a floating/snapping `SliverAppBar` with a `SuhamaLogoPill` brand mark at left (the kanji glyph at 72×32 using `onSurface` with no pill background) and the `History`, `Extensions`, and `Settings` icon buttons at right. Tapping the brand mark plays a `SuhamaMotion.blush` blush overlay using `SuhamaLogoColors.blush` with a quick fade in, long hold, and fade out and no ink splash. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
 - Shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
 - Selected indicator: `SuhamaSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `SuhamaMotion.nav` + `enter`.
 - Tab icon swaps with `AnimatedSwitcher` using `label` + `enter`/`exit`.

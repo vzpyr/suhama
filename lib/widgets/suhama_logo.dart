@@ -56,7 +56,7 @@ class _SuhamaLogoPillState extends State<SuhamaLogoPill>
     super.initState();
     _blushController = AnimationController(
       vsync: this,
-      duration: SuhamaMotion.loader,
+      duration: SuhamaMotion.blush,
     );
     _blush = TweenSequence<double>([
       TweenSequenceItem<double>(
@@ -64,15 +64,15 @@ class _SuhamaLogoPillState extends State<SuhamaLogoPill>
           begin: 0,
           end: 1,
         ).chain(CurveTween(curve: SuhamaMotion.enter)),
-        weight: 12,
+        weight: 6,
       ),
-      TweenSequenceItem<double>(tween: ConstantTween<double>(1), weight: 68),
+      TweenSequenceItem<double>(tween: ConstantTween<double>(1), weight: 82),
       TweenSequenceItem<double>(
         tween: Tween<double>(
           begin: 1,
           end: 0,
         ).chain(CurveTween(curve: SuhamaMotion.exit)),
-        weight: 20,
+        weight: 12,
       ),
     ]).animate(_blushController);
   }
@@ -149,39 +149,40 @@ class _SuhamaLogoPainter extends CustomPainter {
     canvas.drawPath(_right, paint);
     if (blush > 0) {
       final double intensity = blush.clamp(0.0, 1.0).toDouble();
-      final Paint glow = Paint()
-        ..color = SuhamaLogoColors.blush.withValues(alpha: 0.84 * intensity)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.8);
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: const Offset(41.5, 61.5),
-          width: 19,
-          height: 7.5,
-        ),
-        glow,
-      );
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: const Offset(67.5, 61.5),
-          width: 19,
-          height: 7.5,
-        ),
-        glow,
-      );
-      final Paint stroke = Paint()
+      final Paint halo = Paint()
+        ..color = SuhamaLogoColors.blush.withValues(alpha: 0.62 * intensity)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.8);
+      final Paint core = Paint()
+        ..color = SuhamaLogoColors.blush.withValues(alpha: 0.92 * intensity)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0);
+      for (final double centerX in const [41.5, 67.5]) {
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(centerX, 61.8), width: 24, height: 11),
+          halo,
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(centerX, 61.8),
+            width: 17,
+            height: 6.8,
+          ),
+          core,
+        );
+      }
+      final Paint slash = Paint()
         ..color = SuhamaLogoColors.blush.withValues(alpha: intensity)
-        ..strokeWidth = 1.45
+        ..strokeWidth = 1.5
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
-      for (final (Offset start, Offset end) in const [
-        (Offset(37.2, 63.4), Offset(39.0, 59.8)),
-        (Offset(41.5, 64.3), Offset(43.3, 60.7)),
-        (Offset(45.8, 63.4), Offset(47.6, 59.8)),
-        (Offset(62.8, 63.4), Offset(64.6, 59.8)),
-        (Offset(67.1, 64.3), Offset(68.9, 60.7)),
-        (Offset(71.4, 63.4), Offset(73.2, 59.8)),
-      ]) {
-        canvas.drawLine(start, end, stroke);
+      for (final double centerX in const [41.5, 67.5]) {
+        for (final double offset in const [-4.2, 0.0, 4.2]) {
+          final double startX = centerX + offset - 1.0;
+          canvas.drawLine(
+            Offset(startX, 63.7),
+            Offset(startX + 2.0, 59.9),
+            slash,
+          );
+        }
       }
     }
     canvas.restore();

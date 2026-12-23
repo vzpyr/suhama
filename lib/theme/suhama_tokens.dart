@@ -73,6 +73,7 @@ abstract final class SuhamaMotion {
   static const Duration nav = Duration(milliseconds: 280);
   static const Duration slide = Duration(milliseconds: 320);
   static const Duration loader = Duration(milliseconds: 1100);
+  static const Duration blush = Duration(milliseconds: 3000);
   static const Duration story = Duration(seconds: 6);
   static const Curve enter = Curves.easeOutCubic;
   static const Curve exit = Curves.easeInCubic;

@@ -81,6 +81,12 @@ void main() {
     expect(blushingPainter.shouldRepaint(initialPainter), isTrue);
 
     await tester.pump(SuhamaMotion.loader);
+    final CustomPainter heldPainter = tester
+        .widget<CustomPaint>(logoPaintFinder)
+        .painter!;
+    expect(heldPainter.shouldRepaint(blushingPainter), isFalse);
+
+    await tester.pump(SuhamaMotion.blush);
     final CustomPainter settledPainter = tester
         .widget<CustomPaint>(logoPaintFinder)
         .painter!;
