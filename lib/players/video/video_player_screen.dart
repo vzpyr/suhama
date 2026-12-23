@@ -469,7 +469,11 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     DragStartDetails details,
     double width,
   ) async {
-    if (_isLocked || _activePanel != _ActivePanel.none) return;
+    if (_isLocked ||
+        _activePanel != _ActivePanel.none ||
+        !ref.read(playerSettingsProvider).volumeBrightnessGestures) {
+      return;
+    }
     final bool isLeft = details.localPosition.dx < width / 2;
     _gestureKind = isLeft
         ? _VerticalGestureKind.brightness
@@ -494,7 +498,11 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     double height,
   ) async {
     final _VerticalGestureKind? kind = _gestureKind;
-    if (kind == null || _isLocked) return;
+    if (kind == null ||
+        _isLocked ||
+        !ref.read(playerSettingsProvider).volumeBrightnessGestures) {
+      return;
+    }
     _gestureAccumulatedDy -= details.delta.dy;
     final double deltaFraction = _gestureAccumulatedDy / (height * 0.7);
     final double next = (_gestureStartValue + deltaFraction).clamp(0.0, 1.0);
@@ -629,11 +637,19 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   onDoubleTap: () {},
                   onDoubleTapDown: (details) =>
                       _handleDoubleTap(details, constraints.maxWidth),
-                  onVerticalDragStart: (details) =>
-                      _onVerticalDragStart(details, constraints.maxWidth),
-                  onVerticalDragUpdate: (details) =>
-                      _onVerticalDragUpdate(details, constraints.maxHeight),
-                  onVerticalDragEnd: _onVerticalDragEnd,
+                  onVerticalDragStart: settings.volumeBrightnessGestures
+                      ? (details) =>
+                            _onVerticalDragStart(details, constraints.maxWidth)
+                      : null,
+                  onVerticalDragUpdate: settings.volumeBrightnessGestures
+                      ? (details) => _onVerticalDragUpdate(
+                          details,
+                          constraints.maxHeight,
+                        )
+                      : null,
+                  onVerticalDragEnd: settings.volumeBrightnessGestures
+                      ? _onVerticalDragEnd
+                      : null,
                 ),
                 if (_isBuffering && _errorMessage == null)
                   const IgnorePointer(
@@ -1059,6 +1075,18 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           ref
               .read(playerSettingsProvider.notifier)
               .setDoubleTapSeekSeconds(seconds);
+        },
+        onVolumeBrightnessGesturesChanged: (enabled) {
+          if (!enabled && (_gestureKind != null || _showGestureHud)) {
+            _gestureHudTimer?.cancel();
+            setState(() {
+              _gestureKind = null;
+              _showGestureHud = false;
+            });
+          }
+          ref
+              .read(playerSettingsProvider.notifier)
+              .setVolumeBrightnessGestures(enabled);
         },
         onClose: close,
       ),

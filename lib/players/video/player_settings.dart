@@ -80,6 +80,7 @@ class PlayerSettings {
     this.subtitleBottomOffset = 28.0,
     this.subtitleColor = SubtitleColorPreset.white,
     this.doubleTapSeekSeconds = 10,
+    this.volumeBrightnessGestures = false,
   });
 
   final PlayerFitMode fitMode;
@@ -89,6 +90,7 @@ class PlayerSettings {
   final double subtitleBottomOffset;
   final SubtitleColorPreset subtitleColor;
   final int doubleTapSeekSeconds;
+  final bool volumeBrightnessGestures;
 
   PlayerSettings copyWith({
     PlayerFitMode? fitMode,
@@ -98,6 +100,7 @@ class PlayerSettings {
     double? subtitleBottomOffset,
     SubtitleColorPreset? subtitleColor,
     int? doubleTapSeekSeconds,
+    bool? volumeBrightnessGestures,
   }) {
     return PlayerSettings(
       fitMode: fitMode ?? this.fitMode,
@@ -107,6 +110,8 @@ class PlayerSettings {
       subtitleBottomOffset: subtitleBottomOffset ?? this.subtitleBottomOffset,
       subtitleColor: subtitleColor ?? this.subtitleColor,
       doubleTapSeekSeconds: doubleTapSeekSeconds ?? this.doubleTapSeekSeconds,
+      volumeBrightnessGestures:
+          volumeBrightnessGestures ?? this.volumeBrightnessGestures,
     );
   }
 }
@@ -119,15 +124,23 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
   static const String _keySubOffset = 'player_sub_offset';
   static const String _keySubColor = 'player_sub_color';
   static const String _keySeekSeconds = 'player_seek_seconds';
+  static const String _keyVolumeBrightnessGestures =
+      'player_volume_brightness_gestures';
+
+  int _mutationVersion = 0;
 
   @override
   PlayerSettings build() {
-    Future.microtask(_load);
+    final int versionAtBuild = _mutationVersion;
+    Future.microtask(() => _load(versionAtBuild));
     return const PlayerSettings();
   }
 
-  Future<void> _load() async {
+  Future<void> _load(int versionAtBuild) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (_mutationVersion != versionAtBuild) {
+      return;
+    }
     state = PlayerSettings(
       fitMode: PlayerFitMode.fromName(prefs.getString(_keyFitMode)),
       playbackSpeed: prefs.getDouble(_keySpeed) ?? 1.0,
@@ -138,49 +151,65 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
         prefs.getString(_keySubColor),
       ),
       doubleTapSeekSeconds: prefs.getInt(_keySeekSeconds) ?? 10,
+      volumeBrightnessGestures:
+          prefs.getBool(_keyVolumeBrightnessGestures) ?? false,
     );
   }
 
   Future<void> setFitMode(PlayerFitMode mode) async {
+    _mutationVersion += 1;
     state = state.copyWith(fitMode: mode);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyFitMode, mode.name);
   }
 
   Future<void> setPlaybackSpeed(double speed) async {
+    _mutationVersion += 1;
     state = state.copyWith(playbackSpeed: speed);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_keySpeed, speed);
   }
 
   Future<void> setAnime4k(Anime4kPreset preset) async {
+    _mutationVersion += 1;
     state = state.copyWith(anime4k: preset);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAnime4k, preset.name);
   }
 
   Future<void> setSubtitleScale(double scale) async {
+    _mutationVersion += 1;
     state = state.copyWith(subtitleScale: scale);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_keySubScale, scale);
   }
 
   Future<void> setSubtitleBottomOffset(double offset) async {
+    _mutationVersion += 1;
     state = state.copyWith(subtitleBottomOffset: offset);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_keySubOffset, offset);
   }
 
   Future<void> setSubtitleColor(SubtitleColorPreset color) async {
+    _mutationVersion += 1;
     state = state.copyWith(subtitleColor: color);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keySubColor, color.name);
   }
 
   Future<void> setDoubleTapSeekSeconds(int seconds) async {
+    _mutationVersion += 1;
     state = state.copyWith(doubleTapSeekSeconds: seconds);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keySeekSeconds, seconds);
+  }
+
+  Future<void> setVolumeBrightnessGestures(bool enabled) async {
+    _mutationVersion += 1;
+    state = state.copyWith(volumeBrightnessGestures: enabled);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyVolumeBrightnessGestures, enabled);
   }
 }
 

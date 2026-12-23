@@ -95,6 +95,7 @@ class PlayerSettingsPanel extends StatelessWidget {
     required this.onSpeedChanged,
     required this.onAnime4kChanged,
     required this.onDoubleTapSeekChanged,
+    required this.onVolumeBrightnessGesturesChanged,
     required this.onClose,
   });
 
@@ -103,6 +104,7 @@ class PlayerSettingsPanel extends StatelessWidget {
   final ValueChanged<double> onSpeedChanged;
   final ValueChanged<Anime4kPreset> onAnime4kChanged;
   final ValueChanged<int> onDoubleTapSeekChanged;
+  final ValueChanged<bool> onVolumeBrightnessGesturesChanged;
   final VoidCallback onClose;
 
   @override
@@ -200,7 +202,17 @@ class PlayerSettingsPanel extends StatelessWidget {
               onDoubleTapSeekChanged(snapped);
             },
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Volume and brightness gestures'),
+            subtitle: const Text(
+              'Swipe vertically on the left or right side to adjust',
+            ),
+            value: settings.volumeBrightnessGestures,
+            onChanged: onVolumeBrightnessGesturesChanged,
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               Text(
