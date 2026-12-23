@@ -19,6 +19,7 @@ class MediaCarousel extends StatelessWidget {
     this.headerPadding = const EdgeInsets.fromLTRB(16, 22, 12, 10),
     this.contentPadding = const EdgeInsets.symmetric(horizontal: 16),
     this.scoreTextBuilder,
+    this.badgeTextBuilder,
   });
 
   final String title;
@@ -34,6 +35,7 @@ class MediaCarousel extends StatelessWidget {
   final EdgeInsetsGeometry headerPadding;
   final EdgeInsetsGeometry contentPadding;
   final String? Function(MediaSummary item)? scoreTextBuilder;
+  final String? Function(MediaSummary item)? badgeTextBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +97,7 @@ class MediaCarousel extends StatelessWidget {
                 rank: showRanks ? index + 1 : null,
                 enableHero: enableHero && heroFlags[index],
                 scoreText: scoreTextBuilder?.call(item),
+                badgeText: badgeTextBuilder?.call(item),
                 onTap: () => onItemTap(item),
               );
             },

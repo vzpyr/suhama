@@ -940,6 +940,7 @@ void main() {
 
     expect(find.text('Remote Show'), findsOneWidget);
     expect(find.text('9/10'), findsOneWidget);
+    expect(find.text('3/12 ep'), findsOneWidget);
     await tester.tap(find.byTooltip('List view'));
     await tester.pumpAndSettle();
     expect(find.text('9/10'), findsOneWidget);

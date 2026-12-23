@@ -18,6 +18,7 @@ class MediaCard extends StatefulWidget {
     this.rank,
     this.enableHero = true,
     this.scoreText,
+    this.badgeText,
   });
 
   final MediaSummary item;
@@ -28,6 +29,7 @@ class MediaCard extends StatefulWidget {
   final int? rank;
   final bool enableHero;
   final String? scoreText;
+  final String? badgeText;
 
   @override
   State<MediaCard> createState() => _MediaCardState();
@@ -78,7 +80,7 @@ class _MediaCardState extends State<MediaCard> {
     final String resolvedScoreText =
         widget.scoreText ?? AppFormatters.scoreOutOfTen(widget.item.score);
     final String subtitle = _subtitleText();
-    final String bottomBadge = _bottomBadgeText();
+    final String bottomBadge = widget.badgeText ?? _bottomBadgeText();
     final bool hasRank = widget.showRank && widget.rank != null;
 
     final Widget imageWidget = MediaImage(

@@ -171,6 +171,7 @@ void main() {
       expect(find.text('Planned anime'), findsOneWidget);
       expect(find.text('Saved show'), findsNothing);
       expect(find.text('8/10'), findsOneWidget);
+      expect(find.text('12 ep'), findsOneWidget);
       expect(find.text('8.7'), findsNothing);
 
       await tester.tap(find.byTooltip('List view'));

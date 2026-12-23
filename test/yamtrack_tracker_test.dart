@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -11,7 +12,10 @@ import 'package:suhama/core/enums.dart';
 import 'package:suhama/core/models.dart';
 import 'package:suhama/core/network.dart';
 import 'package:suhama/library/library_models.dart';
+import 'package:suhama/library/library_providers.dart';
 import 'package:suhama/library/library_queries.dart';
+import 'package:suhama/library/library_storage.dart';
+import 'package:suhama/screens/library/library_screen.dart';
 import 'package:suhama/screens/settings/trackers_screen.dart';
 import 'package:suhama/theme/app_theme.dart';
 import 'package:suhama/theme/suhama_tokens.dart';
@@ -60,6 +64,16 @@ class _MemoryAniListStore implements AniListTokenStore {
 
   @override
   Future<void> deleteToken() async => token = null;
+}
+
+class _MemoryLibraryStorage extends LibraryStorage {
+  _MemoryLibraryStorage() : super(Directory('unused'));
+
+  @override
+  Future<List<LibraryEntry>> load() async => const [];
+
+  @override
+  Future<void> write(List<LibraryEntry> entries) async {}
 }
 
 class _EmptySimklStore implements SimklTokenStore {
@@ -751,6 +765,88 @@ void main() {
         expect(find.text('Track on Yamtrack'), findsOneWidget);
       },
     );
+
+    testWidgets('library shows yamtrack progress on cards and list', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final Dio dio = _mockDio((RequestOptions options) async {
+        if (options.path.endsWith('/api/v1/info/')) {
+          return _jsonResponse({'version': '0.24.0'});
+        }
+        if (options.path.endsWith('/api/v1/media/tv/')) {
+          return _jsonResponse({
+            'pagination': {'total': 1, 'limit': 200, 'offset': 0, 'next': null},
+            'results': [
+              {
+                'status': 1,
+                'score': 9.0,
+                'progress': 12,
+                'item': {
+                  'media_type': 'tv',
+                  'source': 'tmdb',
+                  'media_id': '1396',
+                  'title': 'Breaking Bad',
+                },
+              },
+            ],
+          });
+        }
+        return _jsonResponse({
+          'pagination': {'total': 0, 'limit': 200, 'offset': 0, 'next': null},
+          'results': [],
+        });
+      });
+      void noop() {}
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            libraryStorageProvider.overrideWith(
+              (ref) async => _MemoryLibraryStorage(),
+            ),
+            anilistTokenStoreProvider.overrideWithValue(_MemoryAniListStore()),
+            simklTokenStoreProvider.overrideWithValue(_EmptySimklStore()),
+            yamtrackTokenStoreProvider.overrideWithValue(
+              _MemoryYamtrackStore(testCreds),
+            ),
+            dioProvider.overrideWithValue(dio),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.build(
+              ColorScheme.fromSeed(seedColor: SuhamaPaletteSwatch.purple.color),
+            ),
+            home: Scaffold(
+              body: LibraryScreen(
+                onOpenHistory: noop,
+                onOpenExtensions: noop,
+                onOpenSettings: noop,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('TV and movies'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yamtrack'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Breaking Bad'), findsOneWidget);
+      expect(find.text('9/10'), findsOneWidget);
+      expect(find.text('12 ep'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('List view'));
+      await tester.pumpAndSettle();
+      expect(find.text('Breaking Bad'), findsOneWidget);
+      expect(find.text('9/10'), findsOneWidget);
+      expect(find.text('12 ep'), findsOneWidget);
+    });
 
     testWidgets(
       'TrackerEntrySheetHost auto-selects Yamtrack when only Yamtrack has an entry',

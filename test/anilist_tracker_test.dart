@@ -1080,6 +1080,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Remote Anime'), findsOneWidget);
     expect(find.text('85/100'), findsOneWidget);
+    expect(find.text('12/24 ep'), findsOneWidget);
 
     await tester.tap(find.byTooltip('List view'));
     await tester.pumpAndSettle();

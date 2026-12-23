@@ -897,6 +897,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         return MediaCard(
           item: item.summary,
           scoreText: scoreFormat.formatScoreBadge(item.entry.score),
+          badgeText: _aniListProgressLabel(item),
           width: cardWidth,
           aspectRatio: aspectRatio,
           enableHero: false,
@@ -940,6 +941,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         '${item.summary.domain.name}|${item.summary.id}': scoreFormat
             .formatScoreBadge(item.entry.score),
     };
+    final Map<String, String> progressLabels = {
+      for (final AniListCollectionItem item in items)
+        '${item.summary.domain.name}|${item.summary.id}': _aniListProgressLabel(
+          item,
+        ),
+    };
     return Column(
       children: [
         for (final MapEntry<LibraryTrackingStatus, List<AniListCollectionItem>>
@@ -954,6 +961,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             enableHero: false,
             scoreTextBuilder: (MediaSummary summary) {
               return scoreLabels['${summary.domain.name}|${summary.id}'] ?? '';
+            },
+            badgeTextBuilder: (MediaSummary summary) {
+              return progressLabels['${summary.domain.name}|${summary.id}'] ??
+                  '';
             },
             onItemTap: _openSummary,
           ),
@@ -1095,6 +1106,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           scoreText: AppFormatters.ratingOutOfTen(
             item.entry.rating?.toDouble(),
           ),
+          badgeText: _simklProgressLabel(item),
           width: cardWidth,
           aspectRatio: aspectRatio,
           enableHero: false,
@@ -1149,6 +1161,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               return AppFormatters.ratingOutOfTen(
                 byKey[keyForSummary(summary)]?.entry.rating?.toDouble(),
               );
+            },
+            badgeTextBuilder: (MediaSummary summary) {
+              final SimklCollectionItem? item = byKey[keyForSummary(summary)];
+              return item == null ? '' : _simklProgressLabel(item);
             },
             onItemTap: (MediaSummary summary) {
               final SimklCollectionItem? item = byKey[keyForSummary(summary)];
@@ -1285,6 +1301,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         return MediaCard(
           item: item.toMediaSummary(),
           scoreText: AppFormatters.ratingOutOfTen(item.score),
+          badgeText: _yamtrackProgressLabel(item),
           width: cardWidth,
           aspectRatio: aspectRatio,
           enableHero: false,
@@ -1346,6 +1363,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 byKey[keyForSummary(summary)]?.score,
               );
             },
+            badgeTextBuilder: (MediaSummary summary) {
+              final YamtrackMediaEntry? item = byKey[keyForSummary(summary)];
+              return item == null ? '' : _yamtrackProgressLabel(item);
+            },
             onItemTap: (MediaSummary summary) {
               final YamtrackMediaEntry? matched = byKey[keyForSummary(summary)];
               if (matched != null) {
@@ -1401,6 +1422,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           scoreText: AppFormatters.ratingOutOfTen(
             entry.tracking.rating?.toDouble(),
           ),
+          badgeText: _libraryProgressLabel(entry),
           width: cardWidth,
           aspectRatio: aspectRatio,
           enableHero: false,
@@ -1457,6 +1479,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               return AppFormatters.ratingOutOfTen(
                 entryForSummary(summary)?.tracking.rating?.toDouble(),
               );
+            },
+            badgeTextBuilder: (MediaSummary summary) {
+              final LibraryEntry? entry = entryForSummary(summary);
+              return entry == null ? '' : _libraryProgressLabel(entry);
             },
             onItemTap: (MediaSummary summary) {
               final LibraryEntry? entry = entryForSummary(summary);
@@ -1666,7 +1692,7 @@ class _RemoteListTile extends StatelessWidget {
     ];
     final bool isVideo = summary.domain.medium == MediaMedium.video;
     final String scoreLabel = scoreFormat.formatScoreBadge(entry.score);
-    final int? totalProgress = item.totalProgress;
+    final String progressLabel = _aniListProgressLabel(item);
     final List<Widget> chips = [
       _LibraryChip(
         label: entry.status.labelFor(summary.domain),
@@ -1680,11 +1706,9 @@ class _RemoteListTile extends StatelessWidget {
           background: scheme.primaryContainer,
           foreground: scheme.onPrimaryContainer,
         ),
-      if (entry.progress > 0)
+      if (progressLabel.isNotEmpty)
         _LibraryChip(
-          label: totalProgress != null && totalProgress > 0
-              ? '${entry.progress}/$totalProgress ${isVideo ? 'ep' : 'ch'}'
-              : '${entry.progress} ${isVideo ? 'ep' : 'ch'}',
+          label: progressLabel,
           background: scheme.surfaceContainerHigh,
           foreground: scheme.onSurface,
         ),
@@ -1783,11 +1807,10 @@ class _SimklRemoteListTile extends StatelessWidget {
       if (summary.format != null && summary.format!.trim().isNotEmpty)
         AppFormatters.humanizeEnum(summary.format!),
     ];
-    final int watched = entry.watchedEpisodeCount;
-    final int? total = item.totalEpisodes;
     final String scoreLabel = AppFormatters.ratingOutOfTen(
       entry.rating?.toDouble(),
     );
+    final String progressLabel = _simklProgressLabel(item);
     final List<Widget> chips = [
       _LibraryChip(
         label: entry.status.label,
@@ -1801,11 +1824,9 @@ class _SimklRemoteListTile extends StatelessWidget {
           background: scheme.primaryContainer,
           foreground: scheme.onPrimaryContainer,
         ),
-      if (!entry.isMovie && watched > 0)
+      if (progressLabel.isNotEmpty)
         _LibraryChip(
-          label: total != null && total > 0
-              ? '$watched/$total ep'
-              : '$watched ep',
+          label: progressLabel,
           background: scheme.surfaceContainerHigh,
           foreground: scheme.onSurface,
         ),
@@ -1895,8 +1916,8 @@ class _YamtrackRemoteListTile extends StatelessWidget {
         AppFormatters.humanizeEnum(summary.format!),
       AppFormatters.humanizeEnum(item.source),
     ];
-    final bool isVideo = item.mediaType == 'anime' || item.mediaType == 'tv';
     final String scoreLabel = AppFormatters.ratingOutOfTen(item.score);
+    final String progressLabel = _yamtrackProgressLabel(item);
     final List<Widget> chips = [
       _LibraryChip(
         label: item.status.label,
@@ -1910,9 +1931,9 @@ class _YamtrackRemoteListTile extends StatelessWidget {
           background: scheme.primaryContainer,
           foreground: scheme.onPrimaryContainer,
         ),
-      if (!item.isMovie && item.progress > 0)
+      if (progressLabel.isNotEmpty)
         _LibraryChip(
-          label: '${item.progress} ${isVideo ? 'ep' : 'ch'}',
+          label: progressLabel,
           background: scheme.surfaceContainerHigh,
           foreground: scheme.onSurface,
         ),
@@ -2080,10 +2101,10 @@ class _LibraryListTile extends StatelessWidget {
       if (entry.format != null && entry.format!.trim().isNotEmpty)
         AppFormatters.humanizeEnum(entry.format!),
     ];
-    final bool isVideo = entry.domain.medium == MediaMedium.video;
     final String scoreLabel = AppFormatters.ratingOutOfTen(
       entry.tracking.rating?.toDouble(),
     );
+    final String progressLabel = _libraryProgressLabel(entry);
     final List<Widget> chips = [
       _LibraryChip(
         label: entry.tracking.status.labelFor(entry.domain),
@@ -2097,9 +2118,9 @@ class _LibraryListTile extends StatelessWidget {
           background: scheme.primaryContainer,
           foreground: scheme.onPrimaryContainer,
         ),
-      if (entry.showProgress && entry.tracking.progress > 0)
+      if (progressLabel.isNotEmpty)
         _LibraryChip(
-          label: '${entry.tracking.progress} ${isVideo ? 'ep' : 'ch'}',
+          label: progressLabel,
           background: scheme.surfaceContainerHigh,
           foreground: scheme.onSurface,
         ),
@@ -2213,4 +2234,49 @@ class _LibraryChip extends StatelessWidget {
       ),
     );
   }
+}
+
+String _aniListProgressLabel(AniListCollectionItem item) {
+  final AniListMediaListEntry entry = item.entry;
+  if (entry.progress <= 0) {
+    return '';
+  }
+  final bool isVideo = item.summary.domain.medium == MediaMedium.video;
+  final int? total = item.totalProgress;
+  final String unit = isVideo ? 'ep' : 'ch';
+  return total != null && total > 0
+      ? '${entry.progress}/$total $unit'
+      : '${entry.progress} $unit';
+}
+
+String _simklProgressLabel(SimklCollectionItem item) {
+  final SimklMediaListEntry entry = item.entry;
+  if (entry.isMovie) {
+    return '';
+  }
+  final int watched = entry.watchedEpisodeCount;
+  if (watched <= 0) {
+    return '';
+  }
+  final int? total = item.totalEpisodes;
+  return total != null && total > 0 ? '$watched/$total ep' : '$watched ep';
+}
+
+String _yamtrackProgressLabel(YamtrackMediaEntry item) {
+  if (item.isMovie || item.progress <= 0) {
+    return '';
+  }
+  final bool isVideo = item.mediaType == 'anime' || item.mediaType == 'tv';
+  final String unit = isVideo ? 'ep' : 'ch';
+  return item.maxProgress != null && item.maxProgress! > 0
+      ? '${item.progress}/${item.maxProgress} $unit'
+      : '${item.progress} $unit';
+}
+
+String _libraryProgressLabel(LibraryEntry entry) {
+  if (!entry.showProgress || entry.tracking.progress <= 0) {
+    return '';
+  }
+  final bool isVideo = entry.domain.medium == MediaMedium.video;
+  return '${entry.tracking.progress} ${isVideo ? 'ep' : 'ch'}';
 }
