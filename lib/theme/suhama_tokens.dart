@@ -95,6 +95,7 @@ abstract final class SuhamaColors {
 abstract final class SuhamaLogoColors {
   static const Color background = Color(0xFF121417);
   static const Color foreground = Color(0xFFFFFFFF);
+  static const Color blush = Color(0xFFFF6B8A);
 }
 
 enum SuhamaPaletteSwatch {

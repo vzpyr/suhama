@@ -26,7 +26,7 @@ Single sources of truth:
 Colors come only from:
 - `Theme.of(context).colorScheme` for all normal surfaces, content, containers, outlines, errors, and interactive states
 - `SuhamaColors` for app-level media/scrim chrome: `scrim`, `canvas`, `onMedia`, `rating`
-- `SuhamaLogoColors` for the app logo mark: `background`, `foreground`
+- `SuhamaLogoColors` for the app logo mark: `background`, `foreground`, `blush`
 - `SuhamaPaletteSwatch` for the circular palette color swatches (red, pink, purple, deep purple, indigo, blue, light blue, cyan, teal, green, light green, lime, yellow, amber, orange, deep orange, brown, grey, blue grey) used as palette seeds when dynamic color is off
 - `SuhamaPlayerColors` for video player panels and subtitles
 - `SuhamaReaderColors` for text reader and manga reader palettes
@@ -130,7 +130,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 
 ### Chrome and navigation
 - User-facing copy always calls installed JavaScript modules `Extensions`; `Source` is reserved for selectable playback streams and reader chapter choices.
-- All five tab screens use `SuhamaTabHeader` (`lib/widgets/suhama_tab_header.dart`): a floating/snapping `SliverAppBar` with a `SuhamaLogoPill` brand mark at left (the kanji foreground on a 72×32 pill using `surfaceContainerHigh` and `onSurface`) and the `History`, `Extensions`, and `Settings` icon buttons at right. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
+- All five tab screens use `SuhamaTabHeader` (`lib/widgets/suhama_tab_header.dart`): a floating/snapping `SliverAppBar` with a `SuhamaLogoPill` brand mark at left (the kanji glyph at 72×32 using `onSurface` with no pill background) and the `History`, `Extensions`, and `Settings` icon buttons at right. Tapping the brand mark plays a brief `SuhamaMotion.loader` blush overlay using `SuhamaLogoColors.blush` with a fade in, hold, and fade out and no ink splash. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
 - Shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
 - Selected indicator: `SuhamaSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `SuhamaMotion.nav` + `enter`.
 - Tab icon swaps with `AnimatedSwitcher` using `label` + `enter`/`exit`.

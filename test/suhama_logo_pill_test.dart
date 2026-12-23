@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:suhama/theme/suhama_tokens.dart';
 import 'package:suhama/widgets/suhama_logo.dart';
 
 void main() {
@@ -17,20 +18,72 @@ void main() {
           home: const Scaffold(body: Center(child: SuhamaLogoPill())),
         ),
       );
-      expect(
-        find.descendant(
-          of: find.byType(SuhamaLogoPill),
-          matching: find.byType(Material),
-        ),
-        findsNothing,
+      final Finder materialFinder = find.descendant(
+        of: find.byType(SuhamaLogoPill),
+        matching: find.byType(Material),
       );
+      expect(materialFinder, findsOneWidget);
+      expect(
+        tester.widget<Material>(materialFinder).type,
+        MaterialType.transparency,
+      );
+      final InkWell logoInk = tester.widget<InkWell>(
+        find.descendant(
+          of: find.byType(SuhamaLogoPill),
+          matching: find.byType(InkWell),
+        ),
+      );
+      expect(logoInk.splashFactory, NoSplash.splashFactory);
+      expect(logoInk.splashColor, Colors.transparent);
+      expect(logoInk.highlightColor, Colors.transparent);
       expect(
         find.descendant(
           of: find.byType(SuhamaLogoPill),
-          matching: find.byType(CustomPaint),
+          matching: find.byWidgetPredicate(
+            (Widget widget) => widget is CustomPaint && widget.painter != null,
+          ),
         ),
         findsOneWidget,
       );
     });
   }
+
+  testWidgets('tapping the header logo shows and fades the blush overlay', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: SuhamaPaletteSwatch.purple.color,
+          ),
+        ),
+        home: const Scaffold(body: Center(child: SuhamaLogoPill())),
+      ),
+    );
+    final Finder logoPaintFinder = find.descendant(
+      of: find.byType(SuhamaLogoPill),
+      matching: find.byWidgetPredicate(
+        (Widget widget) => widget is CustomPaint && widget.painter != null,
+      ),
+    );
+    final CustomPainter initialPainter = tester
+        .widget<CustomPaint>(logoPaintFinder)
+        .painter!;
+
+    await tester.tap(find.byType(SuhamaLogoPill));
+    await tester.pump();
+    await tester.pump(SuhamaMotion.medium);
+    final CustomPainter blushingPainter = tester
+        .widget<CustomPaint>(logoPaintFinder)
+        .painter!;
+    expect(blushingPainter.shouldRepaint(initialPainter), isTrue);
+
+    await tester.pump(SuhamaMotion.loader);
+    final CustomPainter settledPainter = tester
+        .widget<CustomPaint>(logoPaintFinder)
+        .painter!;
+    expect(settledPainter.shouldRepaint(initialPainter), isFalse);
+  });
 }

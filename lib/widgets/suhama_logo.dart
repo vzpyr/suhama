@@ -32,7 +32,7 @@ class SuhamaLogo extends StatelessWidget {
   }
 }
 
-class SuhamaLogoPill extends StatelessWidget {
+class SuhamaLogoPill extends StatefulWidget {
   const SuhamaLogoPill({
     super.key,
     this.width = SuhamaSizes.headerLogoWidth,
@@ -43,20 +43,88 @@ class SuhamaLogoPill extends StatelessWidget {
   final double height;
 
   @override
+  State<SuhamaLogoPill> createState() => _SuhamaLogoPillState();
+}
+
+class _SuhamaLogoPillState extends State<SuhamaLogoPill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _blushController;
+  late final Animation<double> _blush;
+
+  @override
+  void initState() {
+    super.initState();
+    _blushController = AnimationController(
+      vsync: this,
+      duration: SuhamaMotion.loader,
+    );
+    _blush = TweenSequence<double>([
+      TweenSequenceItem<double>(
+        tween: Tween<double>(
+          begin: 0,
+          end: 1,
+        ).chain(CurveTween(curve: SuhamaMotion.enter)),
+        weight: 18,
+      ),
+      TweenSequenceItem<double>(tween: ConstantTween<double>(1), weight: 42),
+      TweenSequenceItem<double>(
+        tween: Tween<double>(
+          begin: 1,
+          end: 0,
+        ).chain(CurveTween(curve: SuhamaMotion.exit)),
+        weight: 40,
+      ),
+    ]).animate(_blushController);
+  }
+
+  @override
+  void dispose() {
+    _blushController.dispose();
+    super.dispose();
+  }
+
+  void _blushOnTap() {
+    _blushController.forward(from: 0);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: width,
-      height: height,
-      child: CustomPaint(painter: _SuhamaLogoPainter(color: scheme.onSurface)),
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: SuhamaRadii.pill,
+        splashFactory: NoSplash.splashFactory,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        onTap: _blushOnTap,
+        child: AnimatedBuilder(
+          animation: _blush,
+          builder: (BuildContext context, Widget? child) {
+            return SizedBox(
+              width: widget.width,
+              height: widget.height,
+              child: CustomPaint(
+                painter: _SuhamaLogoPainter(
+                  color: scheme.onSurface,
+                  blush: _blush.value,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
 
 class _SuhamaLogoPainter extends CustomPainter {
-  const _SuhamaLogoPainter({required this.color});
+  const _SuhamaLogoPainter({required this.color, this.blush = 0});
 
   final Color color;
+  final double blush;
 
   static const String _leftPath =
       'M37.35 65.84 34.76 63.68Q35.66 62.7 36.29 61.65Q36.91 60.59 37.3 59.29Q37.69 57.98 37.86 56.24Q38.04 54.5 38.04 52.16V42.52H41.24V53.49Q41.24 56.41 40.82 58.66Q40.39 60.92 39.54 62.67Q38.69 64.41 37.35 65.84ZM31.86 65.66 29.13 64Q30 62.28 30.79 60.18Q31.58 58.09 32.13 55.99L34.94 57.09Q34.59 58.58 34.1 60.11Q33.6 61.64 33.03 63.06Q32.46 64.48 31.86 65.66ZM33.29 54.37Q32.29 53.37 31.15 52.37Q30.01 51.36 28.75 50.35L30.69 48.12Q31.96 49.09 33.11 50.08Q34.27 51.07 35.27 52.06ZM36.43 57.25 33.93 56.62Q34.48 54.54 34.88 52.41Q35.27 50.29 35.52 48.13L37.99 48.49Q37.77 50.88 37.37 53.08Q36.98 55.28 36.43 57.25ZM33.64 47.97Q32.74 47.06 31.69 46.14Q30.63 45.22 29.49 44.3L31.44 42.16Q32.59 43.05 33.65 43.96Q34.71 44.87 35.61 45.75ZM42.56 56.76Q42.31 55.61 41.96 54.21Q41.61 52.81 41.22 51.41Q40.83 50.01 40.46 48.88L42.7 48.04Q43.07 49.17 43.46 50.57Q43.85 51.97 44.2 53.37Q44.55 54.77 44.8 55.92ZM44.01 64.07V43.24H47.2V64.07ZM48.51 56.76Q48.26 55.61 47.91 54.21Q47.56 52.81 47.17 51.41Q46.78 50.01 46.41 48.88L48.65 48.04Q49.02 49.17 49.41 50.57Q49.8 51.97 50.15 53.37Q50.5 54.77 50.75 55.92ZM49.97 65.58V42.52H53.25V65.58Z';
@@ -79,10 +147,47 @@ class _SuhamaLogoPainter extends CustomPainter {
     canvas.translate(-54, -54);
     canvas.drawPath(_left, paint);
     canvas.drawPath(_right, paint);
+    if (blush > 0) {
+      final double intensity = blush.clamp(0.0, 1.0).toDouble();
+      final Paint glow = Paint()
+        ..color = SuhamaLogoColors.blush.withValues(alpha: 0.68 * intensity)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.1);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(41.5, 61.5),
+          width: 17,
+          height: 6.5,
+        ),
+        glow,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(67.5, 61.5),
+          width: 17,
+          height: 6.5,
+        ),
+        glow,
+      );
+      final Paint stroke = Paint()
+        ..color = SuhamaLogoColors.blush.withValues(alpha: 0.9 * intensity)
+        ..strokeWidth = 1.25
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      for (final (Offset start, Offset end) in const [
+        (Offset(37.2, 63.4), Offset(39.0, 59.8)),
+        (Offset(41.5, 64.3), Offset(43.3, 60.7)),
+        (Offset(45.8, 63.4), Offset(47.6, 59.8)),
+        (Offset(62.8, 63.4), Offset(64.6, 59.8)),
+        (Offset(67.1, 64.3), Offset(68.9, 60.7)),
+        (Offset(71.4, 63.4), Offset(73.2, 59.8)),
+      ]) {
+        canvas.drawLine(start, end, stroke);
+      }
+    }
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _SuhamaLogoPainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color || oldDelegate.blush != blush;
 }
