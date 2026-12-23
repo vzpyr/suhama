@@ -163,19 +163,6 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                 ),
               ),
               actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: IconButton(
-                    tooltip: entryTooltip,
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.surface.withValues(alpha: 0.72),
-                      foregroundColor: scheme.onSurface,
-                    ),
-                    icon: Icon(entryIcon, size: 20),
-                    onPressed: () =>
-                        _openEntrySheet(context, summary, detail, savedEntry),
-                  ),
-                ),
                 if (browserUrl != null)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -189,6 +176,19 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                       onPressed: () => _openUrl(context, browserUrl),
                     ),
                   ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: IconButton(
+                    tooltip: entryTooltip,
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.surface.withValues(alpha: 0.72),
+                      foregroundColor: scheme.onSurface,
+                    ),
+                    icon: Icon(entryIcon, size: 20),
+                    onPressed: () =>
+                        _openEntrySheet(context, summary, detail, savedEntry),
+                  ),
+                ),
               ],
               flexibleSpace: LayoutBuilder(
                 builder: (context, constraints) {

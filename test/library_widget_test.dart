@@ -363,6 +363,48 @@ void main() {
     },
   );
 
+  testWidgets('detail header keeps entry rightmost when browser exists', (
+    WidgetTester tester,
+  ) async {
+    _setPhoneSize(tester);
+    final _MemoryLibraryStorage storage = _MemoryLibraryStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryStorageProvider.overrideWith((ref) async => storage),
+          mediaDetailProvider.overrideWith(
+            (ref, args) async => const MediaDetail(
+              summary: _summary,
+              externalLinks: [
+                ExternalLinkInfo(
+                  label: 'AniList',
+                  url: 'https://anilist.co/anime/21',
+                ),
+              ],
+            ),
+          ),
+        ],
+        child: _app(const DetailScreen(summary: _summary)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final Finder entryButton = find.byTooltip('Add to library');
+    final Finder browserButton = find.byTooltip('Open in browser');
+    expect(
+      find.descendant(
+        of: entryButton,
+        matching: find.byIcon(Icons.fact_check_outlined),
+      ),
+      findsOneWidget,
+    );
+    expect(entryButton, findsOneWidget);
+    expect(browserButton, findsOneWidget);
+    expect(
+      tester.getCenter(browserButton).dx,
+      lessThan(tester.getCenter(entryButton).dx),
+    );
+  });
+
   testWidgets('tapping detail cover opens a cover sheet', (
     WidgetTester tester,
   ) async {
