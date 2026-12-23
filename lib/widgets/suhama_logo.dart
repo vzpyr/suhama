@@ -45,20 +45,10 @@ class SuhamaLogoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: SuhamaRadii.pill,
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: CustomPaint(
-          painter: _SuhamaLogoPainter(color: scheme.onSurface),
-        ),
-      ),
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(painter: _SuhamaLogoPainter(color: scheme.onSurface)),
     );
   }
 }

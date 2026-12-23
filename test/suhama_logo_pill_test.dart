@@ -4,7 +4,7 @@ import 'package:suhama/widgets/suhama_logo.dart';
 
 void main() {
   for (final Brightness brightness in Brightness.values) {
-    testWidgets('logo pill follows the ${brightness.name} theme colors', (
+    testWidgets('header logo renders the kanji glyph without a pill', (
       WidgetTester tester,
     ) async {
       final ColorScheme scheme = ColorScheme.fromSeed(
@@ -17,13 +17,20 @@ void main() {
           home: const Scaffold(body: Center(child: SuhamaLogoPill())),
         ),
       );
-      final Material material = tester.widget<Material>(
+      expect(
         find.descendant(
           of: find.byType(SuhamaLogoPill),
           matching: find.byType(Material),
         ),
+        findsNothing,
       );
-      expect(material.color, scheme.surfaceContainerHigh);
+      expect(
+        find.descendant(
+          of: find.byType(SuhamaLogoPill),
+          matching: find.byType(CustomPaint),
+        ),
+        findsOneWidget,
+      );
     });
   }
 }
