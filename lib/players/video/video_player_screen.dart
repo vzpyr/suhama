@@ -14,6 +14,7 @@ import '../../core/network.dart';
 import '../../core/network_settings.dart';
 import '../../widgets/expressive_loader.dart';
 import 'anime4k.dart';
+import 'aniskip_client.dart';
 import 'player_panels.dart';
 import 'player_settings.dart';
 import '../../theme/suhama_tokens.dart';
@@ -30,6 +31,8 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
     this.initialEpisodeIndex = 0,
     this.initialSourceIndex = 0,
     this.initialPosition,
+    this.isAnime = false,
+    this.malId,
     this.onProgressChanged,
   });
 
@@ -38,6 +41,8 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
   final int initialEpisodeIndex;
   final int initialSourceIndex;
   final Duration? initialPosition;
+  final bool isAnime;
+  final int? malId;
   final void Function(Duration position, Duration duration)? onProgressChanged;
 
   @override
@@ -61,9 +66,17 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   Timer? _hideTimer;
   Timer? _seekFeedbackTimer;
+  Timer? _skipNoticeTimer;
   Timer? _gestureHudTimer;
   Timer? _progressTimer;
   Duration? _pendingResumePosition;
+
+  SkipInterval? _introInterval;
+  int? _fetchedAniSkipEpisodeIndex;
+  int _aniSkipToken = 0;
+  final Set<int> _autoSkippedEpisodes = {};
+  bool _isAutoSkipping = false;
+  bool _showSkippedIntroNotice = false;
 
   int _seekFeedbackSeconds = 0;
   bool _seekFeedbackRight = true;
@@ -206,12 +219,16 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
             _errorMessage = null;
           }
         });
+        _maybeAutoSkipIntro(position);
       }),
     );
     _subscriptions.add(
       _player.stream.duration.listen((duration) {
         if (!mounted) return;
         setState(() => _duration = duration);
+        if (duration > Duration.zero) {
+          _maybeFetchAniSkip(duration);
+        }
       }),
     );
     _subscriptions.add(
@@ -322,9 +339,117 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
   }
 
+  Future<void> _maybeFetchAniSkip(Duration duration) async {
+    if (!widget.isAnime ||
+        widget.malId == null ||
+        !ref.read(playerSettingsProvider).aniSkipAutoSkip) {
+      return;
+    }
+    if (_fetchedAniSkipEpisodeIndex == _episodeIndex) {
+      return;
+    }
+    final int episodeIndex = _episodeIndex;
+    _fetchedAniSkipEpisodeIndex = episodeIndex;
+    final int token = ++_aniSkipToken;
+    final SkipInterval? interval = await fetchAniSkipIntro(
+      malId: widget.malId!,
+      episodeNumber: _currentEpisode.number,
+      episodeLength: duration,
+    );
+    if (!mounted || token != _aniSkipToken || episodeIndex != _episodeIndex) {
+      return;
+    }
+    setState(() {
+      _introInterval = interval;
+    });
+  }
+
+  Future<void> _maybeAutoSkipIntro(Duration position) async {
+    if (!widget.isAnime || _isAutoSkipping || _isSeeking) {
+      return;
+    }
+    final PlayerSettings settings = ref.read(playerSettingsProvider);
+    if (!settings.aniSkipAutoSkip) {
+      return;
+    }
+    final SkipInterval? interval = _introInterval;
+    if (interval == null) {
+      return;
+    }
+    if (settings.aniSkipOncePerSession &&
+        _autoSkippedEpisodes.contains(_episodeIndex)) {
+      return;
+    }
+    final double seconds = position.inMilliseconds / 1000.0;
+    if (!interval.contains(seconds)) {
+      return;
+    }
+    _isAutoSkipping = true;
+    _autoSkippedEpisodes.add(_episodeIndex);
+    final Duration target = _clampDuration(
+      Duration(milliseconds: (interval.endTime * 1000).round()),
+    );
+    try {
+      await _player.seek(target);
+      if (!mounted) {
+        return;
+      }
+      _pendingResumePosition = null;
+      _skipNoticeTimer?.cancel();
+      setState(() {
+        _position = target;
+        _showSkippedIntroNotice = true;
+      });
+      _emitProgress();
+      _skipNoticeTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted) {
+          setState(() => _showSkippedIntroNotice = false);
+        }
+      });
+    } finally {
+      _isAutoSkipping = false;
+    }
+  }
+
+  static const int _defaultIntroSkipSeconds = 85;
+
+  Future<void> _skipIntroOr85Seconds() async {
+    final SkipInterval? interval = _introInterval;
+    final double currentSeconds = _position.inMilliseconds / 1000.0;
+    final Duration target =
+        interval != null && interval.contains(currentSeconds)
+        ? _clampDuration(
+            Duration(milliseconds: (interval.endTime * 1000).round()),
+          )
+        : _clampDuration(
+            _position + const Duration(seconds: _defaultIntroSkipSeconds),
+          );
+    await _player.seek(target);
+    if (!mounted) {
+      return;
+    }
+    _pendingResumePosition = null;
+    if (interval != null && interval.contains(currentSeconds)) {
+      _autoSkippedEpisodes.add(_episodeIndex);
+    }
+    HapticFeedback.selectionClick();
+    setState(() => _position = target);
+    _emitProgress();
+    _scheduleAutoHide();
+  }
+
+  bool get _isInsideIntro {
+    final SkipInterval? interval = _introInterval;
+    if (interval == null) {
+      return false;
+    }
+    return interval.contains(_position.inMilliseconds / 1000.0);
+  }
+
   Future<void> _switchEpisode(int newIndex) async {
     if (newIndex < 0 || newIndex >= widget.episodes.length) return;
     _pendingResumePosition = null;
+    _aniSkipToken += 1;
     setState(() {
       _episodeIndex = newIndex;
       _sources = List<StreamOption>.from(_currentEpisode.sources);
@@ -332,6 +457,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _importedSubtitles.clear();
       _position = Duration.zero;
       _duration = Duration.zero;
+      _introInterval = null;
+      _fetchedAniSkipEpisodeIndex = null;
+      _showSkippedIntroNotice = false;
       _activePanel = _ActivePanel.none;
     });
     _emitProgress();
@@ -555,6 +683,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _emitProgress();
     _hideTimer?.cancel();
     _seekFeedbackTimer?.cancel();
+    _skipNoticeTimer?.cancel();
     _gestureHudTimer?.cancel();
     _progressTimer?.cancel();
     for (final StreamSubscription<dynamic> sub in _subscriptions) {
@@ -666,6 +795,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                       isRight: _seekFeedbackRight,
                     ),
                   ),
+                if (_showSkippedIntroNotice)
+                  const IgnorePointer(child: _SkippedIntroPill()),
                 if (_showGestureHud && _gestureKind != null)
                   IgnorePointer(
                     child: _VerticalGestureHud(
@@ -932,6 +1063,27 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (widget.isAnime)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: FilledButton.tonalIcon(
+                          onPressed: _skipIntroOr85Seconds,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: SuhamaColors.scrim.withValues(
+                              alpha: 0.72,
+                            ),
+                            foregroundColor: SuhamaColors.onMedia,
+                          ),
+                          icon: const Icon(
+                            Icons.fast_forward_rounded,
+                            size: 18,
+                          ),
+                          label: Text(_isInsideIntro ? 'Skip intro' : '+85 s'),
+                        ),
+                      ),
+                    ),
                   Row(
                     children: [
                       Text(
@@ -1088,10 +1240,73 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
               .read(playerSettingsProvider.notifier)
               .setVolumeBrightnessGestures(enabled);
         },
+        onAniSkipAutoSkipChanged: (enabled) async {
+          await ref
+              .read(playerSettingsProvider.notifier)
+              .setAniSkipAutoSkip(enabled);
+          if (!mounted) {
+            return;
+          }
+          if (!enabled) {
+            _aniSkipToken += 1;
+            setState(() {
+              _introInterval = null;
+              _fetchedAniSkipEpisodeIndex = null;
+            });
+            return;
+          }
+          if (_duration > Duration.zero) {
+            _maybeFetchAniSkip(_duration);
+          }
+        },
+        onAniSkipOncePerSessionChanged: (enabled) {
+          ref
+              .read(playerSettingsProvider.notifier)
+              .setAniSkipOncePerSession(enabled);
+        },
         onClose: close,
       ),
       _ActivePanel.none => const SizedBox.shrink(),
     };
+  }
+}
+
+class _SkippedIntroPill extends StatelessWidget {
+  const _SkippedIntroPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 64),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: SuhamaColors.canvas.withValues(alpha: 0.72),
+              borderRadius: SuhamaRadii.pill,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.fast_forward_rounded,
+                  color: SuhamaColors.onMedia,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Skipped intro',
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: SuhamaColors.onMedia),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

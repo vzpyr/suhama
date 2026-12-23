@@ -931,6 +931,8 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               builder: (_) => VideoPlayerScreen(
                 title: summary.title,
                 initialPosition: initialPosition,
+                isAnime: domain == MediaDomain.anime && !summary.isMovie,
+                malId: int.tryParse(widget.detail.externalIds['mal'] ?? ''),
                 onProgressChanged: (Duration position, Duration duration) {
                   final int positionMs = position.inMilliseconds;
                   if (positionMs < 1000) {

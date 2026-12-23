@@ -81,6 +81,8 @@ class PlayerSettings {
     this.subtitleColor = SubtitleColorPreset.white,
     this.doubleTapSeekSeconds = 10,
     this.volumeBrightnessGestures = false,
+    this.aniSkipAutoSkip = false,
+    this.aniSkipOncePerSession = true,
   });
 
   final PlayerFitMode fitMode;
@@ -91,6 +93,8 @@ class PlayerSettings {
   final SubtitleColorPreset subtitleColor;
   final int doubleTapSeekSeconds;
   final bool volumeBrightnessGestures;
+  final bool aniSkipAutoSkip;
+  final bool aniSkipOncePerSession;
 
   PlayerSettings copyWith({
     PlayerFitMode? fitMode,
@@ -101,6 +105,8 @@ class PlayerSettings {
     SubtitleColorPreset? subtitleColor,
     int? doubleTapSeekSeconds,
     bool? volumeBrightnessGestures,
+    bool? aniSkipAutoSkip,
+    bool? aniSkipOncePerSession,
   }) {
     return PlayerSettings(
       fitMode: fitMode ?? this.fitMode,
@@ -112,6 +118,9 @@ class PlayerSettings {
       doubleTapSeekSeconds: doubleTapSeekSeconds ?? this.doubleTapSeekSeconds,
       volumeBrightnessGestures:
           volumeBrightnessGestures ?? this.volumeBrightnessGestures,
+      aniSkipAutoSkip: aniSkipAutoSkip ?? this.aniSkipAutoSkip,
+      aniSkipOncePerSession:
+          aniSkipOncePerSession ?? this.aniSkipOncePerSession,
     );
   }
 }
@@ -126,6 +135,9 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
   static const String _keySeekSeconds = 'player_seek_seconds';
   static const String _keyVolumeBrightnessGestures =
       'player_volume_brightness_gestures';
+  static const String _keyAniSkipAutoSkip = 'player_aniskip_auto_skip';
+  static const String _keyAniSkipOncePerSession =
+      'player_aniskip_once_per_session';
 
   int _mutationVersion = 0;
 
@@ -153,6 +165,8 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
       doubleTapSeekSeconds: prefs.getInt(_keySeekSeconds) ?? 10,
       volumeBrightnessGestures:
           prefs.getBool(_keyVolumeBrightnessGestures) ?? false,
+      aniSkipAutoSkip: prefs.getBool(_keyAniSkipAutoSkip) ?? false,
+      aniSkipOncePerSession: prefs.getBool(_keyAniSkipOncePerSession) ?? true,
     );
   }
 
@@ -210,6 +224,20 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
     state = state.copyWith(volumeBrightnessGestures: enabled);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyVolumeBrightnessGestures, enabled);
+  }
+
+  Future<void> setAniSkipAutoSkip(bool enabled) async {
+    _mutationVersion += 1;
+    state = state.copyWith(aniSkipAutoSkip: enabled);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyAniSkipAutoSkip, enabled);
+  }
+
+  Future<void> setAniSkipOncePerSession(bool enabled) async {
+    _mutationVersion += 1;
+    state = state.copyWith(aniSkipOncePerSession: enabled);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyAniSkipOncePerSession, enabled);
   }
 }
 

@@ -96,6 +96,8 @@ class PlayerSettingsPanel extends StatelessWidget {
     required this.onAnime4kChanged,
     required this.onDoubleTapSeekChanged,
     required this.onVolumeBrightnessGesturesChanged,
+    required this.onAniSkipAutoSkipChanged,
+    required this.onAniSkipOncePerSessionChanged,
     required this.onClose,
   });
 
@@ -105,6 +107,8 @@ class PlayerSettingsPanel extends StatelessWidget {
   final ValueChanged<Anime4kPreset> onAnime4kChanged;
   final ValueChanged<int> onDoubleTapSeekChanged;
   final ValueChanged<bool> onVolumeBrightnessGesturesChanged;
+  final ValueChanged<bool> onAniSkipAutoSkipChanged;
+  final ValueChanged<bool> onAniSkipOncePerSessionChanged;
   final VoidCallback onClose;
 
   @override
@@ -211,6 +215,24 @@ class PlayerSettingsPanel extends StatelessWidget {
             ),
             value: settings.volumeBrightnessGestures,
             onChanged: onVolumeBrightnessGesturesChanged,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('AniSkip auto-skip'),
+            subtitle: const Text(
+              'Automatically skip anime intros using AniSkip',
+            ),
+            value: settings.aniSkipAutoSkip,
+            onChanged: onAniSkipAutoSkipChanged,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Skip once per session'),
+            subtitle: const Text('Do not auto-skip again if you seek back'),
+            value: settings.aniSkipOncePerSession,
+            onChanged: settings.aniSkipAutoSkip
+                ? onAniSkipOncePerSessionChanged
+                : null,
           ),
           const SizedBox(height: 14),
           Row(
