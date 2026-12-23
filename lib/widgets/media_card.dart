@@ -17,6 +17,7 @@ class MediaCard extends StatefulWidget {
     this.showRank = false,
     this.rank,
     this.enableHero = true,
+    this.scoreText,
   });
 
   final MediaSummary item;
@@ -26,6 +27,7 @@ class MediaCard extends StatefulWidget {
   final bool showRank;
   final int? rank;
   final bool enableHero;
+  final String? scoreText;
 
   @override
   State<MediaCard> createState() => _MediaCardState();
@@ -73,7 +75,8 @@ class _MediaCardState extends State<MediaCard> {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme textTheme = theme.textTheme;
-    final String scoreText = AppFormatters.scoreOutOfTen(widget.item.score);
+    final String resolvedScoreText =
+        widget.scoreText ?? AppFormatters.scoreOutOfTen(widget.item.score);
     final String subtitle = _subtitleText();
     final String bottomBadge = _bottomBadgeText();
     final bool hasRank = widget.showRank && widget.rank != null;
@@ -136,7 +139,7 @@ class _MediaCardState extends State<MediaCard> {
                 ),
               ),
             ),
-          if (scoreText.isNotEmpty)
+          if (resolvedScoreText.isNotEmpty)
             Positioned(
               top: 8,
               right: 8,
@@ -156,7 +159,7 @@ class _MediaCardState extends State<MediaCard> {
                     ),
                     const SizedBox(width: 2),
                     Text(
-                      scoreText,
+                      resolvedScoreText,
                       style: textTheme.labelSmall?.copyWith(
                         color: SuhamaColors.onMedia,
                         fontWeight: FontWeight.w700,

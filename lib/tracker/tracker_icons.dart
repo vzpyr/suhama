@@ -1,0 +1,130 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:path_drawing/path_drawing.dart';
+
+import '../theme/suhama_tokens.dart';
+
+class AniListIcon extends StatelessWidget {
+  const AniListIcon({super.key, this.size = SuhamaSizes.icon, this.color});
+
+  final double size;
+  final Color? color;
+
+  static final Path _path = parseSvgPathData(
+    'M24 17.53v2.421c0 .71-.391 1.101-1.1 1.101h-5l-.057-.165L11.84 3.736c.106-.502.46-.788 1.053-.788h2.422c.71 0 1.1.391 1.1 1.1v12.38H22.9c.71 0 1.1.392 1.1 1.101zM11.034 2.947l6.337 18.104h-4.918l-1.052-3.131H6.019l-1.077 3.131H0L6.361 2.948h4.673zm-.66 10.96-1.69-5.014-1.541 5.015h3.23z',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final IconThemeData theme = IconTheme.of(context);
+    return _SvgPathIcon(
+      path: _path,
+      viewBoxSize: 24,
+      size: size,
+      color: color ?? theme.color ?? Theme.of(context).colorScheme.onSurface,
+    );
+  }
+}
+
+class SimklIcon extends StatelessWidget {
+  const SimklIcon({super.key, this.size = SuhamaSizes.icon, this.color});
+
+  final double size;
+  final Color? color;
+
+  static final Path _path = parseSvgPathData(
+    'M3.84 0A3.832 3.832 0 0 0 0 3.84v16.32A3.832 3.832 0 0 0 3.84 24h16.32A3.832 3.832 0 0 0 24 20.16V3.84A3.832 3.832 0 0 0 20.16 0zm8.567 4.11c2.074 0 3.538.061 4.393.186 1.127.168 1.94.46 2.438.877.672.578 1.009 1.613 1.009 3.104 0 .161-.004.417-.01.768h-4.234c-.014-.358-.039-.607-.074-.746-.098-.41-.42-.64-.966-.692-.484-.043-1.66-.066-3.53-.066-1.85 0-2.946.056-3.289.165-.385.133-.578.474-.578 1.024 0 .528.203.851.61.969.343.095 1.887.187 4.633.275 2.487.073 4.073.165 4.76.275.693.11 1.244.275 1.654.495.41.22.737.532.983.936.37.595.557 1.552.557 2.873 0 1.475-.182 2.557-.546 3.247-.364.683-.96 1.149-1.785 1.398-.812.25-3.05.374-6.71.374-2.226 0-3.832-.062-4.82-.187-1.204-.147-2.068-.434-2.593-.86-.567-.456-.903-1.1-1.008-1.93a10.522 10.522 0 0 1-.085-1.434v-.789H7.44c-.007.74.136 1.216.43 1.428.154.102.33.167.525.203.196.037.54.063 1.03.077a166.2 166.2 0 0 0 2.405.022c1.862-.007 2.94-.018 3.234-.033.553-.044.917-.12 1.092-.23.245-.161.368-.52.368-1.077 0-.38-.078-.648-.231-.802-.211-.212-.712-.325-1.503-.34-.547 0-1.688-.044-3.425-.132-1.794-.088-2.956-.14-3.488-.154-1.387-.044-2.364-.212-2.932-.505-.728-.373-1.205-1.01-1.429-1.91-.126-.498-.189-1.15-.189-1.956 0-1.698.309-2.895.925-3.59.462-.527 1.163-.875 2.102-1.044.848-.146 2.865-.22 6.053-.22z',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final IconThemeData theme = IconTheme.of(context);
+    return _SvgPathIcon(
+      path: _path,
+      viewBoxSize: 24,
+      size: size,
+      color: color ?? theme.color ?? Theme.of(context).colorScheme.onSurface,
+    );
+  }
+}
+
+class YamtrackIcon extends StatelessWidget {
+  const YamtrackIcon({super.key, this.size = SuhamaSizes.icon, this.color});
+
+  final double size;
+  final Color? color;
+
+  static final Path _path = parseSvgPathData(
+    'm232.5.6c-1.6.2-6.8.9-11.5 1.5-24.8 3.2-53.5 12-76.8 23.4-27.7 13.5-47.5 27.7-69.3 49.4-40.9 41-66 91.6-73.4 148.4-2 15.5-2 47.4 0 63.7 7.2 57.9 32 108.7 73.4 150 32.1 32.1 69.3 54 111.6 65.8 26 7.3 46.8 9.7 77 8.9 38.1-1 69.5-8.5 103-24.6 43.9-21.2 81.1-54.4 107-95.6 19.2-30.5 32.9-69.5 37.1-106.1 2-16.7 1.4-50-1.1-66.4-8.3-54.7-33.2-104.6-71.5-143.1-6.9-6.9-16-15.3-20.3-18.8-28.1-22.6-64.4-40.9-98.7-49.6-21-5.4-32-6.7-58.5-7-13.7-.2-26.3-.1-28 .1m171.8 117.8c8.7 4.2 11.9 12.6 7.9 20.6-1.9 3.9-2.2 3.9-11.6 2-11-2.2-31.4 1.3-47.2 8-51.4 22-98.4 79.8-121.3 149.1-7.1 21.6-9.4 33.7-11 58-1.4 20.6-2.6 21.9-20.9 21.9-7.5 0-10.4.5-15.4 2.5-3.4 1.4-6.2 2.5-6.3 2.5s-1-1.8-2-3.9l-1.7-4 4.2-6.3c11.6-17.4 21.4-45.2 27.1-77.3 3-17 3.8-48.7 1.5-64.3-5-34.2-19.3-58.7-38.6-66.4-4.5-1.9-7.5-2.3-17-2.3-11 0-11.8.1-18.1 3.3-7.2 3.5-18 13.8-23.4 22.4-1.7 2.7-3.2 4.8-3.5 4.8s-2.4-1.8-4.5-4c-3.9-4-4-4.3-3.9-10.9 0-5.7.6-8 3.3-13.6 6.2-12.5 19.9-23.4 35-27.7 8.9-2.6 26.2-2.7 35.1-.4 32.8 8.8 55.4 45.1 62 99.6.6 5.2 1.3 9.6 1.5 9.8s2-2.8 3.9-6.7c4.6-9 9.1-16.2 17.9-28.1 30.7-41.7 69.9-74.7 102.6-86.4 17.1-6.1 34.6-7 44.4-2.2',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final IconThemeData theme = IconTheme.of(context);
+    return _SvgPathIcon(
+      path: _path,
+      viewBoxSize: 512,
+      size: size,
+      color: color ?? theme.color ?? Theme.of(context).colorScheme.onSurface,
+    );
+  }
+}
+
+class _SvgPathIcon extends StatelessWidget {
+  const _SvgPathIcon({
+    required this.path,
+    required this.viewBoxSize,
+    required this.size,
+    required this.color,
+  });
+
+  final Path path;
+  final double viewBoxSize;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _SvgPathPainter(
+          path: path,
+          viewBoxSize: viewBoxSize,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _SvgPathPainter extends CustomPainter {
+  const _SvgPathPainter({
+    required this.path,
+    required this.viewBoxSize,
+    required this.color,
+  });
+
+  final Path path;
+  final double viewBoxSize;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double scaleX = size.width / viewBoxSize;
+    final double scaleY = size.height / viewBoxSize;
+    final Paint paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    canvas.save();
+    canvas.scale(scaleX, scaleY);
+    canvas.drawPath(path, paint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _SvgPathPainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.path != path ||
+      oldDelegate.viewBoxSize != viewBoxSize;
+}

@@ -301,6 +301,7 @@ class SimklTrackerClient {
     Map<int, Set<int>>? episodes,
     DateTime? watchedAt,
     bool unknownDate = false,
+    Map<int, Map<int, DateTime?>>? episodeDates,
   }) async {
     final String? timestamp = unknownDate
         ? simklUnknownDateIso
@@ -323,6 +324,7 @@ class SimklTrackerClient {
     final List<Map<String, dynamic>> seasons = _buildSeasonsPayload(
       episodes ?? const {},
       watchedAt: timestamp,
+      episodeDates: episodeDates,
     );
     await _postJson(
       '${AppConfig.simklApiBase}/sync/history',
@@ -496,6 +498,7 @@ class SimklTrackerClient {
   List<Map<String, dynamic>> _buildSeasonsPayload(
     Map<int, Set<int>> episodes, {
     String? watchedAt,
+    Map<int, Map<int, DateTime?>>? episodeDates,
   }) {
     final List<int> sortedSeasons = episodes.keys.toList()..sort();
     final List<Map<String, dynamic>> seasons = [];
@@ -508,11 +511,32 @@ class SimklTrackerClient {
         'number': season,
         'episodes': [
           for (final int ep in sortedEps)
-            {'number': ep, 'watched_at': ?watchedAt},
+            {
+              'number': ep,
+              'watched_at': ?_watchedAtForEpisode(
+                season: season,
+                episode: ep,
+                fallback: watchedAt,
+                episodeDates: episodeDates,
+              ),
+            },
         ],
       });
     }
     return seasons;
+  }
+
+  String? _watchedAtForEpisode({
+    required int season,
+    required int episode,
+    required String? fallback,
+    Map<int, Map<int, DateTime?>>? episodeDates,
+  }) {
+    final DateTime? specific = episodeDates?[season]?[episode];
+    if (specific != null) {
+      return specific.toUtc().toIso8601String();
+    }
+    return fallback;
   }
 
   Map<int, Map<int, DateTime?>> _parseSeasons(Object? raw) {

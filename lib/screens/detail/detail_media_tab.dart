@@ -19,6 +19,8 @@ import '../../tracker/anilist_tracker_models.dart';
 import '../../tracker/anilist_tracker_providers.dart';
 import '../../tracker/simkl_tracker_models.dart';
 import '../../tracker/simkl_tracker_providers.dart';
+import '../../tracker/yamtrack_tracker_models.dart';
+import '../../tracker/yamtrack_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
@@ -218,6 +220,24 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               )
               .value
         : null;
+    final bool yamtrackConnected =
+        ref.watch(yamtrackAuthProvider).value?.isLoggedIn ?? false;
+    final YamtrackTarget? yamtrackTarget = yamtrackConnected
+        ? resolveYamtrackTarget(summary, detail: detail)
+        : null;
+    final YamtrackMediaEntry? yamtrackEntry = yamtrackTarget != null
+        ? ref.watch(yamtrackEntryProvider(yamtrackTarget)).value
+        : null;
+    final Map<int, Set<int>> yamtrackWatched =
+        yamtrackTarget != null && yamtrackTarget.isTv && yamtrackEntry != null
+        ? (ref
+                  .watch(
+                    yamtrackWatchedEpisodesProvider(yamtrackTarget.mediaId),
+                  )
+                  .value ??
+              const {})
+        : const {};
+    final PrimaryTracker primaryTracker = ref.watch(primaryTrackerProvider);
 
     final ExtensionRecord? selectedExtension = _selectedExtension;
     final bool hasSelectedExtension = selectedExtension != null;
@@ -275,6 +295,10 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
         anilistEntry != null && anilistEntry.progress > 0
         ? anilistEntry.progress
         : null;
+    final int? yamtrackProgress =
+        yamtrackEntry != null && !isSimklDomain && yamtrackEntry.progress > 0
+        ? yamtrackEntry.progress
+        : null;
     final _ContinueTarget? localTarget =
         summary.isMovie || localProgress == null
         ? null
@@ -284,7 +308,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
             progress: localProgress,
             hasMultipleSeasons: hasMultipleSeasons,
           );
-    final _ContinueTarget? trackerTarget = summary.isMovie
+    final _ContinueTarget? nativeTrackerTarget = summary.isMovie
         ? null
         : isSimklDomain
         ? (simklEntry != null && simklEntry.watchedEpisodeCount > 0
@@ -309,11 +333,39 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   hasMultipleSeasons: hasMultipleSeasons,
                 )
               : null);
+    final _ContinueTarget? yamtrackTrackerTarget = summary.isMovie
+        ? null
+        : isSimklDomain
+        ? (yamtrackWatched.isNotEmpty
+              ? _findEpisodeMapNextTarget(
+                  label: 'Yamtrack',
+                  entries: sortedEntries,
+                  watched: yamtrackWatched,
+                )
+              : null)
+        : (yamtrackProgress != null
+              ? _findLinearNextTarget(
+                  label: 'Yamtrack',
+                  entries: sortedEntries,
+                  progress: yamtrackProgress,
+                  hasMultipleSeasons: hasMultipleSeasons,
+                )
+              : null);
+    final _ContinueTarget? trackerTarget =
+        primaryTracker == PrimaryTracker.yamtrack
+        ? (yamtrackTrackerTarget ?? nativeTrackerTarget)
+        : (nativeTrackerTarget ?? yamtrackTrackerTarget);
     final bool movieWatched =
         summary.isMovie &&
         (savedEntry != null
             ? savedEntry.tracking.status == LibraryTrackingStatus.completed
-            : simklEntry?.status == SimklListStatus.completed);
+            : primaryTracker == PrimaryTracker.yamtrack
+            ? (yamtrackEntry?.status == YamtrackListStatus.completed ||
+                  (yamtrackEntry == null &&
+                      simklEntry?.status == SimklListStatus.completed))
+            : (simklEntry?.status == SimklListStatus.completed ||
+                  (simklEntry == null &&
+                      yamtrackEntry?.status == YamtrackListStatus.completed)));
     final Set<String> upNextKeys = {
       if (localTarget != null) localTarget.display.key,
       if (trackerTarget != null) trackerTarget.display.key,
@@ -380,6 +432,9 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               localProgress: localProgress,
               anilistProgress: anilistProgress,
               simklEntry: simklEntry,
+              yamtrackProgress: yamtrackProgress,
+              yamtrackWatched: yamtrackWatched,
+              primaryTracker: primaryTracker,
               savedProgress: savedProgress,
               isMovie: summary.isMovie,
               movieWatched: movieWatched,
@@ -410,6 +465,9 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
             localProgress: localProgress,
             anilistProgress: anilistProgress,
             simklEntry: simklEntry,
+            yamtrackProgress: yamtrackProgress,
+            yamtrackWatched: yamtrackWatched,
+            primaryTracker: primaryTracker,
             savedProgress: savedProgress,
             isMovie: summary.isMovie,
             movieWatched: movieWatched,
@@ -451,6 +509,9 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     required int? localProgress,
     required int? anilistProgress,
     required SimklMediaListEntry? simklEntry,
+    required int? yamtrackProgress,
+    required Map<int, Set<int>> yamtrackWatched,
+    required PrimaryTracker primaryTracker,
     required PlaybackProgress? savedProgress,
     required bool isMovie,
     required bool movieWatched,
@@ -584,6 +645,9 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   localProgress: localProgress,
                   anilistProgress: anilistProgress,
                   simklEntry: simklEntry,
+                  yamtrackProgress: yamtrackProgress,
+                  yamtrackWatched: yamtrackWatched,
+                  primaryTracker: primaryTracker,
                 ),
           isUpNext: upNextKeys.contains(orderedEntries[i].key),
           onTap: () => openTarget(orderedEntries[i]),
@@ -680,6 +744,23 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     return null;
   }
 
+  _ContinueTarget? _findEpisodeMapNextTarget({
+    required String label,
+    required List<_DisplayEntry> entries,
+    required Map<int, Set<int>> watched,
+  }) {
+    if (entries.isEmpty) {
+      return null;
+    }
+    for (final _DisplayEntry item in entries) {
+      final int season = item.episode.season ?? 1;
+      if (!(watched[season]?.contains(item.episode.number) ?? false)) {
+        return _ContinueTarget(label: label, display: item);
+      }
+    }
+    return null;
+  }
+
   bool _isEntryWatched(
     _DisplayEntry item, {
     required int entryIndex,
@@ -687,13 +768,19 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     required int? localProgress,
     required int? anilistProgress,
     required SimklMediaListEntry? simklEntry,
+    required int? yamtrackProgress,
+    required Map<int, Set<int>> yamtrackWatched,
+    required PrimaryTracker primaryTracker,
   }) {
     if (localProgress != null && localProgress > 0) {
       return hasMultipleSeasons
           ? entryIndex < localProgress
           : item.episode.number <= localProgress;
     }
-    if (simklEntry != null && simklEntry.watchedEpisodeCount > 0) {
+    bool? checkSimkl() {
+      if (simklEntry == null || simklEntry.watchedEpisodeCount <= 0) {
+        return null;
+      }
       if (simklEntry.watchedEpisodes.isNotEmpty) {
         return simklEntry.isEpisodeWatched(
           item.episode.season ?? 1,
@@ -704,12 +791,35 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           ? entryIndex < simklEntry.watchedEpisodeCount
           : item.episode.number <= simklEntry.watchedEpisodeCount;
     }
-    if (anilistProgress != null && anilistProgress > 0) {
+
+    bool? checkAniList() {
+      if (anilistProgress == null || anilistProgress <= 0) {
+        return null;
+      }
       return hasMultipleSeasons
           ? entryIndex < anilistProgress
           : item.episode.number <= anilistProgress;
     }
-    return false;
+
+    bool? checkYamtrack() {
+      if (yamtrackWatched.isNotEmpty) {
+        return yamtrackWatched[item.episode.season ?? 1]?.contains(
+              item.episode.number,
+            ) ??
+            false;
+      }
+      if (yamtrackProgress != null && yamtrackProgress > 0) {
+        return hasMultipleSeasons
+            ? entryIndex < yamtrackProgress
+            : item.episode.number <= yamtrackProgress;
+      }
+      return null;
+    }
+
+    if (primaryTracker == PrimaryTracker.yamtrack) {
+      return checkYamtrack() ?? checkSimkl() ?? checkAniList() ?? false;
+    }
+    return checkSimkl() ?? checkAniList() ?? checkYamtrack() ?? false;
   }
 
   EpisodeInfo _mergeCatalogEpisode(

@@ -170,6 +170,8 @@ void main() {
       expect(find.text('Watching anime'), findsOneWidget);
       expect(find.text('Planned anime'), findsOneWidget);
       expect(find.text('Saved show'), findsNothing);
+      expect(find.text('8/10'), findsOneWidget);
+      expect(find.text('8.7'), findsNothing);
 
       await tester.tap(find.byTooltip('List view'));
       await tester.pumpAndSettle();

@@ -24,6 +24,18 @@ abstract final class AppFormatters {
     return score.toStringAsFixed(1);
   }
 
+  static String ratingOutOfTen(double? rating) {
+    if (rating == null || rating <= 0) {
+      return '';
+    }
+    final double normalized = rating > 10 ? rating / 10 : rating;
+    final String fixed = normalized.toStringAsFixed(1);
+    final String trimmed = fixed.endsWith('.0')
+        ? fixed.substring(0, fixed.length - 2)
+        : fixed;
+    return '$trimmed/10';
+  }
+
   static String scorePercent(double? score) {
     if (score == null || score <= 0) {
       return '';

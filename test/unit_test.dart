@@ -18,6 +18,9 @@ void main() {
     test('formats scores out of ten and percent', () {
       expect(AppFormatters.scoreOutOfTen(84), '8.4');
       expect(AppFormatters.scoreOutOfTen(8.63), '8.6');
+      expect(AppFormatters.ratingOutOfTen(8), '8/10');
+      expect(AppFormatters.ratingOutOfTen(8.5), '8.5/10');
+      expect(AppFormatters.ratingOutOfTen(null), '');
       expect(AppFormatters.scorePercent(8.6), '86%');
       expect(AppFormatters.scorePercent(78), '78%');
       expect(AppFormatters.scoreOutOfTen(null), '');

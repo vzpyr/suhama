@@ -7,11 +7,22 @@ import '../core/formatters.dart';
 import '../core/html_text.dart';
 import '../core/models.dart';
 import '../core/network.dart';
+import '../tracker/simkl_tracker_client.dart';
+
+typedef SimklAuthorizedRunner = Future<T> Function<T>(
+  Future<T> Function(String accessToken) action,
+);
 
 class SimklCatalogProvider implements CatalogProvider {
-  SimklCatalogProvider(this._dio);
+  SimklCatalogProvider(
+    this._dio, {
+    this.isLoggedIn = false,
+    this.runAuthorized,
+  });
 
   final Dio _dio;
+  final bool isLoggedIn;
+  final SimklAuthorizedRunner? runAuthorized;
 
   final Map<String, MediaSummary> _cachedCatalog = {};
   final Map<String, List<String>> _cachedAltTitles = {};
@@ -101,7 +112,18 @@ class SimklCatalogProvider implements CatalogProvider {
     int page = 1,
   }) async {
     final String trimmed = query.trim();
+    final SimklAuthorizedRunner? runner = runAuthorized;
+    if (trimmed.isNotEmpty && isLoggedIn && runner != null) {
+      return _searchRemote(trimmed, filter: filter, page: page, runner: runner);
+    }
 
+    return _searchCached(trimmed, filter: filter);
+  }
+
+  Future<SearchResponse> _searchCached(
+    String trimmed, {
+    required CatalogFilter filter,
+  }) async {
     if (_cachedCatalog.isEmpty) {
       await fetchHomeFeed(filter: CatalogFilter.all);
     }
@@ -135,8 +157,90 @@ class SimklCatalogProvider implements CatalogProvider {
 
     return SearchResponse(
       items: matches,
-      notice: 'Searching loaded trending items',
+      notice: 'Log in to Simkl in settings for full search',
     );
+  }
+
+  Future<SearchResponse> _searchRemote(
+    String query, {
+    required CatalogFilter filter,
+    required int page,
+    required SimklAuthorizedRunner runner,
+  }) async {
+    const int limit = 20;
+    try {
+      return await runner((String accessToken) async {
+        Future<List<MediaSummary>> fetchType(String type, bool isMovie) async {
+          final Response<dynamic> response;
+          try {
+            response = await _dio.get<dynamic>(
+              '${AppConfig.simklApiBase}/search/$type',
+              queryParameters: {
+                'q': query,
+                'limit': limit,
+                'page': page,
+                'extended': 'full',
+                'client_id': AppConfig.simklClientId,
+              },
+              options: Options(
+                headers: {
+                  'Accept': 'application/json',
+                  'Authorization': 'Bearer ${accessToken.trim()}',
+                  'simkl-api-key': AppConfig.simklClientId,
+                },
+              ),
+            );
+          } on DioException catch (error) {
+            if (error.response?.statusCode == 401) {
+              throw const SimklAuthException('Authentication required');
+            }
+            rethrow;
+          }
+          final dynamic data = response.data;
+          if (data is! List) {
+            return const [];
+          }
+          final List<MediaSummary> parsed = [];
+          for (final dynamic raw in data) {
+            final Map<String, dynamic>? outer = _asMap(raw);
+            if (outer == null) {
+              continue;
+            }
+            final Map<String, dynamic> map =
+                _asMap(outer[isMovie ? 'movie' : 'show']) ?? outer;
+            final MediaSummary? summary = _parseSummary(map, isMovie: isMovie);
+            if (summary != null) {
+              parsed.add(summary);
+            }
+          }
+          return parsed;
+        }
+
+        if (filter == CatalogFilter.series) {
+          final List<MediaSummary> items = await fetchType('tv', false);
+          return SearchResponse(items: items, hasMore: items.length >= limit);
+        }
+        if (filter == CatalogFilter.movies) {
+          final List<MediaSummary> items = await fetchType('movie', true);
+          return SearchResponse(items: items, hasMore: items.length >= limit);
+        }
+        final List<List<MediaSummary>> results = await Future.wait([
+          fetchType('tv', false),
+          fetchType('movie', true),
+        ]);
+        return SearchResponse(
+          items: _merge(results[0], results[1]),
+          hasMore: results[0].length >= limit || results[1].length >= limit,
+        );
+      });
+    } on SimklAuthException {
+      return _searchCached(query, filter: filter);
+    } on DioException catch (error) {
+      throw AppNetworkException(
+        'Could not search: ${describeDioError(error)}',
+        statusCode: error.response?.statusCode,
+      );
+    }
   }
 
   @override
@@ -257,11 +361,12 @@ class SimklCatalogProvider implements CatalogProvider {
         data['users_recommendations'] ?? data['similar'],
       );
 
-      final String? startDate = _parseDateString(
-        _cleanNullable(data['first_aired']) ??
-            _cleanNullable(data['released']) ??
-            _cleanNullable(data['release_date']),
-      );
+      final String? rawStartDate =
+          _cleanNullable(data['first_aired']) ??
+          _cleanNullable(data['released']) ??
+          _cleanNullable(data['release_date']);
+      final String? startDate = _parseDateString(rawStartDate);
+      final DateTime? startDateTime = _parseDateTimeString(rawStartDate);
       final String? endDate = _parseDateString(
         _cleanNullable(data['last_aired']),
       );
@@ -278,6 +383,7 @@ class SimklCatalogProvider implements CatalogProvider {
             : null,
         seasonLabel: yearRange ?? parsedSummary.year?.toString(),
         startDate: startDate,
+        startDateTime: startDateTime,
         endDate: endDate,
         runtimeMinutes: _parseRuntime(data['runtime']),
         episodeCount: _asInt(data['total_episodes']),
@@ -688,6 +794,26 @@ class SimklCatalogProvider implements CatalogProvider {
       return formatted.isEmpty ? null : formatted;
     }
     return raw;
+  }
+
+  DateTime? _parseDateTimeString(String? raw) {
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    final DateTime? iso = DateTime.tryParse(raw);
+    if (iso != null) {
+      return DateTime(iso.year, iso.month, iso.day);
+    }
+    final List<String> slashParts = raw.split('/');
+    if (slashParts.length == 3) {
+      final int? month = int.tryParse(slashParts[0]);
+      final int? day = int.tryParse(slashParts[1]);
+      final int? year = int.tryParse(slashParts[2]);
+      if (month != null && day != null && year != null) {
+        return DateTime(year, month, day);
+      }
+    }
+    return null;
   }
 
   int? _parseRuntime(dynamic raw) {

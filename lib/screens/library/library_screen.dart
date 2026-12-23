@@ -16,6 +16,10 @@ import '../../tracker/anilist_tracker_providers.dart';
 import '../../tracker/simkl_tracker_client.dart';
 import '../../tracker/simkl_tracker_models.dart';
 import '../../tracker/simkl_tracker_providers.dart';
+import '../../tracker/tracker_icons.dart';
+import '../../tracker/yamtrack_tracker_client.dart';
+import '../../tracker/yamtrack_tracker_models.dart';
+import '../../tracker/yamtrack_tracker_providers.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
@@ -61,11 +65,25 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   LibraryViewMode _viewMode = LibraryViewMode.grid;
   bool _viewModeChosen = false;
   int _slideDirection = 1;
+  bool _resolvingYamtrackItem = false;
 
   bool get _isMangaDomain =>
       _domain == MediaDomain.manga || _domain == MediaDomain.novels;
 
   bool get _isSimklDomain => _domain == MediaDomain.tv;
+
+  LibrarySource _effectiveSource({
+    required bool nativeConnected,
+    required bool yamtrackConnected,
+  }) {
+    if (_source == LibrarySource.native && nativeConnected) {
+      return LibrarySource.native;
+    }
+    if (_source == LibrarySource.yamtrack && yamtrackConnected) {
+      return LibrarySource.yamtrack;
+    }
+    return LibrarySource.local;
+  }
 
   @override
   void initState() {
@@ -172,31 +190,62 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final AsyncValue<List<LibraryEntry>> libraryAsync = ref.watch(
       libraryProvider,
     );
-    final bool isRemote = _source == LibrarySource.remote;
-    final bool isSimklRemote = isRemote && _isSimklDomain;
-    final bool isAniListRemote = isRemote && !_isSimklDomain;
-    final AsyncValue<AniListAuthState>? anilistAuthAsync = isAniListRemote
-        ? ref.watch(anilistAuthProvider)
-        : null;
+    final AsyncValue<AniListAuthState> anilistAuthAsync = ref.watch(
+      anilistAuthProvider,
+    );
     final AniListAuthState anilistAuth =
-        anilistAuthAsync?.value ?? AniListAuthState.loggedOut;
-    final AsyncValue<SimklAuthState>? simklAuthAsync = isSimklRemote
-        ? ref.watch(simklAuthProvider)
-        : null;
+        anilistAuthAsync.value ?? AniListAuthState.loggedOut;
+    final AsyncValue<SimklAuthState> simklAuthAsync = ref.watch(
+      simklAuthProvider,
+    );
     final SimklAuthState simklAuth =
-        simklAuthAsync?.value ?? SimklAuthState.loggedOut;
+        simklAuthAsync.value ?? SimklAuthState.loggedOut;
+    final AsyncValue<YamtrackAuthState> yamtrackAuthAsync = ref.watch(
+      yamtrackAuthProvider,
+    );
+    final YamtrackAuthState yamtrackAuth =
+        yamtrackAuthAsync.value ?? YamtrackAuthState.loggedOut;
+    final bool nativeConnected = _isSimklDomain
+        ? simklAuth.isLoggedIn
+        : anilistAuth.isLoggedIn;
+    final List<LibrarySource> availableSources = [
+      LibrarySource.local,
+      if (nativeConnected) LibrarySource.native,
+      if (yamtrackAuth.isLoggedIn) LibrarySource.yamtrack,
+    ];
+    final LibrarySource activeSource = _effectiveSource(
+      nativeConnected: nativeConnected,
+      yamtrackConnected: yamtrackAuth.isLoggedIn,
+    );
+    final bool isRemote = activeSource != LibrarySource.local;
+    final bool isYamtrackRemote = activeSource == LibrarySource.yamtrack;
+    final bool isSimklRemote =
+        activeSource == LibrarySource.native && _isSimklDomain;
+    final bool isAniListRemote =
+        activeSource == LibrarySource.native && !_isSimklDomain;
     final bool showAniListControls =
         isAniListRemote && anilistAuth.isLoggedIn && anilistAuth.viewer != null;
     final bool showSimklControls =
         isSimklRemote && simklAuth.isLoggedIn && simklAuth.viewer != null;
+    final bool showYamtrackControls =
+        isYamtrackRemote &&
+        yamtrackAuth.isLoggedIn &&
+        yamtrackAuth.credentials != null;
     final bool showControls =
-        !isRemote || showAniListControls || showSimklControls;
+        !isRemote ||
+        showAniListControls ||
+        showSimklControls ||
+        showYamtrackControls;
     final AsyncValue<List<AniListCollectionItem>>? anilistRemoteAsync =
         showAniListControls
         ? ref.watch(anilistCollectionProvider(_isMangaDomain))
         : null;
     final AsyncValue<List<SimklCollectionItem>>? simklRemoteAsync =
         showSimklControls ? ref.watch(simklCollectionProvider) : null;
+    final AsyncValue<List<YamtrackMediaEntry>>? yamtrackRemoteAsync =
+        showYamtrackControls
+        ? ref.watch(yamtrackCollectionProvider(_domain))
+        : null;
 
     return RefreshIndicator(
       color: scheme.primary,
@@ -217,32 +266,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SuhamaSpacing.lg,
-                SuhamaSpacing.xs,
-                SuhamaSpacing.lg,
-                SuhamaSpacing.sm,
+              padding: EdgeInsets.fromLTRB(
+                16,
+                4,
+                16,
+                availableSources.length > 1 ? 8 : 12,
               ),
-              child: _SourceSwitcher(
-                selected: _source,
-                onChanged: (LibrarySource next) {
-                  if (next == _source) {
-                    return;
-                  }
-                  HapticFeedback.selectionClick();
-                  _sourceChosen = true;
-                  setState(() {
-                    _slideDirection = next == LibrarySource.remote ? 1 : -1;
-                    _source = next;
-                  });
-                  _saveStringPref(_sourcePrefKey, next.name);
-                },
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Container(
                 height: 46,
                 padding: const EdgeInsets.all(4),
@@ -281,6 +310,38 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               ),
             ),
           ),
+          if (availableSources.length > 1)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SuhamaSpacing.lg,
+                  0,
+                  SuhamaSpacing.lg,
+                  SuhamaSpacing.md,
+                ),
+                child: _SourceSwitcher(
+                  domain: _domain,
+                  sources: availableSources,
+                  selected: activeSource,
+                  onChanged: (LibrarySource next) {
+                    if (next == activeSource) {
+                      return;
+                    }
+                    HapticFeedback.selectionClick();
+                    _sourceChosen = true;
+                    final int prevIndex = availableSources.indexOf(
+                      activeSource,
+                    );
+                    final int nextIndex = availableSources.indexOf(next);
+                    setState(() {
+                      _slideDirection = nextIndex >= prevIndex ? 1 : -1;
+                      _source = next;
+                    });
+                    _saveStringPref(_sourcePrefKey, next.name);
+                  },
+                ),
+              ),
+            ),
           if (showControls) ...[
             SliverToBoxAdapter(
               child: SizedBox(
@@ -414,18 +475,24 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               },
               child: KeyedSubtree(
                 key: ValueKey<String>(
-                  '${_source.name}|${_domain.name}|${_statusFilter?.name ?? 'all'}|${_sort.name}|${_viewMode.name}',
+                  '${activeSource.name}|${_domain.name}|${_statusFilter?.name ?? 'all'}|${_sort.name}|${_viewMode.name}',
                 ),
                 child: isRemote
-                    ? (isSimklRemote
+                    ? (isYamtrackRemote
+                          ? _buildYamtrackRemoteContent(
+                              context,
+                              yamtrackAuthAsync,
+                              yamtrackRemoteAsync,
+                            )
+                          : isSimklRemote
                           ? _buildSimklRemoteContent(
                               context,
-                              simklAuthAsync!,
+                              simklAuthAsync,
                               simklRemoteAsync,
                             )
                           : _buildRemoteContent(
                               context,
-                              anilistAuthAsync!,
+                              anilistAuthAsync,
                               anilistRemoteAsync,
                             ))
                     : _buildContent(context, libraryAsync),
@@ -439,10 +506,37 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   Future<void> _refresh() async {
-    if (_source == LibrarySource.local) {
+    final bool yamtrackConnected =
+        ref.read(yamtrackAuthProvider).value?.isLoggedIn ?? false;
+    final bool nativeConnected = _isSimklDomain
+        ? (ref.read(simklAuthProvider).value?.isLoggedIn ?? false)
+        : (ref.read(anilistAuthProvider).value?.isLoggedIn ?? false);
+    final LibrarySource activeSource = _effectiveSource(
+      nativeConnected: nativeConnected,
+      yamtrackConnected: yamtrackConnected,
+    );
+    if (activeSource == LibrarySource.local) {
       ref.invalidate(libraryProvider);
       try {
         await ref.read(libraryProvider.future);
+      } catch (error) {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not refresh: ${describeAppError(error)}'),
+          ),
+        );
+      }
+      return;
+    }
+    if (activeSource == LibrarySource.yamtrack) {
+      ref.invalidate(yamtrackCollectionProvider(_domain));
+      try {
+        await ref.read(yamtrackCollectionProvider(_domain).future);
+      } on YamtrackAuthException {
+        return;
       } catch (error) {
         if (!mounted) {
           return;
@@ -521,6 +615,83 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => DetailScreen(summary: summary)),
     );
+  }
+
+  Future<void> _openYamtrackItem(YamtrackMediaEntry entry) async {
+    if (entry.canOpenDirectly) {
+      _openSummary(entry.toMediaSummary());
+      return;
+    }
+    if (!entry.needsSimklLookup) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open title: unsupported source'),
+        ),
+      );
+      return;
+    }
+    final SimklAuthState simklAuth =
+        ref.read(simklAuthProvider).value ?? SimklAuthState.loggedOut;
+    if (!simklAuth.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Log in to Simkl in settings to open this title'),
+        ),
+      );
+      return;
+    }
+    if (_resolvingYamtrackItem) {
+      return;
+    }
+    _resolvingYamtrackItem = true;
+    try {
+      final YamtrackTrackerClient client = ref.read(
+        yamtrackTrackerClientProvider,
+      );
+      final int? simklId = await ref
+          .read(simklAuthProvider.notifier)
+          .runAuthorized(
+            (String accessToken) => client.resolveSimklIdFromTmdb(
+              entry.mediaId,
+              isMovie: entry.isMovie,
+              simklAccessToken: accessToken,
+            ),
+          );
+      if (!mounted) {
+        return;
+      }
+      if (simklId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not find matching title on Simkl'),
+          ),
+        );
+        return;
+      }
+      _openSummary(
+        MediaSummary(
+          id: '$simklId',
+          domain: MediaDomain.tv,
+          provider: 'Simkl',
+          title: entry.title,
+          coverUrl: entry.imageUrl,
+          format: entry.isMovie ? 'Movie' : 'TV series',
+          isMovie: entry.isMovie,
+          mediaTypeTag: entry.isMovie ? 'movie' : 'tv',
+        ),
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open title: ${describeAppError(error)}'),
+        ),
+      );
+    } finally {
+      _resolvingYamtrackItem = false;
+    }
   }
 
   void _openTrackersSettings() {
@@ -674,15 +845,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final AniListScoreFormat scoreFormat =
         auth.viewer!.mediaListOptions.scoreFormat;
     return switch (_viewMode) {
-      LibraryViewMode.grid => _buildRemoteGrid(context, items),
+      LibraryViewMode.grid => _buildRemoteGrid(context, items, scoreFormat),
       LibraryViewMode.list => _buildRemoteList(items, scoreFormat),
-      LibraryViewMode.carousels => _buildRemoteCarousels(items),
+      LibraryViewMode.carousels => _buildRemoteCarousels(items, scoreFormat),
     };
   }
 
   Widget _buildRemoteGrid(
     BuildContext context,
     List<AniListCollectionItem> items,
+    AniListScoreFormat scoreFormat,
   ) {
     final double screenWidth = MediaQuery.sizeOf(context).width;
     final int crossAxisCount = screenWidth >= 900
@@ -724,6 +896,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         final AniListCollectionItem item = items[index];
         return MediaCard(
           item: item.summary,
+          scoreText: scoreFormat.formatScoreBadge(item.entry.score),
           width: cardWidth,
           aspectRatio: aspectRatio,
           enableHero: false,
@@ -756,9 +929,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  Widget _buildRemoteCarousels(List<AniListCollectionItem> items) {
+  Widget _buildRemoteCarousels(
+    List<AniListCollectionItem> items,
+    AniListScoreFormat scoreFormat,
+  ) {
     final Map<LibraryTrackingStatus, List<AniListCollectionItem>> groups =
         groupRemoteItemsByStatus(items);
+    final Map<String, String> scoreLabels = {
+      for (final AniListCollectionItem item in items)
+        '${item.summary.domain.name}|${item.summary.id}': scoreFormat
+            .formatScoreBadge(item.entry.score),
+    };
     return Column(
       children: [
         for (final MapEntry<LibraryTrackingStatus, List<AniListCollectionItem>>
@@ -771,6 +952,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 item.summary,
             ],
             enableHero: false,
+            scoreTextBuilder: (MediaSummary summary) {
+              return scoreLabels['${summary.domain.name}|${summary.id}'] ?? '';
+            },
             onItemTap: _openSummary,
           ),
       ],
@@ -908,6 +1092,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         final SimklCollectionItem item = items[index];
         return MediaCard(
           item: item.summary,
+          scoreText: AppFormatters.ratingOutOfTen(
+            item.entry.rating?.toDouble(),
+          ),
           width: cardWidth,
           aspectRatio: aspectRatio,
           enableHero: false,
@@ -939,6 +1126,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   Widget _buildSimklCarousels(List<SimklCollectionItem> items) {
     final Map<LibraryTrackingStatus, List<SimklCollectionItem>> groups =
         groupSimklItemsByStatus(items);
+    final Map<String, SimklCollectionItem> byKey = {
+      for (final SimklCollectionItem item in items)
+        '${item.summary.isMovie ? 'movie' : 'tv'}|${item.summary.id}': item,
+    };
+    String keyForSummary(MediaSummary summary) {
+      return '${summary.isMovie ? 'movie' : 'tv'}|${summary.id}';
+    }
+
     return Column(
       children: [
         for (final MapEntry<LibraryTrackingStatus, List<SimklCollectionItem>>
@@ -950,7 +1145,213 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               for (final SimklCollectionItem item in group.value) item.summary,
             ],
             enableHero: false,
-            onItemTap: _openSummary,
+            scoreTextBuilder: (MediaSummary summary) {
+              return AppFormatters.ratingOutOfTen(
+                byKey[keyForSummary(summary)]?.entry.rating?.toDouble(),
+              );
+            },
+            onItemTap: (MediaSummary summary) {
+              final SimklCollectionItem? item = byKey[keyForSummary(summary)];
+              if (item != null) {
+                _openSummary(item.summary);
+              }
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _buildYamtrackRemoteContent(
+    BuildContext context,
+    AsyncValue<YamtrackAuthState> authAsync,
+    AsyncValue<List<YamtrackMediaEntry>>? remoteAsync,
+  ) {
+    if (authAsync.isLoading && !authAsync.hasValue) {
+      return _stateView(
+        const LoadingStateView(message: 'Loading remote library'),
+      );
+    }
+    final YamtrackAuthState auth =
+        authAsync.value ?? YamtrackAuthState.loggedOut;
+    if (!auth.isLoggedIn) {
+      return _stateView(
+        _RemoteAuthPrompt(
+          title: auth.errorMessage ?? 'Yamtrack not connected',
+          message: auth.errorMessage != null
+              ? 'Log in again in settings to view your remote library.'
+              : 'Log in to Yamtrack in settings to view your remote library.',
+          onOpenSettings: _openTrackersSettings,
+        ),
+      );
+    }
+    if (remoteAsync == null ||
+        (remoteAsync.isLoading && !remoteAsync.hasValue)) {
+      return _stateView(
+        const LoadingStateView(message: 'Loading remote library'),
+      );
+    }
+    if (remoteAsync.hasError && !remoteAsync.hasValue) {
+      final Object error = remoteAsync.error!;
+      if (error is YamtrackAuthException) {
+        return _stateView(
+          _RemoteAuthPrompt(
+            title: 'Session expired or revoked',
+            message: 'Log in again in settings to view your remote library.',
+            onOpenSettings: _openTrackersSettings,
+          ),
+        );
+      }
+      return _stateView(
+        ErrorStateView(
+          title: 'Could not load remote library',
+          message: describeAppError(error),
+          onRetry: () => ref.invalidate(yamtrackCollectionProvider(_domain)),
+        ),
+      );
+    }
+    final List<YamtrackMediaEntry> all = remoteAsync.value ?? const [];
+    if (all.isEmpty) {
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.cloud_outlined,
+          title: 'Tracked titles appear here',
+          subtitle: 'Track titles from their details screen',
+        ),
+      );
+    }
+    final List<YamtrackMediaEntry> items = queryYamtrackCollectionItems(
+      all,
+      status: _statusFilter,
+      sort: _sort,
+    );
+    if (items.isEmpty) {
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.filter_alt_outlined,
+          title: 'No matching titles',
+          subtitle: 'Try another status filter',
+        ),
+      );
+    }
+    return switch (_viewMode) {
+      LibraryViewMode.grid => _buildYamtrackGrid(context, items),
+      LibraryViewMode.list => _buildYamtrackList(items),
+      LibraryViewMode.carousels => _buildYamtrackCarousels(items),
+    };
+  }
+
+  Widget _buildYamtrackGrid(
+    BuildContext context,
+    List<YamtrackMediaEntry> items,
+  ) {
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final int crossAxisCount = screenWidth >= 900
+        ? 5
+        : screenWidth >= 640
+        ? 4
+        : 3;
+    const double horizontalPadding = 16;
+    const double crossAxisSpacing = 12;
+    const double mainAxisSpacing = 16;
+    const double aspectRatio = 0.68;
+    final double availableWidth =
+        screenWidth -
+        (horizontalPadding * 2) -
+        ((crossAxisCount - 1) * crossAxisSpacing);
+    final double cardWidth = availableWidth / crossAxisCount;
+    final double posterHeight = cardWidth / aspectRatio;
+    final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
+    final double itemHeight = posterHeight + textHeight;
+    final double childAspectRatio = cardWidth / itemHeight;
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        horizontalPadding,
+        4,
+        horizontalPadding,
+        8,
+      ),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        crossAxisSpacing: crossAxisSpacing,
+        mainAxisSpacing: mainAxisSpacing,
+        childAspectRatio: childAspectRatio,
+      ),
+      itemCount: items.length,
+      itemBuilder: (BuildContext context, int index) {
+        final YamtrackMediaEntry item = items[index];
+        return MediaCard(
+          item: item.toMediaSummary(),
+          scoreText: AppFormatters.ratingOutOfTen(item.score),
+          width: cardWidth,
+          aspectRatio: aspectRatio,
+          enableHero: false,
+          onTap: () => _openYamtrackItem(item),
+        );
+      },
+    );
+  }
+
+  Widget _buildYamtrackList(List<YamtrackMediaEntry> items) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      itemCount: items.length,
+      itemBuilder: (BuildContext context, int index) {
+        final YamtrackMediaEntry item = items[index];
+        return Padding(
+          padding: EdgeInsets.only(bottom: index == items.length - 1 ? 0 : 12),
+          child: _YamtrackRemoteListTile(
+            item: item,
+            onTap: () => _openYamtrackItem(item),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildYamtrackCarousels(List<YamtrackMediaEntry> items) {
+    final Map<LibraryTrackingStatus, List<YamtrackMediaEntry>> groups =
+        groupYamtrackItemsByStatus(items);
+    final Map<String, YamtrackMediaEntry> byKey = {
+      for (final YamtrackMediaEntry item in items)
+        '${item.mediaType}|${item.mediaId}': item,
+    };
+    String keyForSummary(MediaSummary summary) {
+      final String mediaType = summary.domain == MediaDomain.tv
+          ? (summary.isMovie ? 'movie' : 'tv')
+          : summary.domain == MediaDomain.anime
+          ? 'anime'
+          : 'manga';
+      return '$mediaType|${summary.id}';
+    }
+
+    return Column(
+      children: [
+        for (final MapEntry<LibraryTrackingStatus, List<YamtrackMediaEntry>>
+            group
+            in groups.entries)
+          MediaCarousel(
+            title: group.key.labelFor(_domain),
+            items: [
+              for (final YamtrackMediaEntry item in group.value)
+                item.toMediaSummary(),
+            ],
+            enableHero: false,
+            scoreTextBuilder: (MediaSummary summary) {
+              return AppFormatters.ratingOutOfTen(
+                byKey[keyForSummary(summary)]?.score,
+              );
+            },
+            onItemTap: (MediaSummary summary) {
+              final YamtrackMediaEntry? matched = byKey[keyForSummary(summary)];
+              if (matched != null) {
+                _openYamtrackItem(matched);
+              }
+            },
           ),
       ],
     );
@@ -997,6 +1398,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         final LibraryEntry entry = entries[index];
         return MediaCard(
           item: entry.toMediaSummary(),
+          scoreText: AppFormatters.ratingOutOfTen(
+            entry.tracking.rating?.toDouble(),
+          ),
           width: cardWidth,
           aspectRatio: aspectRatio,
           enableHero: false,
@@ -1030,6 +1434,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final Map<String, LibraryEntry> byKey = {
       for (final LibraryEntry entry in entries) entry.key: entry,
     };
+    LibraryEntry? entryForSummary(MediaSummary summary) {
+      return byKey[libraryEntryKey(
+        domain: summary.domain,
+        provider: summary.provider,
+        catalogId: summary.id,
+      )];
+    }
+
     return Column(
       children: [
         for (final MapEntry<LibraryTrackingStatus, List<LibraryEntry>> group
@@ -1041,13 +1453,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 entry.toMediaSummary(),
             ],
             enableHero: false,
+            scoreTextBuilder: (MediaSummary summary) {
+              return AppFormatters.ratingOutOfTen(
+                entryForSummary(summary)?.tracking.rating?.toDouble(),
+              );
+            },
             onItemTap: (MediaSummary summary) {
-              final LibraryEntry? entry =
-                  byKey[libraryEntryKey(
-                    domain: summary.domain,
-                    provider: summary.provider,
-                    catalogId: summary.id,
-                  )];
+              final LibraryEntry? entry = entryForSummary(summary);
               if (entry != null) {
                 _openEntry(entry);
               }
@@ -1059,8 +1471,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 }
 
 class _SourceSwitcher extends StatelessWidget {
-  const _SourceSwitcher({required this.selected, required this.onChanged});
+  const _SourceSwitcher({
+    required this.domain,
+    required this.sources,
+    required this.selected,
+    required this.onChanged,
+  });
 
+  final MediaDomain domain;
+  final List<LibrarySource> sources;
   final LibrarySource selected;
   final ValueChanged<LibrarySource> onChanged;
 
@@ -1068,7 +1487,10 @@ class _SourceSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final int selectedIndex = LibrarySource.values.indexOf(selected);
+    final int selectedIndex = sources
+        .indexOf(selected)
+        .clamp(0, sources.length - 1);
+    final bool showIcons = sources.length == 2;
 
     return Material(
       color: scheme.surfaceContainerLow,
@@ -1078,8 +1500,7 @@ class _SourceSwitcher extends StatelessWidget {
         padding: const EdgeInsets.all(SuhamaSpacing.xs),
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            final double segmentWidth =
-                constraints.maxWidth / LibrarySource.values.length;
+            final double segmentWidth = constraints.maxWidth / sources.length;
             return Stack(
               children: [
                 AnimatedPositioned(
@@ -1098,7 +1519,7 @@ class _SourceSwitcher extends StatelessWidget {
                 ),
                 Row(
                   children: [
-                    for (final LibrarySource source in LibrarySource.values)
+                    for (final LibrarySource source in sources)
                       Expanded(
                         child: InkWell(
                           borderRadius: SuhamaRadii.pill,
@@ -1108,26 +1529,26 @@ class _SourceSwitcher extends StatelessWidget {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
-                                  source == LibrarySource.local
-                                      ? (source == selected
-                                            ? Icons.bookmark_rounded
-                                            : Icons.bookmark_border_rounded)
-                                      : (source == selected
-                                            ? Icons.cloud_rounded
-                                            : Icons.cloud_outlined),
-                                  size: SuhamaSizes.iconSmall,
-                                  color: source == selected
-                                      ? scheme.onSecondaryContainer
-                                      : scheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: SuhamaSpacing.sm),
-                                Text(
-                                  source.label,
-                                  style: theme.textTheme.labelLarge?.copyWith(
+                                if (showIcons) ...[
+                                  _buildIcon(
+                                    source,
+                                    selected: source == selected,
                                     color: source == selected
                                         ? scheme.onSecondaryContainer
                                         : scheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: SuhamaSpacing.sm),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    source.labelFor(domain),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: source == selected
+                                          ? scheme.onSecondaryContainer
+                                          : scheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1143,6 +1564,28 @@ class _SourceSwitcher extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildIcon(
+    LibrarySource source, {
+    required bool selected,
+    required Color color,
+  }) {
+    return switch (source) {
+      LibrarySource.local => Icon(
+        selected ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+        size: SuhamaSizes.iconSmall,
+        color: color,
+      ),
+      LibrarySource.native =>
+        domain == MediaDomain.tv
+            ? SimklIcon(size: SuhamaSizes.iconSmall, color: color)
+            : AniListIcon(size: SuhamaSizes.iconSmall, color: color),
+      LibrarySource.yamtrack => YamtrackIcon(
+        size: SuhamaSizes.iconSmall,
+        color: color,
+      ),
+    };
   }
 }
 
@@ -1342,15 +1785,18 @@ class _SimklRemoteListTile extends StatelessWidget {
     ];
     final int watched = entry.watchedEpisodeCount;
     final int? total = item.totalEpisodes;
+    final String scoreLabel = AppFormatters.ratingOutOfTen(
+      entry.rating?.toDouble(),
+    );
     final List<Widget> chips = [
       _LibraryChip(
         label: entry.status.label,
         background: scheme.secondaryContainer,
         foreground: scheme.onSecondaryContainer,
       ),
-      if (entry.rating != null && entry.rating! > 0)
+      if (scoreLabel.isNotEmpty)
         _LibraryChip(
-          label: '${entry.rating}/10',
+          label: scoreLabel,
           icon: Icons.star_rounded,
           background: scheme.primaryContainer,
           foreground: scheme.onPrimaryContainer,
@@ -1369,6 +1815,106 @@ class _SimklRemoteListTile extends StatelessWidget {
           icon: Icons.lock_outline_rounded,
           background: scheme.surfaceContainerHigh,
           foreground: scheme.onSurfaceVariant,
+        ),
+    ];
+
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: SuhamaRadii.xl,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 62,
+                height: 88,
+                child: MediaImage(
+                  url: summary.coverUrl,
+                  width: 62,
+                  height: 88,
+                  memCacheWidth: 186,
+                  borderRadius: SuhamaRadii.md,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      summary.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
+                    ),
+                    if (metaParts.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        metaParts.join(' · '),
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (chips.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 6, runSpacing: 6, children: chips),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _YamtrackRemoteListTile extends StatelessWidget {
+  const _YamtrackRemoteListTile({required this.item, required this.onTap});
+
+  final YamtrackMediaEntry item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    final MediaSummary summary = item.toMediaSummary();
+    final List<String> metaParts = [
+      if (summary.format != null && summary.format!.trim().isNotEmpty)
+        AppFormatters.humanizeEnum(summary.format!),
+      AppFormatters.humanizeEnum(item.source),
+    ];
+    final bool isVideo = item.mediaType == 'anime' || item.mediaType == 'tv';
+    final String scoreLabel = AppFormatters.ratingOutOfTen(item.score);
+    final List<Widget> chips = [
+      _LibraryChip(
+        label: item.status.label,
+        background: scheme.secondaryContainer,
+        foreground: scheme.onSecondaryContainer,
+      ),
+      if (scoreLabel.isNotEmpty)
+        _LibraryChip(
+          label: scoreLabel,
+          icon: Icons.star_rounded,
+          background: scheme.primaryContainer,
+          foreground: scheme.onPrimaryContainer,
+        ),
+      if (!item.isMovie && item.progress > 0)
+        _LibraryChip(
+          label: '${item.progress} ${isVideo ? 'ep' : 'ch'}',
+          background: scheme.surfaceContainerHigh,
+          foreground: scheme.onSurface,
         ),
     ];
 
@@ -1535,15 +2081,18 @@ class _LibraryListTile extends StatelessWidget {
         AppFormatters.humanizeEnum(entry.format!),
     ];
     final bool isVideo = entry.domain.medium == MediaMedium.video;
+    final String scoreLabel = AppFormatters.ratingOutOfTen(
+      entry.tracking.rating?.toDouble(),
+    );
     final List<Widget> chips = [
       _LibraryChip(
         label: entry.tracking.status.labelFor(entry.domain),
         background: scheme.secondaryContainer,
         foreground: scheme.onSecondaryContainer,
       ),
-      if (entry.tracking.rating != null)
+      if (scoreLabel.isNotEmpty)
         _LibraryChip(
-          label: '${entry.tracking.rating}/10',
+          label: scoreLabel,
           icon: Icons.star_rounded,
           background: scheme.primaryContainer,
           foreground: scheme.onPrimaryContainer,

@@ -12,10 +12,11 @@ import '../../history/history_providers.dart';
 import '../../library/library_entry_sheet.dart';
 import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
-import '../../tracker/anilist_entry_sheet.dart';
 import '../../tracker/anilist_tracker_providers.dart';
-import '../../tracker/simkl_entry_sheet.dart';
 import '../../tracker/simkl_tracker_providers.dart';
+import '../../tracker/tracker_entry_sheet.dart';
+import '../../tracker/yamtrack_tracker_models.dart';
+import '../../tracker/yamtrack_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
@@ -92,8 +93,13 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
     }
     final bool isSaved = savedEntry != null;
     final bool isSimklDomain = summary.domain == MediaDomain.tv;
+    final bool nativeConnected = isSimklDomain
+        ? (ref.watch(simklAuthProvider).value?.isLoggedIn ?? false)
+        : (ref.watch(anilistAuthProvider).value?.isLoggedIn ?? false);
+    final bool yamtrackConnected =
+        ref.watch(yamtrackAuthProvider).value?.isLoggedIn ?? false;
     final int? trackerMediaId = int.tryParse(summary.id);
-    final bool isTracked = isSimklDomain
+    final bool isNativeTracked = isSimklDomain
         ? (trackerMediaId != null &&
               ref
                       .watch(
@@ -107,7 +113,21 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
         : (trackerMediaId != null &&
               ref.watch(anilistEntryProvider(trackerMediaId)).value?.entry !=
                   null);
+    final YamtrackTarget? yamtrackTarget = yamtrackConnected
+        ? resolveYamtrackTarget(summary, detail: detail)
+        : null;
+    final bool isYamtrackTracked =
+        yamtrackTarget != null &&
+        ref.watch(yamtrackEntryProvider(yamtrackTarget)).value != null;
+    final bool isTracked = isNativeTracked || isYamtrackTracked;
     final String trackerService = isSimklDomain ? 'Simkl' : 'AniList';
+    final String trackerTooltip = nativeConnected && yamtrackConnected
+        ? (isTracked ? 'Edit tracker entry' : 'Track title')
+        : yamtrackConnected && !nativeConnected
+        ? (isTracked ? 'Edit Yamtrack entry' : 'Track on Yamtrack')
+        : (isTracked
+              ? 'Edit $trackerService entry'
+              : 'Track on $trackerService');
     final int actionCount = 2 + (browserUrl != null ? 1 : 0);
 
     return Scaffold(
@@ -135,9 +155,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: IconButton(
-                    tooltip: isTracked
-                        ? 'Edit $trackerService entry'
-                        : 'Track on $trackerService',
+                    tooltip: trackerTooltip,
                     style: IconButton.styleFrom(
                       backgroundColor: scheme.surface.withValues(alpha: 0.72),
                       foregroundColor: scheme.onSurface,
@@ -148,15 +166,11 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                           : Icons.fact_check_outlined,
                       size: 20,
                     ),
-                    onPressed: isSimklDomain
-                        ? () => showSimklEntrySheet(
-                            context,
-                            summary: summary,
-                            episodes: detail?.episodes ?? const [],
-                            totalEpisodes: detail?.episodeCount,
-                          )
-                        : () =>
-                              showAniListEntrySheet(context, summary: summary),
+                    onPressed: () => showTrackerEntrySheet(
+                      context,
+                      summary: summary,
+                      detail: detail,
+                    ),
                   ),
                 ),
                 Padding(

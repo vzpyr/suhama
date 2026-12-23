@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/enums.dart';
 import '../core/formatters.dart';
 import '../core/models.dart';
 import '../core/network.dart';
@@ -18,6 +19,7 @@ Future<void> showSimklEntrySheet(
   required MediaSummary summary,
   List<EpisodeInfo> episodes = const [],
   int? totalEpisodes,
+  DateTime? releaseDate,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -36,6 +38,7 @@ Future<void> showSimklEntrySheet(
             summary: summary,
             episodes: episodes,
             totalEpisodes: totalEpisodes,
+            releaseDate: releaseDate,
           ),
         ),
       );
@@ -49,11 +52,13 @@ class SimklEntrySheet extends ConsumerWidget {
     required this.summary,
     this.episodes = const [],
     this.totalEpisodes,
+    this.releaseDate,
   });
 
   final MediaSummary summary;
   final List<EpisodeInfo> episodes;
   final int? totalEpisodes;
+  final DateTime? releaseDate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,6 +123,13 @@ class SimklEntrySheet extends ConsumerWidget {
           catalogEpisodes: episodes,
           totalEpisodes:
               totalEpisodes ?? remoteTotalEpisodes ?? summary.unitCount,
+          releaseDate: releaseDate,
+          watchedDatePreference:
+              auth.viewer?.watchedDateDefaults.preferenceFor(
+                isMovie: summary.isMovie,
+                isAnime: summary.domain == MediaDomain.anime,
+              ) ??
+              SimklWatchedDatePreference.ask,
         );
       },
     );
@@ -243,6 +255,8 @@ class _SimklEntryForm extends ConsumerStatefulWidget {
     required this.existing,
     required this.catalogEpisodes,
     required this.totalEpisodes,
+    required this.releaseDate,
+    required this.watchedDatePreference,
   });
 
   final MediaSummary summary;
@@ -250,6 +264,8 @@ class _SimklEntryForm extends ConsumerStatefulWidget {
   final SimklMediaListEntry? existing;
   final List<EpisodeInfo> catalogEpisodes;
   final int? totalEpisodes;
+  final DateTime? releaseDate;
+  final SimklWatchedDatePreference watchedDatePreference;
 
   @override
   ConsumerState<_SimklEntryForm> createState() => _SimklEntryFormState();
@@ -266,6 +282,7 @@ class _SimklEntryFormState extends ConsumerState<_SimklEntryForm> {
   late Map<int, Set<int>> _watchedEpisodes;
   DateTime? _watchedAt;
   bool _unknownDate = false;
+  bool _dateEdited = false;
   bool _memoPrivate = false;
   bool _busy = false;
   String? _actionError;
@@ -303,6 +320,50 @@ class _SimklEntryFormState extends ConsumerState<_SimklEntryForm> {
     final DateTime? rawDate = existing?.watchedAt;
     _unknownDate = isSimklUnknownDate(rawDate);
     _watchedAt = _unknownDate ? null : rawDate;
+    if (existing == null) {
+      _applyDefaultWatchDate();
+    }
+  }
+
+  void _applyDefaultWatchDate() {
+    switch (widget.watchedDatePreference) {
+      case SimklWatchedDatePreference.ask:
+        break;
+      case SimklWatchedDatePreference.now:
+        _watchedAt = DateTime.now();
+        _unknownDate = false;
+        break;
+      case SimklWatchedDatePreference.unknown:
+        _watchedAt = null;
+        _unknownDate = true;
+        break;
+      case SimklWatchedDatePreference.released:
+        if (_isMovie && widget.releaseDate != null) {
+          _watchedAt = widget.releaseDate;
+          _unknownDate = false;
+        }
+        break;
+    }
+  }
+
+  Map<int, Map<int, DateTime?>> _releasedEpisodeDates(
+    Map<int, Set<int>> episodes,
+  ) {
+    final Map<String, DateTime> dates = {
+      for (final EpisodeInfo episode in widget.catalogEpisodes)
+        if (episode.airDate != null)
+          '${episode.season ?? 1}|${episode.number}': episode.airDate!,
+    };
+    final Map<int, Map<int, DateTime?>> result = {};
+    for (final MapEntry<int, Set<int>> seasonEntry in episodes.entries) {
+      for (final int episode in seasonEntry.value) {
+        final DateTime? date = dates['${seasonEntry.key}|$episode'];
+        if (date != null) {
+          result.putIfAbsent(seasonEntry.key, () => {})[episode] = date;
+        }
+      }
+    }
+    return result;
   }
 
   @override
@@ -487,7 +548,10 @@ class _SimklEntryFormState extends ConsumerState<_SimklEntryForm> {
                                 tooltip: 'Clear date',
                                 onPressed: _busy
                                     ? null
-                                    : () => setState(() => _watchedAt = null),
+                                    : () => setState(() {
+                                        _watchedAt = null;
+                                        _dateEdited = true;
+                                      }),
                                 icon: const Icon(Icons.close_rounded),
                               )
                             : const Icon(Icons.calendar_today_outlined),
@@ -519,6 +583,7 @@ class _SimklEntryFormState extends ConsumerState<_SimklEntryForm> {
                           : (bool value) {
                               setState(() {
                                 _unknownDate = value;
+                                _dateEdited = true;
                                 if (value) {
                                   _watchedAt = null;
                                 }
@@ -686,7 +751,55 @@ class _SimklEntryFormState extends ConsumerState<_SimklEntryForm> {
     setState(() {
       _watchedAt = picked;
       _unknownDate = false;
+      _dateEdited = true;
     });
+  }
+
+  ({
+    DateTime? watchedAt,
+    bool unknownDate,
+    Map<int, Map<int, DateTime?>>? episodeDates,
+  })
+  _effectiveWatchDates(Map<int, Set<int>> addedEpisodes) {
+    if (_dateEdited) {
+      return (
+        watchedAt: _watchedAt,
+        unknownDate: _unknownDate,
+        episodeDates: null,
+      );
+    }
+    switch (widget.watchedDatePreference) {
+      case SimklWatchedDatePreference.ask:
+        return (
+          watchedAt: _watchedAt,
+          unknownDate: _unknownDate,
+          episodeDates: null,
+        );
+      case SimklWatchedDatePreference.now:
+        return (
+          watchedAt: DateTime.now(),
+          unknownDate: false,
+          episodeDates: null,
+        );
+      case SimklWatchedDatePreference.unknown:
+        return (watchedAt: null, unknownDate: true, episodeDates: null);
+      case SimklWatchedDatePreference.released:
+        if (_isMovie) {
+          return (
+            watchedAt: widget.releaseDate,
+            unknownDate: false,
+            episodeDates: null,
+          );
+        }
+        final Map<int, Map<int, DateTime?>> dates = _releasedEpisodeDates(
+          addedEpisodes,
+        );
+        return (
+          watchedAt: null,
+          unknownDate: false,
+          episodeDates: dates.isEmpty ? null : dates,
+        );
+    }
   }
 
   Map<int, Set<int>> _diffEpisodes(
@@ -747,6 +860,12 @@ class _SimklEntryFormState extends ConsumerState<_SimklEntryForm> {
         _isMovie &&
         _status == SimklListStatus.completed &&
         existing?.status != SimklListStatus.completed;
+    final ({
+      DateTime? watchedAt,
+      bool unknownDate,
+      Map<int, Map<int, DateTime?>>? episodeDates,
+    })
+    effectiveWatch = _effectiveWatchDates(addedEpisodes);
 
     setState(() {
       _busy = true;
@@ -763,8 +882,8 @@ class _SimklEntryFormState extends ConsumerState<_SimklEntryForm> {
             token,
             simklId: widget.simklId,
             isMovie: true,
-            watchedAt: _watchedAt,
-            unknownDate: _unknownDate,
+            watchedAt: effectiveWatch.watchedAt,
+            unknownDate: effectiveWatch.unknownDate,
           );
         } else if (statusChanged) {
           await client.setStatus(
@@ -780,8 +899,9 @@ class _SimklEntryFormState extends ConsumerState<_SimklEntryForm> {
             simklId: widget.simklId,
             isMovie: false,
             episodes: addedEpisodes,
-            watchedAt: _watchedAt,
-            unknownDate: _unknownDate,
+            watchedAt: effectiveWatch.watchedAt,
+            unknownDate: effectiveWatch.unknownDate,
+            episodeDates: effectiveWatch.episodeDates,
           );
         }
         if (removedEpisodes.isNotEmpty) {

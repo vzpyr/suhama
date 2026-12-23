@@ -39,7 +39,7 @@ enum AniListScoreFormat {
       return '';
     }
     return switch (this) {
-      AniListScoreFormat.point100 => '${score.round()}%',
+      AniListScoreFormat.point100 => '${score.round()}/100',
       AniListScoreFormat.point10Decimal => '${score.toStringAsFixed(1)}/10',
       AniListScoreFormat.point10 => '${score.round()}/10',
       AniListScoreFormat.point5 => '${score.round()}/5',

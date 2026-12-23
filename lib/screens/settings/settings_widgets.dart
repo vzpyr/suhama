@@ -47,16 +47,18 @@ class SettingsGroup extends StatelessWidget {
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
     super.key,
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     required this.title,
     this.subtitle,
     this.badgeBackground,
     this.badgeForeground,
     this.trailing,
     this.onTap,
-  });
+  }) : assert(icon != null || iconWidget != null);
 
-  final IconData icon;
+  final IconData? icon;
+  final Widget? iconWidget;
   final String title;
   final String? subtitle;
   final Color? badgeBackground;
@@ -78,6 +80,7 @@ class SettingsRow extends StatelessWidget {
         children: [
           SettingsIconBadge(
             icon: icon,
+            iconWidget: iconWidget,
             background: badgeBackground ?? scheme.surfaceContainerHigh,
             foreground: badgeForeground ?? scheme.onSurfaceVariant,
           ),
@@ -122,12 +125,14 @@ class SettingsRow extends StatelessWidget {
 class SettingsIconBadge extends StatelessWidget {
   const SettingsIconBadge({
     super.key,
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     required this.background,
     required this.foreground,
-  });
+  }) : assert(icon != null || iconWidget != null);
 
-  final IconData icon;
+  final IconData? icon;
+  final Widget? iconWidget;
   final Color background;
   final Color foreground;
 
@@ -140,7 +145,10 @@ class SettingsIconBadge extends StatelessWidget {
         color: background,
         borderRadius: SuhamaRadii.md,
       ),
-      child: Icon(icon, size: SuhamaSizes.icon, color: foreground),
+      child: Center(
+        child:
+            iconWidget ?? Icon(icon, size: SuhamaSizes.icon, color: foreground),
+      ),
     );
   }
 }

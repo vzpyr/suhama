@@ -1,15 +1,18 @@
 import '../core/enums.dart';
 import '../tracker/anilist_tracker_models.dart';
 import '../tracker/simkl_tracker_models.dart';
+import '../tracker/yamtrack_tracker_models.dart';
 import 'library_models.dart';
 
 enum LibrarySource {
   local,
-  remote;
+  native,
+  yamtrack;
 
-  String get label => switch (this) {
+  String labelFor(MediaDomain domain) => switch (this) {
     LibrarySource.local => 'Local',
-    LibrarySource.remote => 'Remote',
+    LibrarySource.native => domain == MediaDomain.tv ? 'Simkl' : 'AniList',
+    LibrarySource.yamtrack => 'Yamtrack',
   };
 }
 
@@ -31,6 +34,16 @@ LibraryTrackingStatus libraryStatusFromSimkl(SimklListStatus status) {
     SimklListStatus.hold => LibraryTrackingStatus.paused,
     SimklListStatus.completed => LibraryTrackingStatus.completed,
     SimklListStatus.dropped => LibraryTrackingStatus.dropped,
+  };
+}
+
+LibraryTrackingStatus libraryStatusFromYamtrack(YamtrackListStatus status) {
+  return switch (status) {
+    YamtrackListStatus.planning => LibraryTrackingStatus.planned,
+    YamtrackListStatus.inProgress => LibraryTrackingStatus.inProgress,
+    YamtrackListStatus.paused => LibraryTrackingStatus.paused,
+    YamtrackListStatus.completed => LibraryTrackingStatus.completed,
+    YamtrackListStatus.dropped => LibraryTrackingStatus.dropped,
   };
 }
 
@@ -374,4 +387,73 @@ int _compareSimklItems(
     return titleCompare;
   }
   return a.entry.simklId.compareTo(b.entry.simklId);
+}
+
+List<YamtrackMediaEntry> queryYamtrackCollectionItems(
+  Iterable<YamtrackMediaEntry> items, {
+  LibraryTrackingStatus? status,
+  LibrarySort sort = LibrarySort.updated,
+}) {
+  final List<YamtrackMediaEntry> results = [
+    for (final YamtrackMediaEntry item in items)
+      if (status == null || libraryStatusFromYamtrack(item.status) == status)
+        item,
+  ];
+  results.sort(
+    (YamtrackMediaEntry a, YamtrackMediaEntry b) =>
+        _compareYamtrackItems(a, b, sort),
+  );
+  return results;
+}
+
+Map<LibraryTrackingStatus, List<YamtrackMediaEntry>> groupYamtrackItemsByStatus(
+  Iterable<YamtrackMediaEntry> items,
+) {
+  final Map<LibraryTrackingStatus, List<YamtrackMediaEntry>> grouped = {
+    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+      status: <YamtrackMediaEntry>[],
+  };
+  for (final YamtrackMediaEntry item in items) {
+    grouped[libraryStatusFromYamtrack(item.status)]!.add(item);
+  }
+  return {
+    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+      if (grouped[status]!.isNotEmpty) status: grouped[status]!,
+  };
+}
+
+int _compareYamtrackItems(
+  YamtrackMediaEntry a,
+  YamtrackMediaEntry b,
+  LibrarySort sort,
+) {
+  final int primary = switch (sort) {
+    LibrarySort.updated => _compareNullableDateTime(
+      a.progressedAt ?? a.createdAt,
+      b.progressedAt ?? b.createdAt,
+    ),
+    LibrarySort.added => _compareNullableDateTime(a.createdAt, b.createdAt),
+    LibrarySort.started => _compareNullableDateTime(a.startDate, b.startDate),
+    LibrarySort.completed => _compareNullableDateTime(a.endDate, b.endDate),
+    LibrarySort.titleAsc => _compareRawTitles(a.title, b.title),
+    LibrarySort.titleDesc => _compareRawTitles(b.title, a.title),
+    LibrarySort.ratingHigh => _compareNullableScore(
+      a.score ?? 0,
+      b.score ?? 0,
+      descending: true,
+    ),
+    LibrarySort.ratingLow => _compareNullableScore(
+      a.score ?? 0,
+      b.score ?? 0,
+      descending: false,
+    ),
+  };
+  if (primary != 0) {
+    return primary;
+  }
+  final int titleCompare = _compareRawTitles(a.title, b.title);
+  if (titleCompare != 0) {
+    return titleCompare;
+  }
+  return a.itemKey.compareTo(b.itemKey);
 }

@@ -210,6 +210,7 @@ class MediaDetail {
     this.sourceMaterial,
     this.seasonLabel,
     this.startDate,
+    this.startDateTime,
     this.endDate,
     this.runtimeMinutes,
     this.episodeCount,
@@ -248,6 +249,7 @@ class MediaDetail {
   final String? sourceMaterial;
   final String? seasonLabel;
   final String? startDate;
+  final DateTime? startDateTime;
   final String? endDate;
   final int? runtimeMinutes;
   final int? episodeCount;

@@ -135,10 +135,15 @@ AniListViewer _viewer({
 }
 
 class _FakeTrackerClient extends AniListTrackerClient {
-  _FakeTrackerClient({this.info, this.collection = const []}) : super(Dio());
+  _FakeTrackerClient({
+    this.info,
+    this.collection = const [],
+    this.scoreFormat = AniListScoreFormat.point10Decimal,
+  }) : super(Dio());
 
   AniListMediaTrackingInfo? info;
   List<AniListCollectionItem> collection;
+  AniListScoreFormat scoreFormat;
   AniListMediaListDraft? lastSavedDraft;
   bool? lastSavedIsManga;
   int? lastDeletedId;
@@ -163,7 +168,7 @@ class _FakeTrackerClient extends AniListTrackerClient {
     if (viewerError != null) {
       throw viewerError!;
     }
-    return _viewer();
+    return _viewer(scoreFormat: scoreFormat);
   }
 
   @override
@@ -277,6 +282,17 @@ void main() {
       'month': null,
       'day': null,
     });
+  });
+
+  test('formats AniList score badges for every score format', () {
+    expect(AniListScoreFormat.point100.formatScoreBadge(85), '85/100');
+    expect(AniListScoreFormat.point10Decimal.formatScoreBadge(8.5), '8.5/10');
+    expect(AniListScoreFormat.point10.formatScoreBadge(8), '8/10');
+    expect(AniListScoreFormat.point5.formatScoreBadge(4), '4/5');
+    expect(AniListScoreFormat.point3.formatScoreBadge(3), 'Like');
+    expect(AniListScoreFormat.point3.formatScoreBadge(2), 'Neutral');
+    expect(AniListScoreFormat.point3.formatScoreBadge(1), 'Dislike');
+    expect(AniListScoreFormat.point10.formatScoreBadge(0), '');
   });
 
   test(
@@ -995,6 +1011,7 @@ void main() {
     final _MemoryLibraryStorage libStorage = _MemoryLibraryStorage();
     final _MemoryTokenStore store = _MemoryTokenStore('tok');
     final _FakeTrackerClient client = _FakeTrackerClient(
+      scoreFormat: AniListScoreFormat.point100,
       collection: [
         AniListCollectionItem(
           entry: const AniListMediaListEntry(
@@ -1002,7 +1019,7 @@ void main() {
             userId: 42,
             mediaId: 101,
             status: AniListListStatus.current,
-            score: 8.5,
+            score: 85,
             progress: 12,
             isPrivate: true,
           ),
@@ -1056,26 +1073,30 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Local'), findsOneWidget);
-    expect(find.text('Remote'), findsOneWidget);
+    expect(find.text('AniList'), findsOneWidget);
     expect(find.text('Saved titles appear here'), findsOneWidget);
 
-    await tester.tap(find.text('Remote'));
+    await tester.tap(find.text('AniList'));
     await tester.pumpAndSettle();
     expect(find.text('Remote Anime'), findsOneWidget);
+    expect(find.text('85/100'), findsOneWidget);
 
     await tester.tap(find.byTooltip('List view'));
     await tester.pumpAndSettle();
-    expect(find.text('8.5/10'), findsOneWidget);
+    expect(find.text('85/100'), findsOneWidget);
     expect(find.text('12/24 ep'), findsOneWidget);
     expect(find.text('Private'), findsOneWidget);
 
     await tester.tap(find.text('TV and movies'));
     await tester.pumpAndSettle();
     expect(find.text('Remote Anime'), findsNothing);
-    expect(find.text('Simkl not connected'), findsOneWidget);
+    expect(find.text('Simkl'), findsNothing);
+    expect(find.text('Local'), findsNothing);
+    expect(find.text('Saved titles appear here'), findsOneWidget);
 
     await tester.tap(find.text('Novels'));
     await tester.pumpAndSettle();
+    expect(find.text('AniList'), findsOneWidget);
     expect(find.text('Remote Novel'), findsOneWidget);
 
     final _MemoryTokenStore emptyStore = _MemoryTokenStore();
@@ -1099,9 +1120,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remote'));
-    await tester.pumpAndSettle();
-    expect(find.text('AniList not connected'), findsOneWidget);
-    expect(find.text('Go to settings'), findsOneWidget);
+    expect(find.text('AniList'), findsNothing);
+    expect(find.text('Simkl'), findsNothing);
+    expect(find.text('Yamtrack'), findsNothing);
+    expect(find.text('Local'), findsNothing);
+    expect(find.text('Saved titles appear here'), findsOneWidget);
   });
 }

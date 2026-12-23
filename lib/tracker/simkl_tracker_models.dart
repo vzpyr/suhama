@@ -161,22 +161,73 @@ class SimklDeviceCode {
   }
 }
 
+enum SimklWatchedDatePreference {
+  ask,
+  now,
+  released,
+  unknown;
+
+  static SimklWatchedDatePreference fromApi(String? raw) {
+    return switch (raw?.trim().toLowerCase()) {
+      'now' => SimklWatchedDatePreference.now,
+      'released' => SimklWatchedDatePreference.released,
+      'unknown' => SimklWatchedDatePreference.unknown,
+      _ => SimklWatchedDatePreference.ask,
+    };
+  }
+}
+
+class SimklWatchDateDefaults {
+  const SimklWatchDateDefaults({
+    this.tv = SimklWatchedDatePreference.ask,
+    this.anime = SimklWatchedDatePreference.ask,
+    this.movies = SimklWatchedDatePreference.ask,
+  });
+
+  final SimklWatchedDatePreference tv;
+  final SimklWatchedDatePreference anime;
+  final SimklWatchedDatePreference movies;
+
+  SimklWatchedDatePreference preferenceFor({
+    required bool isMovie,
+    required bool isAnime,
+  }) {
+    if (isAnime) {
+      return anime;
+    }
+    return isMovie ? movies : tv;
+  }
+
+  static SimklWatchDateDefaults fromJson(Object? raw) {
+    final Map<String, dynamic>? map = _asMap(raw);
+    if (map == null) {
+      return const SimklWatchDateDefaults();
+    }
+    return SimklWatchDateDefaults(
+      tv: SimklWatchedDatePreference.fromApi(map['tv']?.toString()),
+      anime: SimklWatchedDatePreference.fromApi(map['anime']?.toString()),
+      movies: SimklWatchedDatePreference.fromApi(map['movies']?.toString()),
+    );
+  }
+}
+
 class SimklViewer {
-  const SimklViewer({required this.id, required this.name, this.avatarUrl});
+  const SimklViewer({
+    required this.id,
+    required this.name,
+    this.avatarUrl,
+    this.watchedDateDefaults = const SimklWatchDateDefaults(),
+  });
 
   final int id;
   final String name;
   final String? avatarUrl;
+  final SimklWatchDateDefaults watchedDateDefaults;
 
   static SimklViewer fromJson(Map<String, dynamic> json) {
-    final Object? userRaw = json['user'];
-    final Object? accountRaw = json['account'];
-    final Map<String, dynamic>? user = userRaw is Map
-        ? userRaw.map((Object? k, Object? v) => MapEntry('$k', v))
-        : null;
-    final Map<String, dynamic>? account = accountRaw is Map
-        ? accountRaw.map((Object? k, Object? v) => MapEntry('$k', v))
-        : null;
+    final Map<String, dynamic>? user = _asMap(json['user']);
+    final Map<String, dynamic>? account = _asMap(json['account']);
+    final Map<String, dynamic>? preferences = _asMap(json['preferences']);
     final int? id = _asInt(account?['id']) ?? _asInt(user?['id']);
     final String? name =
         _asNullableString(user?['name']) ??
@@ -188,6 +239,9 @@ class SimklViewer {
       id: id,
       name: name,
       avatarUrl: _asNullableString(user?['avatar']),
+      watchedDateDefaults: SimklWatchDateDefaults.fromJson(
+        preferences?['default_watched_date'],
+      ),
     );
   }
 }
@@ -293,6 +347,13 @@ class SimklAuthState {
   final String? errorMessage;
 
   bool get isLoggedIn => tokens != null && tokens!.accessToken.isNotEmpty;
+}
+
+Map<String, dynamic>? _asMap(Object? raw) {
+  if (raw is! Map) {
+    return null;
+  }
+  return raw.map((Object? key, Object? value) => MapEntry('$key', value));
 }
 
 int? _asInt(Object? raw) {
