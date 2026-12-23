@@ -297,16 +297,12 @@ class PlayerSourcePanel extends StatelessWidget {
     required this.sources,
     required this.activeIndex,
     required this.onSelectSource,
-    required this.onPickLocalFile,
-    required this.onOpenStreamUrl,
     required this.onClose,
   });
 
   final List<StreamOption> sources;
   final int activeIndex;
   final ValueChanged<int> onSelectSource;
-  final VoidCallback onPickLocalFile;
-  final VoidCallback onOpenStreamUrl;
   final VoidCallback onClose;
 
   @override
@@ -320,7 +316,19 @@ class PlayerSourcePanel extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
         children: [
-          if (sources.isNotEmpty) ...[
+          if (sources.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  'No streams available',
+                  style: text.bodyMedium?.copyWith(
+                    color: SuhamaColors.onMedia.withValues(alpha: 0.70),
+                  ),
+                ),
+              ),
+            )
+          else ...[
             Text(
               'Available streams',
               style: text.labelLarge?.copyWith(color: scheme.primary),
@@ -340,26 +348,7 @@ class PlayerSourcePanel extends StatelessWidget {
               ),
               const SizedBox(height: 6),
             ],
-            const SizedBox(height: 14),
           ],
-          Text(
-            'Manual input',
-            style: text.labelLarge?.copyWith(color: scheme.primary),
-          ),
-          const SizedBox(height: 10),
-          _ActionRow(
-            icon: Icons.folder_open_rounded,
-            title: 'Open local file',
-            subtitle: 'Play a video stored on this device',
-            onTap: onPickLocalFile,
-          ),
-          const SizedBox(height: 8),
-          _ActionRow(
-            icon: Icons.link_rounded,
-            title: 'Open stream URL',
-            subtitle: 'Paste a direct MP4, MKV, or HLS link',
-            onTap: onOpenStreamUrl,
-          ),
         ],
       ),
     );

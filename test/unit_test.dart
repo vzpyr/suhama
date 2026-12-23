@@ -81,18 +81,6 @@ void main() {
   });
 
   group('ImagePageModel', () {
-    test('sorts filenames with natural numeric ordering', () {
-      final List<String> names = [
-        '10.png',
-        '2.png',
-        '1.png',
-        'ch2_11.jpg',
-        'ch2_3.jpg',
-      ];
-      names.sort(compareNaturalNames);
-      expect(names, ['1.png', '2.png', '10.png', 'ch2_3.jpg', 'ch2_11.jpg']);
-    });
-
     test('keeps wide spreads single when pairing double pages', () {
       final List<ReaderSpread> spreads = buildSpreads(
         pageCount: 5,

@@ -469,43 +469,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _scheduleAutoHide();
   }
 
-  Future<void> _pickLocalVideo() async {
-    final PlatformFile? file = await FilePicker.pickFile(
-      dialogTitle: 'Select video',
-      type: FileType.video,
-    );
-    final String? path = file?.path;
-    if (path == null || path.isEmpty || !mounted) return;
-    final StreamOption option = StreamOption(
-      label: file?.name ?? 'Local video',
-      url: path,
-      hoster: 'Local file',
-    );
-    setState(() {
-      _sources = [option, ..._sources];
-      _activePanel = _ActivePanel.none;
-    });
-    await _openSource(0);
-  }
-
-  Future<void> _openStreamUrlDialog() async {
-    final String? url = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => const _StreamUrlDialog(),
-    );
-    if (url == null || url.isEmpty || !mounted) return;
-    final StreamOption option = StreamOption(
-      label: Uri.parse(url).host,
-      url: url,
-      hoster: 'Custom URL',
-    );
-    setState(() {
-      _sources = [option, ..._sources];
-      _activePanel = _ActivePanel.none;
-    });
-    await _openSource(0);
-  }
-
   Future<void> _importSubtitleFile() async {
     final PlatformFile? file = await FilePicker.pickFile(
       dialogTitle: 'Select subtitle file',
@@ -1165,8 +1128,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           setState(() => _activePanel = _ActivePanel.none);
           await _openSource(index, startAt: resumeAt);
         },
-        onPickLocalFile: _pickLocalVideo,
-        onOpenStreamUrl: _openStreamUrlDialog,
         onClose: close,
       ),
       _ActivePanel.subtitles => PlayerSubtitlePanel(
@@ -1482,75 +1443,6 @@ class _PlayerErrorOverlay extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _StreamUrlDialog extends StatefulWidget {
-  const _StreamUrlDialog();
-
-  @override
-  State<_StreamUrlDialog> createState() => _StreamUrlDialogState();
-}
-
-class _StreamUrlDialogState extends State<_StreamUrlDialog> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_formKey.currentState?.validate() != true) {
-      return;
-    }
-    Navigator.of(context).pop(_controller.text.trim());
-  }
-
-  String? _validate(String? raw) {
-    final String value = raw?.trim() ?? '';
-    if (value.isEmpty) {
-      return 'Enter a stream URL';
-    }
-    final Uri? uri = Uri.tryParse(value);
-    if (uri == null ||
-        (uri.scheme != 'http' && uri.scheme != 'https') ||
-        uri.host.isEmpty) {
-      return 'Enter a valid http or https URL';
-    }
-    return null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Open stream URL'),
-      content: Form(
-        key: _formKey,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: TextFormField(
-          controller: _controller,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.go,
-          decoration: const InputDecoration(
-            labelText: 'Stream URL',
-            hintText: 'https://example.com/video.m3u8',
-          ),
-          validator: _validate,
-          onFieldSubmitted: (_) => _submit(),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(onPressed: _submit, child: const Text('Open')),
-      ],
     );
   }
 }
