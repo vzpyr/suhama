@@ -426,6 +426,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byTooltip('View cover'), findsWidgets);
+    expect(find.text('Save to gallery'), findsOneWidget);
+  });
+
+  testWidgets('tapping detail banner opens a banner sheet with save button', (
+    WidgetTester tester,
+  ) async {
+    _setPhoneSize(tester);
+    final _MemoryLibraryStorage storage = _MemoryLibraryStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryStorageProvider.overrideWith((ref) async => storage),
+          mediaDetailProvider.overrideWith(
+            (ref, args) async => const MediaDetail(summary: _summary),
+          ),
+        ],
+        child: _app(const DetailScreen(summary: _summary)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(300, 100));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Save to gallery'), findsOneWidget);
   });
 
   testWidgets('movie sheet hides disallowed fields and statuses', (

@@ -147,6 +147,39 @@ void main() {
     expect(find.text('Saved to gallery'), findsOneWidget);
   });
 
+  test(
+    'saveRemoteImageToGallery detects format and writes to gallery',
+    () async {
+      final Uint8List png = await _solidPng(
+        20,
+        20,
+        const Color.fromARGB(255, 0, 255, 0),
+      );
+      Uint8List? savedBytes;
+      String? savedName;
+      String? savedMime;
+      await saveRemoteImageToGallery(
+        url: 'https://example.com/banner.webp?size=large',
+        title: 'My Anime',
+        suffix: 'banner',
+        download: (String url) async => png,
+        writeToGallery:
+            ({
+              required Uint8List bytes,
+              required String fileName,
+              required String mimeType,
+            }) async {
+              savedBytes = bytes;
+              savedName = fileName;
+              savedMime = mimeType;
+            },
+      );
+      expect(savedBytes, equals(png));
+      expect(savedName, 'suhama_my_anime_banner.png');
+      expect(savedMime, 'image/png');
+    },
+  );
+
   test('saveSpreadToGallery stitches double pages in reading order', () async {
     final Uint8List page1 = await _solidPng(
       40,

@@ -12,6 +12,7 @@ import '../../history/history_providers.dart';
 import '../../library/library_entry_sheet.dart';
 import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
+import '../../players/image/image_gallery_saver.dart';
 import '../../tracker/anilist_tracker_providers.dart';
 import '../../tracker/simkl_tracker_providers.dart';
 import '../../tracker/tracker_entry_sheet.dart';
@@ -390,39 +391,173 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
 }
 
 Future<void> _showCoverSheet(BuildContext context, MediaSummary summary) {
+  return _showImageSheet(
+    context,
+    url: summary.coverUrl?.trim(),
+    title: summary.title,
+    suffix: 'cover',
+    aspectRatio: 0.68,
+    fit: BoxFit.cover,
+  );
+}
+
+Future<void> _showBannerSheet(BuildContext context, MediaSummary summary) {
+  final String? banner = summary.bannerUrl?.trim();
+  final bool hasBanner = banner != null && banner.isNotEmpty;
+  final String? url = hasBanner ? banner : summary.coverUrl?.trim();
+  return _showImageSheet(
+    context,
+    url: url,
+    title: summary.title,
+    suffix: hasBanner ? 'banner' : 'cover',
+    aspectRatio: hasBanner ? 16 / 9 : 0.68,
+    fit: hasBanner ? BoxFit.contain : BoxFit.cover,
+  );
+}
+
+Future<void> _showImageSheet(
+  BuildContext context, {
+  required String? url,
+  required String title,
+  required String suffix,
+  required double aspectRatio,
+  required BoxFit fit,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     builder: (BuildContext sheetContext) {
-      final Size size = MediaQuery.sizeOf(sheetContext);
-      final double maxWidth = size.width - 48;
-      final double maxHeight = size.height * 0.78;
-      double width = maxWidth;
-      double height = width / 0.68;
-      if (height > maxHeight) {
-        height = maxHeight;
-        width = height * 0.68;
+      return _ImagePreviewSheet(
+        url: url,
+        title: title,
+        suffix: suffix,
+        aspectRatio: aspectRatio,
+        fit: fit,
+      );
+    },
+  );
+}
+
+class _ImagePreviewSheet extends StatefulWidget {
+  const _ImagePreviewSheet({
+    required this.url,
+    required this.title,
+    required this.suffix,
+    required this.aspectRatio,
+    required this.fit,
+  });
+
+  final String? url;
+  final String title;
+  final String suffix;
+  final double aspectRatio;
+  final BoxFit fit;
+
+  @override
+  State<_ImagePreviewSheet> createState() => _ImagePreviewSheetState();
+}
+
+class _ImagePreviewSheetState extends State<_ImagePreviewSheet> {
+  bool _saving = false;
+  bool _isError = false;
+  String? _status;
+
+  bool get _hasUrl => widget.url != null && widget.url!.trim().isNotEmpty;
+
+  Future<void> _save() async {
+    final String? url = widget.url?.trim();
+    if (_saving || url == null || url.isEmpty) {
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _status = null;
+      _isError = false;
+    });
+    try {
+      await saveRemoteImageToGallery(
+        url: url,
+        title: widget.title,
+        suffix: widget.suffix,
+      );
+      if (!mounted) {
+        return;
       }
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: Center(
-          heightFactor: 1,
-          child: SizedBox(
+      setState(() {
+        _status = 'Saved to gallery';
+        _isError = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _status = 'Could not save image: ${describeAppError(error)}';
+        _isError = true;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Size size = MediaQuery.sizeOf(context);
+    final double maxWidth = size.width - 48;
+    final double maxHeight = size.height * 0.58;
+    double width = maxWidth;
+    double height = width / widget.aspectRatio;
+    if (height > maxHeight) {
+      height = maxHeight;
+      width = height * widget.aspectRatio;
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
             width: width,
             height: height,
             child: MediaImage(
-              url: summary.coverUrl,
-              fit: BoxFit.cover,
+              url: widget.url,
+              fit: widget.fit,
               memCacheWidth: 1080,
               borderRadius: SuhamaRadii.xl,
             ),
           ),
-        ),
-      );
-    },
-  );
+          const SizedBox(height: SuhamaSpacing.lg),
+          FilledButton.icon(
+            onPressed: _saving || !_hasUrl ? null : _save,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: ExpressiveLoader(),
+                  )
+                : const Icon(Icons.download_rounded, size: 20),
+            label: const Text('Save to gallery'),
+          ),
+          if (_status != null) ...[
+            const SizedBox(height: SuhamaSpacing.sm),
+            Text(
+              _status!,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: _isError ? scheme.error : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _HeroBannerHeader extends StatelessWidget {
@@ -460,6 +595,23 @@ class _HeroBannerHeader extends StatelessWidget {
                 scheme.surface.withValues(alpha: 0.92),
                 scheme.surface,
               ],
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: Tooltip(
+            message: 'View banner',
+            child: Semantics(
+              button: true,
+              label: 'View banner',
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: const ValueKey('detail_banner'),
+                  onTap: () => _showBannerSheet(context, summary),
+                  child: const SizedBox.expand(),
+                ),
+              ),
             ),
           ),
         ),

@@ -16,6 +16,8 @@ typedef GalleryWriteCallback = Future<void> Function({
   required String mimeType,
 });
 
+typedef GalleryImageDownloader = Future<Uint8List> Function(String url);
+
 Future<void> _defaultWriteToGallery({
   required Uint8List bytes,
   required String fileName,
@@ -26,6 +28,47 @@ Future<void> _defaultWriteToGallery({
     'fileName': fileName,
     'mimeType': mimeType,
   });
+}
+
+Future<Uint8List> _downloadImageBytes(String url) async {
+  final Dio dio = createAppDio();
+  final Response<List<int>> response = await dio.get<List<int>>(
+    url,
+    options: Options(
+      responseType: ResponseType.bytes,
+      headers: activeNetworkSettings.applyUserAgent(const {}),
+    ),
+  );
+  final List<int>? data = response.data;
+  if (data == null || data.isEmpty) {
+    throw const AppNetworkException('Downloaded image is empty');
+  }
+  return Uint8List.fromList(data);
+}
+
+Future<void> saveRemoteImageToGallery({
+  required String url,
+  required String title,
+  required String suffix,
+  GalleryWriteCallback? writeToGallery,
+  GalleryImageDownloader? download,
+}) async {
+  final String cleanUrl = url.trim();
+  if (cleanUrl.isEmpty) {
+    throw const AppNetworkException('Image URL unavailable');
+  }
+  final Uint8List bytes = await (download ?? _downloadImageBytes)(cleanUrl);
+  final ({String extension, String mimeType}) format = _detectImageFormat(
+    bytes,
+    cleanUrl,
+  );
+  final GalleryWriteCallback writer = writeToGallery ?? _defaultWriteToGallery;
+  final String slug = _sanitizeFileName(title);
+  await writer(
+    bytes: bytes,
+    fileName: 'suhama_${slug}_$suffix.${format.extension}',
+    mimeType: format.mimeType,
+  );
 }
 
 Future<void> saveSpreadToGallery({
