@@ -107,3 +107,35 @@ List<TextPageSlice> paginateText(
     pageHeight: pageHeight,
   );
 }
+
+List<int> textLineStartOffsets(TextPainter painter, String text) {
+  final int lineCount = painter.computeLineMetrics().length;
+  final List<int> starts = [];
+  int cursor = 0;
+  while (starts.length < lineCount && cursor < text.length) {
+    final TextRange range = painter.getLineBoundary(
+      TextPosition(offset: cursor),
+    );
+    starts.add(range.start);
+    int next = range.end;
+    if (next < text.length) {
+      final int unit = text.codeUnitAt(next);
+      if (unit == 0x0D) {
+        next++;
+        if (next < text.length && text.codeUnitAt(next) == 0x0A) {
+          next++;
+        }
+      } else if (unit == 0x0A) {
+        next++;
+      }
+    }
+    if (next <= cursor) {
+      next = cursor + 1;
+    }
+    cursor = next;
+  }
+  while (starts.length < lineCount) {
+    starts.add(text.length);
+  }
+  return starts;
+}

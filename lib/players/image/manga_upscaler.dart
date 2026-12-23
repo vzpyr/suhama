@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/network.dart';
 import 'image_page_model.dart';
@@ -117,6 +120,22 @@ class MangaUpscalerStorageInfo {
   }
 }
 
+String mangaChapterCacheKey({
+  required String title,
+  required String sourceLabel,
+  required List<MangaPageSource> pages,
+}) {
+  final String payload = jsonEncode({
+    'title': title,
+    'source': sourceLabel,
+    'pages': [
+      for (final MangaPageSource page in pages)
+        {'id': page.id, 'kind': page.kind.name, 'uri': page.uri},
+    ],
+  });
+  return sha256.convert(utf8.encode(payload)).toString();
+}
+
 class MangaUpscalerService {
   MangaUpscalerService({
     Future<Directory> Function()? supportDirProvider,
@@ -125,10 +144,14 @@ class MangaUpscalerService {
            supportDirProvider ?? getApplicationSupportDirectory,
        _tempDirProvider = tempDirProvider ?? getTemporaryDirectory;
 
+  static const String _chapterCacheKeyPref = 'upscaler_cache_chapter';
+  static const String _modelCacheKeyPref = 'upscaler_cache_model';
+
   final Future<Directory> Function() _supportDirProvider;
   final Future<Directory> Function() _tempDirProvider;
   final Map<String, Future<String?>> _inFlight = {};
   final Set<String> _skippedKeys = {};
+  int _cacheGeneration = 0;
 
   Future<Directory> _modelsDir() async {
     final Directory root = await _supportDirProvider();
@@ -291,11 +314,31 @@ class MangaUpscalerService {
   }
 
   Future<void> clearCache() async {
+    _cacheGeneration++;
     _skippedKeys.clear();
     final Directory root = await _tempDirProvider();
     final Directory upscalerDir = Directory('${root.path}/upscaler');
     if (await upscalerDir.exists()) {
       await upscalerDir.delete(recursive: true);
+    }
+  }
+
+  Future<void> prepareChapterCache({
+    required String chapterKey,
+    required MangaUpscaleModel model,
+  }) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String? storedChapter = prefs.getString(_chapterCacheKeyPref);
+    final String? storedModel = prefs.getString(_modelCacheKeyPref);
+    final bool chapterChanged = storedChapter != chapterKey;
+    final bool modelChanged =
+        model.isEnabled && storedModel != null && storedModel != model.name;
+    if (chapterChanged || modelChanged) {
+      await clearCache();
+    }
+    await prefs.setString(_chapterCacheKeyPref, chapterKey);
+    if (model.isEnabled) {
+      await prefs.setString(_modelCacheKeyPref, model.name);
     }
   }
 
@@ -327,6 +370,7 @@ class MangaUpscalerService {
     required MangaUpscaleModel model,
     required String key,
   }) async {
+    final int generation = _cacheGeneration;
     if (!await isModelDownloaded(model)) {
       return null;
     }
@@ -334,6 +378,9 @@ class MangaUpscalerService {
     final File modelBin = await binFile(model);
     final Directory cacheDir = await _cacheDir();
     await cacheDir.create(recursive: true);
+    if (generation != _cacheGeneration) {
+      return null;
+    }
     final File outputFile = File('${cacheDir.path}/$key.webp');
     if (await outputFile.exists() && (await outputFile.length()) > 0) {
       return outputFile.path;
@@ -369,6 +416,12 @@ class MangaUpscalerService {
           'tileSize': model == MangaUpscaleModel.upconv7Fast ? 448 : 256,
         },
       );
+      if (generation != _cacheGeneration) {
+        if (await outputFile.exists()) {
+          await outputFile.delete();
+        }
+        return null;
+      }
       if (didUpscale == true &&
           await outputFile.exists() &&
           (await outputFile.length()) > 0) {

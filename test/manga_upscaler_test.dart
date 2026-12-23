@@ -104,6 +104,92 @@ void main() {
     expect(afterDelete.modelsBytes, 0);
   });
 
+  test('prepareChapterCache keeps only the last chapter and clears on chapter or model change', () async {
+    final MangaUpscalerService service = MangaUpscalerService(
+      supportDirProvider: () async => supportDir,
+      tempDirProvider: () async => cacheDir,
+    );
+    final Directory upscaledDir = Directory(
+      '${cacheDir.path}/upscaler/outputs',
+    );
+
+    Future<void> writeCacheFile() async {
+      await upscaledDir.create(recursive: true);
+      await File('${upscaledDir.path}/sample.webp')
+          .writeAsBytes(List<int>.filled(4096, 7));
+    }
+
+    await service.prepareChapterCache(
+      chapterKey: 'chapter-a',
+      model: MangaUpscaleModel.upconv7Fast,
+    );
+    await writeCacheFile();
+    expect((await service.inspectStorage()).cacheBytes, 4096);
+
+    await service.prepareChapterCache(
+      chapterKey: 'chapter-a',
+      model: MangaUpscaleModel.upconv7Fast,
+    );
+    expect((await service.inspectStorage()).cacheBytes, 4096);
+
+    await service.prepareChapterCache(
+      chapterKey: 'chapter-b',
+      model: MangaUpscaleModel.upconv7Fast,
+    );
+    expect((await service.inspectStorage()).cacheBytes, 0);
+
+    await writeCacheFile();
+    await service.prepareChapterCache(
+      chapterKey: 'chapter-b',
+      model: MangaUpscaleModel.cunetClean,
+    );
+    expect((await service.inspectStorage()).cacheBytes, 0);
+
+    await writeCacheFile();
+    await service.prepareChapterCache(
+      chapterKey: 'chapter-b',
+      model: MangaUpscaleModel.cunetClean,
+    );
+    expect((await service.inspectStorage()).cacheBytes, 4096);
+  });
+
+  test('chapter cache key changes with chapter and pages', () {
+    const List<MangaPageSource> pages = [
+      MangaPageSource.network(id: 'p1', uri: 'https://example.com/1.jpg'),
+    ];
+    final String key = mangaChapterCacheKey(
+      title: 'Manga',
+      sourceLabel: 'Chapter 1',
+      pages: pages,
+    );
+    expect(
+      mangaChapterCacheKey(
+        title: 'Manga',
+        sourceLabel: 'Chapter 1',
+        pages: pages,
+      ),
+      key,
+    );
+    expect(
+      mangaChapterCacheKey(
+        title: 'Manga',
+        sourceLabel: 'Chapter 2',
+        pages: pages,
+      ),
+      isNot(key),
+    );
+    expect(
+      mangaChapterCacheKey(
+        title: 'Manga',
+        sourceLabel: 'Chapter 1',
+        pages: const [
+          MangaPageSource.network(id: 'p2', uri: 'https://example.com/2.jpg'),
+        ],
+      ),
+      isNot(key),
+    );
+  });
+
   test(
     'upscalePage caches skipped result and does not re-invoke channel',
     () async {

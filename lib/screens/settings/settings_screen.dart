@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/config.dart';
 import '../../core/network_settings.dart';
-import '../../players/image/manga_upscaler.dart';
 import '../../security/app_lock_models.dart';
 import '../../security/app_lock_providers.dart';
 import '../../theme/app_theme.dart';
@@ -15,7 +14,6 @@ import 'font_picker_screen.dart';
 import 'network_screen.dart';
 import 'settings_widgets.dart';
 import 'trackers_screen.dart';
-import 'upscaler_settings_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -25,12 +23,6 @@ class SettingsScreen extends ConsumerWidget {
     final ThemeSettings settings = ref.watch(themeSettingsProvider);
     final AppLockState appLockState = ref.watch(appLockProvider);
     final NetworkSettings networkSettings = ref.watch(networkSettingsProvider);
-    final MangaUpscalerStorageInfo upscalerStorage =
-        ref.watch(mangaUpscalerStorageProvider).value ??
-        const MangaUpscalerStorageInfo();
-    final String upscalerSummary = upscalerStorage.downloadedModels.isEmpty
-        ? 'No models downloaded'
-        : '${MangaUpscalerStorageInfo.formatBytes(upscalerStorage.modelsBytes)} models · ${MangaUpscalerStorageInfo.formatBytes(upscalerStorage.cacheBytes)} cache';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -126,25 +118,6 @@ class SettingsScreen extends ConsumerWidget {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const NetworkScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: SuhamaSpacing.xxl),
-          const SettingsSectionHeader(title: 'Storage'),
-          SettingsGroup(
-            children: [
-              SettingsRow(
-                icon: Icons.auto_awesome_outlined,
-                title: 'Manga upscaler',
-                subtitle: upscalerSummary,
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const UpscalerSettingsScreen(),
                     ),
                   );
                 },

@@ -98,6 +98,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   final Set<String> _upscaleSkippedKeys = {};
   final Set<int> _probingAspectIndices = {};
   bool _upscalePumpRunning = false;
+  Future<void> _upscaleCachePreparation = Future<void>.value();
 
   PageController _pageController = PageController();
   final ScrollController _scrollController = ScrollController();
@@ -137,6 +138,9 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
 
     final ImageReaderSettings initialSettings = ref.read(
       imageReaderSettingsProvider,
+    );
+    _upscaleCachePreparation = _prepareUpscaleCache(
+      initialSettings.upscaleModel,
     );
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
   }
@@ -193,6 +197,41 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(0);
     }
+    _upscaleCachePreparation = _upscaleCachePreparation.then(
+      (_) => _prepareUpscaleCache(
+        ref.read(imageReaderSettingsProvider).upscaleModel,
+      ),
+    );
+  }
+
+  Future<void> _prepareUpscaleCache(MangaUpscaleModel model) async {
+    final List<MangaPageSource> pages = List<MangaPageSource>.from(_pages);
+    final String chapterKey = mangaChapterCacheKey(
+      title: widget.title,
+      sourceLabel: _activeChapterLabel,
+      pages: pages,
+    );
+    final MangaUpscalerService service = ref.read(mangaUpscalerServiceProvider);
+    try {
+      await service.prepareChapterCache(chapterKey: chapterKey, model: model);
+      if (!mounted) {
+        return;
+      }
+      ref.invalidate(mangaUpscalerStorageProvider);
+    } catch (_) {}
+  }
+
+  void _handleUpscaleModelChanged(MangaUpscaleModel model) {
+    if (mounted) {
+      setState(() {
+        _upscaledPaths.clear();
+        _upscalingKeys.clear();
+        _upscaleSkippedKeys.clear();
+      });
+    }
+    _upscaleCachePreparation = _upscaleCachePreparation.then(
+      (_) => _prepareUpscaleCache(model),
+    );
   }
 
   void _toggleChrome() {
@@ -607,6 +646,10 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   Future<void> _runUpscalePump() async {
     try {
       while (mounted) {
+        await _upscaleCachePreparation;
+        if (!mounted) {
+          return;
+        }
         final ImageReaderSettings settings = ref.read(
           imageReaderSettingsProvider,
         );
@@ -1411,6 +1454,15 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       imageReaderSettingsProvider.select((settings) => settings.keepScreenOn),
       (bool? previous, bool next) {
         WakelockPlus.toggle(enable: next);
+      },
+    );
+    ref.listen<MangaUpscaleModel>(
+      imageReaderSettingsProvider.select((settings) => settings.upscaleModel),
+      (MangaUpscaleModel? previous, MangaUpscaleModel next) {
+        if (previous == null || previous == next) {
+          return;
+        }
+        _handleUpscaleModelChanged(next);
       },
     );
 

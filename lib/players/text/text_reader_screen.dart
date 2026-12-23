@@ -1,11 +1,19 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../ai/ai_cache.dart';
+import '../../ai/ai_chunking.dart';
+import '../../ai/ai_client.dart';
+import '../../ai/ai_job.dart';
+import '../../ai/ai_settings.dart';
 import '../../theme/custom_font.dart';
 import '../../widgets/state_views.dart';
+import 'text_ai_manager_sheet.dart';
+import 'text_ai_settings_screen.dart';
 import 'text_page_model.dart';
 import 'text_reader_panels.dart';
 import 'text_reader_settings.dart';
@@ -51,6 +59,16 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
   PageController _pageController = PageController();
   _PagedTextLayout? _layout;
   Object? _syncKey;
+  final Map<int, AiTextJob> _aiJobs = {};
+  bool _showAiText = false;
+  String? _aiConfigurationError;
+  double? _pendingProgress;
+  double? _aiSourceProgress;
+  _TextLayoutContext? _lastLayoutContext;
+  late final AiCacheStore _aiCacheStore;
+  Timer? _aiCacheSaveTimer;
+  bool _aiCacheChecked = false;
+  Future<void> _aiCacheWriteQueue = Future<void>.value();
 
   ReaderTextSource? get _activeSource {
     if (_sources.isEmpty) {
@@ -59,6 +77,8 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     final int safeIndex = _activeSourceIndex.clamp(0, _sources.length - 1);
     return _sources[safeIndex];
   }
+
+  AiTextJob? get _currentAiJob => _aiJobs[_activeSourceIndex];
 
   String get _activeSourceLabel {
     if (_sources.isEmpty) {
@@ -85,6 +105,7 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     final TextReaderSettings initialSettings = ref.read(
       textReaderSettingsProvider,
     );
+    _aiCacheStore = ref.read(aiCacheStoreProvider);
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
   }
 
@@ -102,6 +123,17 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
   @override
   void dispose() {
     _emitProgress();
+    _cancelAiCacheTimer();
+    final AiTextJob? job = _currentAiJob;
+    final ReaderTextSource? source = _activeSource;
+    if (job != null && source != null) {
+      unawaited(
+        _writeAiCacheEntry(
+          _buildAiCacheEntry(job.settings, source.content, job),
+        ),
+      );
+    }
+    _clearAiJobs();
     WakelockPlus.disable();
     _pageController.dispose();
     _layout?.dispose();
@@ -112,10 +144,18 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     if (index < 0 || index >= _sources.length) {
       return;
     }
+    _cancelAiCacheTimer();
+    _clearAiJobs();
+    unawaited(_clearStoredAiCache());
     setState(() {
       _activeSourceIndex = index;
       _currentPageIndex = 0;
       _syncKey = null;
+      _showAiText = false;
+      _aiConfigurationError = null;
+      _pendingProgress = null;
+      _aiSourceProgress = null;
+      _aiCacheChecked = false;
       _pageController.dispose();
       _pageController = PageController();
     });
@@ -125,6 +165,353 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     setState(() {
       _chromeVisible = !_chromeVisible;
     });
+  }
+
+  void _onAiJobChanged() {
+    if (!mounted) {
+      return;
+    }
+    _scheduleAiCacheSave();
+    setState(() {});
+  }
+
+  void _cancelAiCacheTimer() {
+    _aiCacheSaveTimer?.cancel();
+    _aiCacheSaveTimer = null;
+  }
+
+  void _scheduleAiCacheSave() {
+    if (_aiCacheSaveTimer != null) {
+      return;
+    }
+    _aiCacheSaveTimer = Timer(const Duration(milliseconds: 400), () {
+      _aiCacheSaveTimer = null;
+      unawaited(_saveAiCacheNow());
+    });
+  }
+
+  Future<void> _saveAiCacheNow() async {
+    final AiTextJob? job = _currentAiJob;
+    final ReaderTextSource? source = _activeSource;
+    if (job == null || source == null) {
+      return;
+    }
+    await _writeAiCacheEntry(
+      _buildAiCacheEntry(job.settings, source.content, job),
+    );
+  }
+
+  AiCacheEntry _buildAiCacheEntry(
+    AiSettings settings,
+    String content,
+    AiTextJob job,
+  ) {
+    return AiCacheEntry(
+      configFingerprint: aiOutputConfigFingerprint(settings),
+      chapterFingerprint: aiChapterFingerprint(content),
+      units: job.toCachedUnits(),
+    );
+  }
+
+  Future<void> _writeAiCacheEntry(AiCacheEntry entry) async {
+    if (!entry.units.any((AiCachedUnit unit) => unit.result.isNotEmpty)) {
+      return;
+    }
+    final Future<void> write = _aiCacheWriteQueue.then((_) async {
+      try {
+        await _aiCacheStore.write(entry);
+      } catch (_) {}
+    });
+    _aiCacheWriteQueue = write;
+    await write;
+  }
+
+  Future<void> _checkCachedChapter(String content) async {
+    try {
+      await _aiCacheWriteQueue;
+      final AiCacheEntry? entry = await _aiCacheStore.read();
+      if (entry == null) {
+        return;
+      }
+      if (entry.chapterFingerprint != aiChapterFingerprint(content)) {
+        await _clearStoredAiCache();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _clearStoredAiCache() async {
+    final Future<void> clear = _aiCacheWriteQueue.then((_) async {
+      try {
+        await _aiCacheStore.clear();
+      } catch (_) {}
+    });
+    _aiCacheWriteQueue = clear;
+    await clear;
+  }
+
+  Future<void> _restoreAiCache(
+    AiSettings settings,
+    int sourceIndex,
+    String content,
+  ) async {
+    try {
+      await _aiCacheWriteQueue;
+      final AiCacheEntry? entry = await _aiCacheStore.read();
+      if (!mounted) {
+        return;
+      }
+      if (_activeSourceIndex != sourceIndex ||
+          _activeSource?.content != content) {
+        return;
+      }
+      if (entry == null) {
+        return;
+      }
+      final AiSettings current = ref.read(aiSettingsProvider);
+      if (!current.enabled) {
+        _aiCacheChecked = false;
+        return;
+      }
+      if (entry.configFingerprint != aiOutputConfigFingerprint(current) ||
+          entry.configFingerprint != aiOutputConfigFingerprint(settings) ||
+          entry.chapterFingerprint != aiChapterFingerprint(content)) {
+        await _clearStoredAiCache();
+        return;
+      }
+      if (_aiJobs[sourceIndex] != null || entry.units.isEmpty) {
+        return;
+      }
+      final List<AiTextUnitSpec> specs = [
+        for (final AiCachedUnit unit in entry.units)
+          AiTextUnitSpec(
+            text: unit.sourceText,
+            separatorAfter: unit.separatorAfter,
+            label: unit.label,
+          ),
+      ];
+      final AiTextJob job = AiTextJob(
+        settings: current,
+        client: ref.read(aiClientProvider),
+        units: specs,
+        signature: _aiJobSignature(current, content),
+        rebuildUnits: () => _buildAiUnits(current, content),
+        cachedUnits: entry.units,
+      );
+      job.addListener(_onAiJobChanged);
+      _aiJobs[sourceIndex] = job;
+      _aiCacheChecked = true;
+      if (!mounted) {
+        return;
+      }
+      setState(() {});
+    } catch (_) {}
+  }
+
+  Future<void> _clearAiCacheAndJobs() async {
+    final int pageCount = _layout?.pages.length ?? 0;
+    final double? progress = pageCount > 1
+        ? _currentPageIndex.clamp(0, pageCount - 1) / (pageCount - 1)
+        : null;
+    _cancelAiCacheTimer();
+    _clearAiJobs();
+    await _clearStoredAiCache();
+    _aiCacheChecked = true;
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _showAiText = false;
+      _aiConfigurationError = null;
+      _pendingProgress = pageCount > 0 ? (progress ?? 0) : null;
+      _aiSourceProgress = null;
+    });
+  }
+
+  void _clearAiJobs() {
+    _cancelAiCacheTimer();
+    for (final AiTextJob job in _aiJobs.values) {
+      job.removeListener(_onAiJobChanged);
+      job.dispose();
+    }
+    _aiJobs.clear();
+  }
+
+  Object _aiJobSignature(AiSettings settings, String content) {
+    return (aiOutputConfigFingerprint(settings), content);
+  }
+
+  List<AiTextUnitSpec> _buildAiUnits(AiSettings settings, String content) {
+    switch (settings.requestStrategy) {
+      case AiRequestStrategy.whole:
+        return buildWholeChapterAiUnits(content);
+      case AiRequestStrategy.chunked:
+        return buildChunkedAiUnits(content, settings.chunkSize);
+      case AiRequestStrategy.page:
+        return _buildAiPageUnits(content);
+    }
+  }
+
+  List<AiTextUnitSpec> _buildAiPageUnits(String content) {
+    final _TextLayoutContext? context = _lastLayoutContext;
+    if (context == null ||
+        context.sourceContent != content ||
+        context.columnWidth <= 0 ||
+        context.contentHeight <= 0) {
+      return buildChunkedAiUnits(content, defaultAiChunkSize);
+    }
+    final TextPainter painter = TextPainter(
+      text: TextSpan(
+        text: content,
+        style: context.baseStyle.copyWith(
+          color: context.foreground,
+          fontSize: context.settings.fontSize,
+          height: context.settings.lineHeight,
+        ),
+      ),
+      textAlign: context.settings.textAlign.value,
+      textDirection: context.settings.direction.textDirection,
+      textScaler: context.textScaler,
+    );
+    try {
+      painter.layout(maxWidth: context.columnWidth);
+      final List<TextPageSlice> pages = paginateText(
+        painter,
+        pageHeight: context.contentHeight,
+      );
+      final List<int> starts = textLineStartOffsets(painter, content);
+      final List<String> rawPages = [];
+      for (final TextPageSlice page in pages) {
+        final int start = page.lineStart < starts.length
+            ? starts[page.lineStart]
+            : content.length;
+        final int end = page.lineEnd < starts.length
+            ? starts[page.lineEnd]
+            : content.length;
+        rawPages.add(end > start ? content.substring(start, end) : '');
+      }
+      return buildPageAiUnits(rawPages);
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  void _ensureAiJob(AiSettings settings, {required bool start}) {
+    final ReaderTextSource? source = _activeSource;
+    if (source == null || source.content.trim().isEmpty) {
+      return;
+    }
+    final int sourceIndex = _activeSourceIndex;
+    final Object signature = _aiJobSignature(settings, source.content);
+    final AiTextJob? existing = _aiJobs[sourceIndex];
+    if (existing != null && existing.signature == signature) {
+      if (start && existing.phase == AiJobPhase.idle) {
+        existing.start();
+      }
+      return;
+    }
+    if (existing != null) {
+      existing.removeListener(_onAiJobChanged);
+      existing.dispose();
+      _aiJobs.remove(sourceIndex);
+    }
+    final List<AiTextUnitSpec> units = _buildAiUnits(settings, source.content);
+    if (units.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _aiConfigurationError =
+              'Could not split the chapter text for AI processing';
+        });
+      }
+      return;
+    }
+    final String content = source.content;
+    final AiTextJob job = AiTextJob(
+      settings: settings,
+      client: ref.read(aiClientProvider),
+      units: units,
+      signature: signature,
+      rebuildUnits: () => _buildAiUnits(settings, content),
+    );
+    job.addListener(_onAiJobChanged);
+    _aiJobs[sourceIndex] = job;
+    _aiCacheChecked = true;
+    if (start) {
+      job.start();
+    }
+  }
+
+  void _toggleAiView() {
+    final AiSettings settings = ref.read(aiSettingsProvider);
+    if (!settings.enabled) {
+      return;
+    }
+    final int pageCount = _layout?.pages.length ?? 0;
+    final double progress = pageCount <= 1
+        ? 0
+        : _currentPageIndex.clamp(0, pageCount - 1) / (pageCount - 1);
+    if (_showAiText) {
+      final AiTextJob? aiJob = _currentAiJob;
+      final bool aiDone = aiJob != null && aiJob.phase == AiJobPhase.done;
+      final double restoreProgress = !aiDone && _aiSourceProgress != null
+          ? _aiSourceProgress!
+          : progress;
+      setState(() {
+        _showAiText = false;
+        _aiConfigurationError = null;
+        _pendingProgress = pageCount > 0 ? restoreProgress : null;
+      });
+      return;
+    }
+    final String? configurationError = settings.configurationError;
+    if (configurationError != null) {
+      setState(() {
+        _showAiText = true;
+        _aiConfigurationError = configurationError;
+        _pendingProgress = null;
+        _aiSourceProgress = progress;
+      });
+      return;
+    }
+    if ((_activeSource?.content.trim() ?? '').isEmpty) {
+      setState(() {
+        _showAiText = true;
+        _aiConfigurationError = 'No chapter text available for AI processing';
+        _pendingProgress = null;
+        _aiSourceProgress = progress;
+      });
+      return;
+    }
+    final AiTextJob? existing = _currentAiJob;
+    final bool preserveProgress =
+        existing != null &&
+        existing.signature ==
+            _aiJobSignature(settings, _activeSource!.content) &&
+        existing.phase == AiJobPhase.done;
+    setState(() {
+      _showAiText = true;
+      _aiConfigurationError = null;
+      _aiSourceProgress = progress;
+      _pendingProgress = preserveProgress && pageCount > 0 ? progress : null;
+    });
+    _ensureAiJob(settings, start: true);
+  }
+
+  void _openAiSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const TextAiSettingsScreen()),
+    );
+  }
+
+  Future<void> _openAiManager() async {
+    final bool? clearCache = await showTextAiManagerSheet(
+      context,
+      job: _currentAiJob,
+      onStart: _toggleAiView,
+      onOpenSettings: _openAiSettings,
+    );
+    if (clearCache == true && mounted) {
+      await _clearAiCacheAndJobs();
+    }
   }
 
   int _spreadIndexForPage(List<TextSpread> spreads, int pageIndex) {
@@ -190,6 +577,7 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     }
     final int clamped = pageIndex.clamp(0, pageCount - 1);
     setState(() {
+      _pendingProgress = null;
       _currentPageIndex = clamped;
     });
     _emitProgress();
@@ -366,7 +754,11 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     );
   }
 
-  Widget _buildFloatingHeader(ColorScheme scheme, TextTheme text) {
+  Widget _buildFloatingHeader(
+    ColorScheme scheme,
+    TextTheme text, {
+    required bool aiActive,
+  }) {
     return Positioned(
       top: 0,
       left: 0,
@@ -421,7 +813,9 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
                                 ),
                               ),
                               Text(
-                                _activeSourceLabel,
+                                aiActive
+                                    ? 'AI text · $_activeSourceLabel'
+                                    : _activeSourceLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.bodySmall?.copyWith(
@@ -449,6 +843,89 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
                       ],
                     ),
                   ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAiFloatingBar(
+    ColorScheme scheme, {
+    required AiSettings aiSettings,
+    required AiTextJob? aiJob,
+  }) {
+    final Widget managerIcon;
+    if (aiJob == null) {
+      managerIcon = const Icon(Icons.view_list_rounded);
+    } else {
+      managerIcon = switch (aiJob.phase) {
+        AiJobPhase.running => const SizedBox(
+          width: SuhamaSizes.iconSmall,
+          height: SuhamaSizes.iconSmall,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        AiJobPhase.error => Icon(
+          Icons.error_outline_rounded,
+          color: scheme.error,
+        ),
+        _ => const Icon(Icons.view_list_rounded),
+      };
+    }
+    return Positioned(
+      top: MediaQuery.paddingOf(context).top + 76,
+      right: 12,
+      child: IgnorePointer(
+        ignoring: !_chromeVisible,
+        child: AnimatedSlide(
+          duration: SuhamaMotion.medium,
+          curve: SuhamaMotion.enter,
+          offset: _chromeVisible ? Offset.zero : const Offset(1.2, 0),
+          child: AnimatedOpacity(
+            duration: SuhamaMotion.label,
+            opacity: _chromeVisible ? 1 : 0,
+            child: Material(
+              color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
+              borderRadius: SuhamaRadii.pill,
+              elevation: 3,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: SuhamaRadii.pill,
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+                padding: const EdgeInsets.all(4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: _showAiText
+                          ? 'Show original text'
+                          : 'Show AI text',
+                      onPressed: _toggleAiView,
+                      icon: AnimatedSwitcher(
+                        duration: SuhamaMotion.label,
+                        switchInCurve: SuhamaMotion.enter,
+                        switchOutCurve: SuhamaMotion.exit,
+                        transitionBuilder: _readerFadeScaleTransition,
+                        child: Icon(
+                          _showAiText
+                              ? Icons.auto_awesome_rounded
+                              : Icons.auto_awesome_outlined,
+                          key: ValueKey<bool>(_showAiText),
+                          color: _showAiText ? scheme.primary : null,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'AI manager',
+                      onPressed: _openAiManager,
+                      icon: managerIcon,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -621,8 +1098,85 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
         WakelockPlus.toggle(enable: next);
       },
     );
+    ref.listen<AiSettings>(aiSettingsProvider, (
+      AiSettings? previous,
+      AiSettings next,
+    ) {
+      if (previous == null || previous == next) {
+        return;
+      }
+      final bool initialLoad = previous == const AiSettings();
+      if (initialLoad) {
+        _aiCacheChecked = false;
+        if (mounted) {
+          setState(() {});
+        }
+        return;
+      }
+      final bool outputChanged = !previous.hasSameOutputConfig(next);
+      final bool enabledChanged = previous.enabled != next.enabled;
+      if (outputChanged) {
+        final int pageCount = _layout?.pages.length ?? 0;
+        final double? progress = pageCount > 1
+            ? _currentPageIndex.clamp(0, pageCount - 1) / (pageCount - 1)
+            : null;
+        _clearAiJobs();
+        unawaited(_clearStoredAiCache());
+        _aiCacheChecked = true;
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _showAiText = false;
+          _aiConfigurationError = null;
+          _pendingProgress = pageCount > 0 ? (progress ?? 0) : null;
+          _aiSourceProgress = null;
+        });
+        return;
+      }
+      if (enabledChanged) {
+        if (!next.enabled) {
+          final AiTextJob? job = _currentAiJob;
+          final ReaderTextSource? source = _activeSource;
+          if (job != null && source != null) {
+            unawaited(
+              _writeAiCacheEntry(
+                _buildAiCacheEntry(job.settings, source.content, job),
+              ),
+            );
+          }
+          _cancelAiCacheTimer();
+          _clearAiJobs();
+          final int pageCount = _layout?.pages.length ?? 0;
+          final double? progress = pageCount > 1
+              ? _currentPageIndex.clamp(0, pageCount - 1) / (pageCount - 1)
+              : null;
+          _aiCacheChecked = false;
+          if (!mounted) {
+            return;
+          }
+          setState(() {
+            _showAiText = false;
+            _aiConfigurationError = null;
+            _pendingProgress = pageCount > 0 ? (progress ?? 0) : null;
+            _aiSourceProgress = null;
+          });
+        } else {
+          _aiCacheChecked = false;
+          if (mounted) {
+            setState(() {});
+          }
+        }
+        return;
+      }
+      for (final AiTextJob job in _aiJobs.values) {
+        job.setConcurrency(next.maxConcurrency);
+        job.setStreaming(next.streamResponses);
+      }
+    });
 
     final TextReaderSettings settings = ref.watch(textReaderSettingsProvider);
+    final AiSettings aiSettings = ref.watch(aiSettingsProvider);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
@@ -637,7 +1191,103 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
         : (text.bodyLarge ?? const TextStyle()).copyWith(
             fontFamily: readerFamily,
           );
-    final String content = _activeSource?.content ?? '';
+    final String sourceContent = _activeSource?.content ?? '';
+    final AiTextJob? aiJob = _currentAiJob;
+    if (!_aiCacheChecked && sourceContent.trim().isNotEmpty && aiJob == null) {
+      _aiCacheChecked = true;
+      if (aiSettings.enabled) {
+        unawaited(
+          _restoreAiCache(aiSettings, _activeSourceIndex, sourceContent),
+        );
+      } else {
+        unawaited(_checkCachedChapter(sourceContent));
+      }
+    }
+    final bool aiActive = _showAiText && aiSettings.enabled;
+    String aiDisplayContent = sourceContent;
+    String? aiSetupError;
+    String? aiJobError;
+    bool aiLoading = false;
+    bool aiThinking = false;
+    bool aiStopped = false;
+    VoidCallback? aiRetry;
+    if (aiActive) {
+      final String? configError =
+          _aiConfigurationError ?? aiSettings.configurationError;
+      if (configError != null) {
+        aiDisplayContent = '';
+        aiSetupError = configError;
+      } else if (aiJob == null) {
+        aiDisplayContent = '';
+        aiSetupError = 'AI processing is not ready';
+      } else {
+        switch (aiJob.phase) {
+          case AiJobPhase.idle:
+            aiDisplayContent = '';
+            aiLoading = true;
+          case AiJobPhase.running:
+            aiDisplayContent = aiJob.displayText;
+            if (aiDisplayContent.trim().isEmpty) {
+              aiLoading = true;
+              aiThinking = aiJob.units.any(
+                (AiTextUnit unit) =>
+                    unit.status == AiUnitStatus.running &&
+                    unit.reasoning.trim().isNotEmpty,
+              );
+            }
+          case AiJobPhase.done:
+            aiDisplayContent = aiJob.displayText;
+            if (aiDisplayContent.trim().isEmpty) {
+              aiDisplayContent = '';
+              aiJobError = 'The model returned an empty response';
+              aiRetry = aiJob.regenerateAll;
+            }
+          case AiJobPhase.stopped:
+            aiDisplayContent = '';
+            aiStopped = true;
+          case AiJobPhase.error:
+            aiDisplayContent = '';
+            aiJobError = aiJob.errorMessage ?? 'AI request failed';
+            aiRetry = aiJob.start;
+        }
+      }
+    }
+    final String displayContent = aiActive ? aiDisplayContent : sourceContent;
+    Widget? aiStateWidget;
+    if (aiActive) {
+      if (aiSetupError != null) {
+        aiStateWidget = EmptyStateView(
+          icon: Icons.auto_awesome_outlined,
+          title: 'AI is not ready',
+          subtitle: aiSetupError,
+          actionLabel: 'Open AI settings',
+          onAction: _openAiSettings,
+        );
+      } else if (aiJobError != null) {
+        aiStateWidget = ErrorStateView(
+          title: 'Could not generate AI text',
+          message: aiJobError,
+          onRetry: aiRetry ?? () {},
+        );
+      } else if (aiStopped) {
+        aiStateWidget = EmptyStateView(
+          icon: Icons.pause_circle_outline_rounded,
+          title: 'AI processing stopped',
+          subtitle: 'Resume or regenerate from the AI manager',
+          actionLabel: 'Resume',
+          onAction: () {
+            aiJob?.start();
+          },
+        );
+      } else if (aiLoading) {
+        aiStateWidget = LoadingStateView(
+          message: aiThinking ? 'Thinking' : 'Generating AI text',
+        );
+      }
+    }
+    final String layoutContent = aiStateWidget != null
+        ? sourceContent
+        : displayContent;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -665,8 +1315,17 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
           final double columnWidth = doubleColumns
               ? math.max(0, (contentWidth - gutter) / 2)
               : contentWidth;
+          _lastLayoutContext = _TextLayoutContext(
+            sourceContent: sourceContent,
+            settings: settings,
+            baseStyle: baseStyle,
+            foreground: palette.foreground,
+            textScaler: textScaler,
+            columnWidth: columnWidth,
+            contentHeight: contentHeight,
+          );
           final Object layoutKey = (
-            content,
+            layoutContent,
             settings.fontSize,
             settings.lineHeight,
             settings.textAlign,
@@ -683,7 +1342,7 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
           if (_layout == null || _layout!.key != layoutKey) {
             final _PagedTextLayout next = _buildLayout(
               key: layoutKey,
-              content: content,
+              content: layoutContent,
               settings: settings,
               baseStyle: baseStyle,
               foreground: palette.foreground,
@@ -706,12 +1365,19 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
 
           final _PagedTextLayout layout = _layout!;
           final int pageCount = layout.pages.length;
+          if (_pendingProgress != null && layout.pages.isNotEmpty) {
+            final double progress = _pendingProgress!;
+            _pendingProgress = null;
+            final int target = (progress * math.max(0, layout.pages.length - 1))
+                .round();
+            _currentPageIndex = target.clamp(0, layout.pages.length - 1);
+          }
           final List<TextSpread> spreads = buildTextSpreads(
             pageCount: pageCount,
             twoColumns: layout.doubleColumns,
           );
           final Object syncKey = (
-            content,
+            layoutContent,
             pageCount,
             layout.doubleColumns,
             settings.direction,
@@ -727,10 +1393,19 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
           }
 
           final bool showPill =
-              !_chromeVisible && settings.showPageCounter && pageCount > 0;
+              !_chromeVisible &&
+              settings.showPageCounter &&
+              pageCount > 0 &&
+              aiStateWidget == null;
 
           Widget body;
-          if (pageCount == 0) {
+          if (aiStateWidget != null) {
+            body = GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggleChrome,
+              child: aiStateWidget,
+            );
+          } else if (pageCount == 0) {
             body = GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggleChrome,
@@ -760,8 +1435,14 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
             children: [
               body,
               _buildCounterPill(scheme, text, visible: showPill),
-              _buildFloatingHeader(scheme, text),
-              if (pageCount > 0)
+              _buildFloatingHeader(scheme, text, aiActive: aiActive),
+              if (aiSettings.enabled)
+                _buildAiFloatingBar(
+                  scheme,
+                  aiSettings: aiSettings,
+                  aiJob: aiJob,
+                ),
+              if (pageCount > 0 && aiStateWidget == null)
                 _buildFloatingFooter(
                   scheme: scheme,
                   text: text,
@@ -774,6 +1455,26 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
       ),
     );
   }
+}
+
+class _TextLayoutContext {
+  const _TextLayoutContext({
+    required this.sourceContent,
+    required this.settings,
+    required this.baseStyle,
+    required this.foreground,
+    required this.textScaler,
+    required this.columnWidth,
+    required this.contentHeight,
+  });
+
+  final String sourceContent;
+  final TextReaderSettings settings;
+  final TextStyle baseStyle;
+  final Color foreground;
+  final TextScaler textScaler;
+  final double columnWidth;
+  final double contentHeight;
 }
 
 class _PagedTextLayout {

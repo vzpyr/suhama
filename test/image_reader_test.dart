@@ -21,6 +21,12 @@ class _FakeUpscalerService extends MangaUpscalerService {
   final Future<String?>? _pending;
 
   @override
+  Future<void> prepareChapterCache({
+    required String chapterKey,
+    required MangaUpscaleModel model,
+  }) async {}
+
+  @override
   Future<String?> upscalePage({
     required MangaPageSource page,
     required MangaUpscaleModel model,
@@ -98,6 +104,66 @@ void main() {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('image_reader_invert_colors'), isTrue);
   });
+
+  testWidgets(
+    'reader settings includes merged upscaler list and storage actions',
+    (WidgetTester tester) async {
+      final Uint8List redPage = (await tester.runAsync(
+        () => _solidPng(40, 60, const Color.fromARGB(255, 220, 20, 20)),
+      ))!;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            mangaUpscalerServiceProvider.overrideWithValue(
+              _FakeUpscalerService('/tmp/upscaled.png'),
+            ),
+            mangaUpscalerStorageProvider.overrideWith(
+              (ref) async => const MangaUpscalerStorageInfo(
+                downloadedModels: {MangaUpscaleModel.cunetClean},
+                modelsBytes: 2048,
+                cacheBytes: 4096,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            home: ImageReaderScreen(
+              title: 'Test Manga',
+              chapterLabel: 'Chapter 1',
+              sources: [
+                ReaderChapterSource(
+                  label: 'Chapter 1',
+                  pages: [MangaPageSource.memory(id: 'p1', bytes: redPage)],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Reader settings'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Delete all models'),
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Image upscaler'), findsOneWidget);
+      expect(find.text('Waifu2x fast'), findsOneWidget);
+      expect(find.text('Clear upscaled cache'), findsOneWidget);
+      expect(find.text('Delete all models'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('Waifu2x fast'),
+          matching: find.byType(ListTile),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Delete model'), findsOneWidget);
+      expect(find.byTooltip('Download model'), findsNWidgets(2));
+    },
+  );
 
   testWidgets('save button saves original single page bytes', (
     WidgetTester tester,

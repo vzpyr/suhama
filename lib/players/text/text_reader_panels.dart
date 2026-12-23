@@ -1,11 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ai/ai_settings.dart';
 import '../../screens/settings/font_picker_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/suhama_tokens.dart';
+import 'text_ai_settings_screen.dart';
 import 'text_page_model.dart';
 import 'text_reader_settings.dart';
+
+String _aiSettingsSummary(AiSettings settings) {
+  if (!settings.enabled) {
+    return 'Off';
+  }
+  if (settings.configurationError != null) {
+    return 'Setup incomplete';
+  }
+  final String model = settings.model.trim();
+  return switch (settings.promptMode) {
+    AiPromptMode.translation =>
+      'Translation · ${settings.targetLanguage.trim()} · $model',
+    AiPromptMode.custom => 'Custom · $model',
+  };
+}
 
 Future<void> showTextReaderSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -43,12 +60,14 @@ class TextReaderSettingsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final TextReaderSettings settings = ref.watch(textReaderSettingsProvider);
     final ThemeSettings appSettings = ref.watch(themeSettingsProvider);
+    final AiSettings aiSettings = ref.watch(aiSettingsProvider);
     final TextReaderSettingsNotifier notifier = ref.read(
       textReaderSettingsProvider.notifier,
     );
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
+    final String aiSummary = _aiSettingsSummary(aiSettings);
 
     return _ReaderModalShell(
       title: 'Reader settings',
@@ -301,6 +320,28 @@ class TextReaderSettingsSheet extends ConsumerWidget {
                   ),
                   value: settings.keepScreenOn,
                   onChanged: notifier.setKeepScreenOn,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _SettingsGroup(
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('AI processing'),
+                  subtitle: Text(
+                    aiSummary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TextAiSettingsScreen(),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
