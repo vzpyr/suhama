@@ -278,6 +278,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byTooltip('Add to library'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byTooltip('Add to library'),
+          matching: find.byIcon(Icons.fact_check_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.bookmark_border_rounded), findsNothing);
+      expect(find.byIcon(Icons.bookmark_rounded), findsNothing);
 
       await tester.tap(find.byTooltip('Add to library'));
       await tester.pumpAndSettle();

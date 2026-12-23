@@ -136,13 +136,9 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
         : nativeConnected
         ? 'Track on $trackerService'
         : 'Add to library';
-    final IconData entryIcon = isTracked
+    final IconData entryIcon = isTracked || isSaved
         ? Icons.fact_check_rounded
-        : isSaved
-        ? Icons.bookmark_rounded
-        : nativeConnected || yamtrackConnected
-        ? Icons.fact_check_outlined
-        : Icons.bookmark_border_rounded;
+        : Icons.fact_check_outlined;
     final int actionCount = 1 + (browserUrl != null ? 1 : 0);
 
     return Scaffold(
