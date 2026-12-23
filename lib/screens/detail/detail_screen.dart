@@ -121,14 +121,29 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
         ref.watch(yamtrackEntryProvider(yamtrackTarget)).value != null;
     final bool isTracked = isNativeTracked || isYamtrackTracked;
     final String trackerService = isSimklDomain ? 'Simkl' : 'AniList';
-    final String trackerTooltip = nativeConnected && yamtrackConnected
-        ? (isTracked ? 'Edit tracker entry' : 'Track title')
+    final String entryTooltip = isTracked
+        ? (nativeConnected && yamtrackConnected
+              ? 'Edit tracker entry'
+              : yamtrackConnected && !nativeConnected
+              ? 'Edit Yamtrack entry'
+              : 'Edit $trackerService entry')
+        : isSaved
+        ? 'Edit library entry'
+        : nativeConnected && yamtrackConnected
+        ? 'Track title'
         : yamtrackConnected && !nativeConnected
-        ? (isTracked ? 'Edit Yamtrack entry' : 'Track on Yamtrack')
-        : (isTracked
-              ? 'Edit $trackerService entry'
-              : 'Track on $trackerService');
-    final int actionCount = 2 + (browserUrl != null ? 1 : 0);
+        ? 'Track on Yamtrack'
+        : nativeConnected
+        ? 'Track on $trackerService'
+        : 'Add to library';
+    final IconData entryIcon = isTracked
+        ? Icons.fact_check_rounded
+        : isSaved
+        ? Icons.bookmark_rounded
+        : nativeConnected || yamtrackConnected
+        ? Icons.fact_check_outlined
+        : Icons.bookmark_border_rounded;
+    final int actionCount = 1 + (browserUrl != null ? 1 : 0);
 
     return Scaffold(
       body: NestedScrollView(
@@ -155,40 +170,14 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: IconButton(
-                    tooltip: trackerTooltip,
+                    tooltip: entryTooltip,
                     style: IconButton.styleFrom(
                       backgroundColor: scheme.surface.withValues(alpha: 0.72),
                       foregroundColor: scheme.onSurface,
                     ),
-                    icon: Icon(
-                      isTracked
-                          ? Icons.fact_check_rounded
-                          : Icons.fact_check_outlined,
-                      size: 20,
-                    ),
-                    onPressed: () => showTrackerEntrySheet(
-                      context,
-                      summary: summary,
-                      detail: detail,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: IconButton(
-                    tooltip: isSaved ? 'Edit library entry' : 'Add to library',
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.surface.withValues(alpha: 0.72),
-                      foregroundColor: scheme.onSurface,
-                    ),
-                    icon: Icon(
-                      isSaved
-                          ? Icons.bookmark_rounded
-                          : Icons.bookmark_border_rounded,
-                      size: 20,
-                    ),
+                    icon: Icon(entryIcon, size: 20),
                     onPressed: () =>
-                        _openLibrarySheet(context, summary, savedEntry),
+                        _openEntrySheet(context, summary, detail, savedEntry),
                   ),
                 ),
                 if (browserUrl != null)
@@ -327,15 +316,16 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
     );
   }
 
-  Future<void> _openLibrarySheet(
+  Future<void> _openEntrySheet(
     BuildContext context,
     MediaSummary summary,
+    MediaDetail? detail,
     LibraryEntry? existing,
   ) async {
-    final LibrarySheetResult? result = await showLibraryEntrySheet(
+    final LibrarySheetResult? result = await showTrackerEntrySheet(
       context,
       summary: summary,
-      existing: existing,
+      detail: detail,
     );
     if (result == null || !mounted) {
       return;

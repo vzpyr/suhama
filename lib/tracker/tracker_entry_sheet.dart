@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/enums.dart';
 import '../core/models.dart';
+import '../library/library_entry_sheet.dart';
+import '../library/library_models.dart';
+import '../library/library_providers.dart';
 import '../theme/suhama_tokens.dart';
 import 'anilist_entry_sheet.dart';
 import 'anilist_tracker_providers.dart';
@@ -13,12 +16,12 @@ import 'yamtrack_entry_sheet.dart';
 import 'yamtrack_tracker_models.dart';
 import 'yamtrack_tracker_providers.dart';
 
-Future<void> showTrackerEntrySheet(
+Future<LibrarySheetResult?> showTrackerEntrySheet(
   BuildContext context, {
   required MediaSummary summary,
   MediaDetail? detail,
 }) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<LibrarySheetResult>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -38,6 +41,8 @@ Future<void> showTrackerEntrySheet(
   );
 }
 
+enum _EntryTab { local, native, yamtrack }
+
 class TrackerEntrySheetHost extends ConsumerStatefulWidget {
   const TrackerEntrySheetHost({super.key, required this.summary, this.detail});
 
@@ -50,7 +55,7 @@ class TrackerEntrySheetHost extends ConsumerStatefulWidget {
 }
 
 class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
-  bool? _selectedYamtrack;
+  _EntryTab? _selectedTab;
 
   @override
   Widget build(BuildContext context) {
@@ -62,9 +67,23 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
         ref.watch(yamtrackAuthProvider).value?.isLoggedIn ?? false;
     final PrimaryTracker primary = ref.watch(primaryTrackerProvider);
 
-    final bool bothConnected = nativeConnected && yamtrackConnected;
+    final List<LibraryEntry> entries =
+        ref.watch(libraryProvider).value ?? const [];
+    final String entryKey = libraryEntryKey(
+      domain: widget.summary.domain,
+      provider: widget.summary.provider,
+      catalogId: widget.summary.id,
+    );
+    LibraryEntry? savedEntry;
+    for (final LibraryEntry entry in entries) {
+      if (entry.key == entryKey) {
+        savedEntry = entry;
+        break;
+      }
+    }
+
     final int? trackerMediaId = int.tryParse(widget.summary.id);
-    final bool hasNativeEntry = bothConnected && trackerMediaId != null
+    final bool hasNativeEntry = nativeConnected && trackerMediaId != null
         ? (isSimklDomain
               ? ref
                         .watch(
@@ -78,38 +97,79 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
               : ref.watch(anilistEntryProvider(trackerMediaId)).value?.entry !=
                     null)
         : false;
-    final YamtrackTarget? yamtrackTarget = bothConnected
+    final YamtrackTarget? yamtrackTarget = yamtrackConnected
         ? resolveYamtrackTarget(widget.summary, detail: widget.detail)
         : null;
     final bool hasYamtrackEntry =
-        bothConnected &&
+        yamtrackConnected &&
         yamtrackTarget != null &&
         ref.watch(yamtrackEntryProvider(yamtrackTarget)).value != null;
-    final bool defaultYamtrack = hasYamtrackEntry && !hasNativeEntry
+
+    final List<_EntryTab> tabs = [
+      _EntryTab.local,
+      if (nativeConnected) _EntryTab.native,
+      if (yamtrackConnected) _EntryTab.yamtrack,
+    ];
+
+    final bool useYamtrackDefault = hasYamtrackEntry && !hasNativeEntry
         ? true
         : hasNativeEntry && !hasYamtrackEntry
         ? false
         : primary == PrimaryTracker.yamtrack;
-    final bool useYamtrack = bothConnected
-        ? (_selectedYamtrack ?? defaultYamtrack)
-        : (yamtrackConnected && !nativeConnected);
 
-    final Widget activeSheet = useYamtrack
-        ? YamtrackEntrySheet(summary: widget.summary, detail: widget.detail)
-        : isSimklDomain
-        ? SimklEntrySheet(
-            summary: widget.summary,
-            episodes: widget.detail?.episodes ?? const [],
-            totalEpisodes: widget.detail?.episodeCount,
-            releaseDate: widget.detail?.startDateTime,
-          )
-        : AniListEntrySheet(summary: widget.summary);
+    _EntryTab defaultTab() {
+      if (!nativeConnected && !yamtrackConnected) {
+        return _EntryTab.local;
+      }
+      if (savedEntry != null && !hasNativeEntry && !hasYamtrackEntry) {
+        return _EntryTab.local;
+      }
+      if (nativeConnected && yamtrackConnected) {
+        return useYamtrackDefault ? _EntryTab.yamtrack : _EntryTab.native;
+      }
+      if (yamtrackConnected) {
+        return _EntryTab.yamtrack;
+      }
+      return _EntryTab.native;
+    }
 
-    if (!bothConnected) {
+    final _EntryTab selected =
+        _selectedTab != null && tabs.contains(_selectedTab)
+        ? _selectedTab!
+        : defaultTab();
+
+    String labelFor(_EntryTab tab) {
+      return switch (tab) {
+        _EntryTab.local => 'Local',
+        _EntryTab.native => isSimklDomain ? 'Simkl' : 'AniList',
+        _EntryTab.yamtrack => 'Yamtrack',
+      };
+    }
+
+    final Widget activeSheet = switch (selected) {
+      _EntryTab.local => LibraryEntrySheet(
+        summary: widget.summary,
+        existing: savedEntry,
+      ),
+      _EntryTab.yamtrack => YamtrackEntrySheet(
+        summary: widget.summary,
+        detail: widget.detail,
+      ),
+      _EntryTab.native =>
+        isSimklDomain
+            ? SimklEntrySheet(
+                summary: widget.summary,
+                episodes: widget.detail?.episodes ?? const [],
+                totalEpisodes: widget.detail?.episodeCount,
+                releaseDate: widget.detail?.startDateTime,
+              )
+            : AniListEntrySheet(summary: widget.summary),
+    };
+
+    if (tabs.length == 1) {
       return activeSheet;
     }
 
-    final String nativeLabel = isSimklDomain ? 'Simkl' : 'AniList';
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -120,15 +180,16 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
             SuhamaSpacing.xl,
             SuhamaSpacing.md,
           ),
-          child: _TrackerPillSwitcher(
-            nativeLabel: nativeLabel,
-            yamtrackSelected: useYamtrack,
-            onChanged: (bool nextYamtrack) {
-              if (nextYamtrack == useYamtrack) {
+          child: _EntryPillSwitcher(
+            labels: [for (final _EntryTab tab in tabs) labelFor(tab)],
+            selectedIndex: tabs.indexOf(selected),
+            onChanged: (int index) {
+              final _EntryTab next = tabs[index];
+              if (next == selected) {
                 return;
               }
               HapticFeedback.selectionClick();
-              setState(() => _selectedYamtrack = nextYamtrack);
+              setState(() => _selectedTab = next);
             },
           ),
         ),
@@ -138,22 +199,21 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
   }
 }
 
-class _TrackerPillSwitcher extends StatelessWidget {
-  const _TrackerPillSwitcher({
-    required this.nativeLabel,
-    required this.yamtrackSelected,
+class _EntryPillSwitcher extends StatelessWidget {
+  const _EntryPillSwitcher({
+    required this.labels,
+    required this.selectedIndex,
     required this.onChanged,
   });
 
-  final String nativeLabel;
-  final bool yamtrackSelected;
-  final ValueChanged<bool> onChanged;
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final int selectedIndex = yamtrackSelected ? 1 : 0;
 
     return Material(
       color: scheme.surfaceContainerLow,
@@ -163,7 +223,7 @@ class _TrackerPillSwitcher extends StatelessWidget {
         padding: const EdgeInsets.all(SuhamaSpacing.xs),
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            final double segmentWidth = constraints.maxWidth / 2;
+            final double segmentWidth = constraints.maxWidth / labels.length;
             return Stack(
               children: [
                 AnimatedPositioned(
@@ -182,44 +242,28 @@ class _TrackerPillSwitcher extends StatelessWidget {
                 ),
                 Row(
                   children: [
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: SuhamaRadii.pill,
-                        onTap: () => onChanged(false),
-                        child: SizedBox(
-                          height: 36,
-                          child: Center(
-                            child: Text(
-                              nativeLabel,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: !yamtrackSelected
-                                    ? scheme.onSecondaryContainer
-                                    : scheme.onSurfaceVariant,
+                    for (int index = 0; index < labels.length; index++)
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: SuhamaRadii.pill,
+                          onTap: () => onChanged(index),
+                          child: SizedBox(
+                            height: 36,
+                            child: Center(
+                              child: Text(
+                                labels[index],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: index == selectedIndex
+                                      ? scheme.onSecondaryContainer
+                                      : scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: SuhamaRadii.pill,
-                        onTap: () => onChanged(true),
-                        child: SizedBox(
-                          height: 36,
-                          child: Center(
-                            child: Text(
-                              'Yamtrack',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: yamtrackSelected
-                                    ? scheme.onSecondaryContainer
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ],

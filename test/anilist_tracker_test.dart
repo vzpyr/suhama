@@ -715,7 +715,7 @@ void main() {
     expect(client.lastDeletedId, 88);
   });
 
-  testWidgets('detail screen shows tracking button for all domains', (
+  testWidgets('detail screen shows single entry button for all domains', (
     WidgetTester tester,
   ) async {
     final _MemoryTokenStore store = _MemoryTokenStore();
@@ -744,15 +744,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final Finder trackFinder = find.byTooltip(
-        domain == MediaDomain.tv ? 'Track on Simkl' : 'Track on AniList',
-      );
-      expect(trackFinder, findsOneWidget);
-      final Offset trackCenter = tester.getCenter(trackFinder);
-      final Offset bookmarkCenter = tester.getCenter(
-        find.byTooltip('Add to library'),
-      );
-      expect(trackCenter.dx, lessThan(bookmarkCenter.dx));
+      expect(find.byTooltip('Add to library'), findsOneWidget);
+      expect(find.byTooltip('Track on AniList'), findsNothing);
+      expect(find.byTooltip('Track on Simkl'), findsNothing);
+      expect(find.byTooltip('Edit library entry'), findsNothing);
     }
   });
 

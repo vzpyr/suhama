@@ -725,6 +725,9 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              libraryStorageProvider.overrideWith(
+                (ref) async => _MemoryLibraryStorage(),
+              ),
               yamtrackTokenStoreProvider.overrideWithValue(yamStore),
               anilistTokenStoreProvider.overrideWithValue(aniStore),
               simklTokenStoreProvider.overrideWithValue(_EmptySimklStore()),
@@ -758,8 +761,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.text('Local'), findsOneWidget);
         expect(find.text('AniList'), findsOneWidget);
         expect(find.text('Yamtrack'), findsOneWidget);
+        await tester.tap(find.text('Local'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add to library'), findsOneWidget);
         await tester.tap(find.text('Yamtrack'));
         await tester.pumpAndSettle();
         expect(find.text('Track on Yamtrack'), findsOneWidget);
@@ -905,6 +912,9 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              libraryStorageProvider.overrideWith(
+                (ref) async => _MemoryLibraryStorage(),
+              ),
               yamtrackTokenStoreProvider.overrideWithValue(yamStore),
               anilistTokenStoreProvider.overrideWithValue(aniStore),
               simklTokenStoreProvider.overrideWithValue(_EmptySimklStore()),
