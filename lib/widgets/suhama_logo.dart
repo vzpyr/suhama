@@ -64,15 +64,15 @@ class _SuhamaLogoPillState extends State<SuhamaLogoPill>
           begin: 0,
           end: 1,
         ).chain(CurveTween(curve: SuhamaMotion.enter)),
-        weight: 18,
+        weight: 12,
       ),
-      TweenSequenceItem<double>(tween: ConstantTween<double>(1), weight: 42),
+      TweenSequenceItem<double>(tween: ConstantTween<double>(1), weight: 68),
       TweenSequenceItem<double>(
         tween: Tween<double>(
           begin: 1,
           end: 0,
         ).chain(CurveTween(curve: SuhamaMotion.exit)),
-        weight: 40,
+        weight: 20,
       ),
     ]).animate(_blushController);
   }
@@ -150,27 +150,27 @@ class _SuhamaLogoPainter extends CustomPainter {
     if (blush > 0) {
       final double intensity = blush.clamp(0.0, 1.0).toDouble();
       final Paint glow = Paint()
-        ..color = SuhamaLogoColors.blush.withValues(alpha: 0.68 * intensity)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.1);
+        ..color = SuhamaLogoColors.blush.withValues(alpha: 0.84 * intensity)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.8);
       canvas.drawOval(
         Rect.fromCenter(
           center: const Offset(41.5, 61.5),
-          width: 17,
-          height: 6.5,
+          width: 19,
+          height: 7.5,
         ),
         glow,
       );
       canvas.drawOval(
         Rect.fromCenter(
           center: const Offset(67.5, 61.5),
-          width: 17,
-          height: 6.5,
+          width: 19,
+          height: 7.5,
         ),
         glow,
       );
       final Paint stroke = Paint()
-        ..color = SuhamaLogoColors.blush.withValues(alpha: 0.9 * intensity)
-        ..strokeWidth = 1.25
+        ..color = SuhamaLogoColors.blush.withValues(alpha: intensity)
+        ..strokeWidth = 1.45
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
       for (final (Offset start, Offset end) in const [
