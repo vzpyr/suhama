@@ -35,6 +35,8 @@ class DetailScreen extends ConsumerStatefulWidget {
 class _DetailScreenState extends ConsumerState<DetailScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  final DetailDetailsTabState _detailsTabState = DetailDetailsTabState();
+  final DetailMediaTabState _mediaTabState = DetailMediaTabState();
 
   @override
   void initState() {
@@ -53,6 +55,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _mediaTabState.dispose();
     super.dispose();
   }
 
@@ -301,8 +304,8 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
           data: (loaded) => TabBarView(
             controller: _tabController,
             children: [
-              DetailDetailsTab(detail: loaded),
-              DetailMediaTab(detail: loaded),
+              DetailDetailsTab(detail: loaded, state: _detailsTabState),
+              DetailMediaTab(detail: loaded, state: _mediaTabState),
             ],
           ),
         ),

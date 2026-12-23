@@ -26,10 +26,31 @@ import '../../widgets/suhama_search_field.dart';
 import '../extensions/extensions_screen.dart';
 import '../../theme/suhama_tokens.dart';
 
+class DetailMediaTabState extends ChangeNotifier {
+  int? selectedSeason;
+  bool newestFirst = false;
+  final Set<String> expandedEntries = {};
+  ExtensionRecord? selectedExtension;
+  ExtensionDetail? extensionDetail;
+  ExtensionPagedResult? searchResult;
+  String? searchQuery;
+  String? selectedItemId;
+  bool loadingExtension = false;
+  bool didAutoSelectExtension = false;
+  String? extensionError;
+  String? loadingEntryId;
+  int loadToken = 0;
+
+  void notify() {
+    notifyListeners();
+  }
+}
+
 class DetailMediaTab extends ConsumerStatefulWidget {
-  const DetailMediaTab({super.key, required this.detail});
+  const DetailMediaTab({super.key, required this.detail, this.state});
 
   final MediaDetail detail;
+  final DetailMediaTabState? state;
 
   @override
   ConsumerState<DetailMediaTab> createState() => _DetailMediaTabState();
@@ -54,19 +75,86 @@ class _ContinueTarget {
 }
 
 class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
-  int? _selectedSeason;
-  bool _newestFirst = false;
-  final Set<String> _expandedEntries = {};
-  ExtensionRecord? _selectedExtension;
-  ExtensionDetail? _extensionDetail;
-  ExtensionPagedResult? _searchResult;
-  String? _searchQuery;
-  String? _selectedItemId;
-  bool _loadingExtension = false;
-  bool _didAutoSelectExtension = false;
-  String? _extensionError;
-  String? _loadingEntryId;
-  int _loadToken = 0;
+  late DetailMediaTabState _state;
+  bool _ownsState = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsState = widget.state == null;
+    _state = widget.state ?? DetailMediaTabState();
+    _state.addListener(_onStateChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant DetailMediaTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state != oldWidget.state) {
+      _state.removeListener(_onStateChanged);
+      if (_ownsState) {
+        _state.dispose();
+      }
+      _ownsState = widget.state == null;
+      _state = widget.state ?? DetailMediaTabState();
+      _state.addListener(_onStateChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_onStateChanged);
+    if (_ownsState) {
+      _state.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  int? get _selectedSeason => _state.selectedSeason;
+  set _selectedSeason(int? value) => _state.selectedSeason = value;
+
+  bool get _newestFirst => _state.newestFirst;
+  set _newestFirst(bool value) => _state.newestFirst = value;
+
+  Set<String> get _expandedEntries => _state.expandedEntries;
+
+  ExtensionRecord? get _selectedExtension => _state.selectedExtension;
+  set _selectedExtension(ExtensionRecord? value) =>
+      _state.selectedExtension = value;
+
+  ExtensionDetail? get _extensionDetail => _state.extensionDetail;
+  set _extensionDetail(ExtensionDetail? value) =>
+      _state.extensionDetail = value;
+
+  ExtensionPagedResult? get _searchResult => _state.searchResult;
+  set _searchResult(ExtensionPagedResult? value) => _state.searchResult = value;
+
+  String? get _searchQuery => _state.searchQuery;
+  set _searchQuery(String? value) => _state.searchQuery = value;
+
+  String? get _selectedItemId => _state.selectedItemId;
+  set _selectedItemId(String? value) => _state.selectedItemId = value;
+
+  bool get _loadingExtension => _state.loadingExtension;
+  set _loadingExtension(bool value) => _state.loadingExtension = value;
+
+  bool get _didAutoSelectExtension => _state.didAutoSelectExtension;
+  set _didAutoSelectExtension(bool value) =>
+      _state.didAutoSelectExtension = value;
+
+  String? get _extensionError => _state.extensionError;
+  set _extensionError(String? value) => _state.extensionError = value;
+
+  String? get _loadingEntryId => _state.loadingEntryId;
+  set _loadingEntryId(String? value) => _state.loadingEntryId = value;
+
+  int get _loadToken => _state.loadToken;
+  set _loadToken(int value) => _state.loadToken = value;
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +323,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     };
 
     return ListView(
+      key: PageStorageKey<String>('detail_media_${summary.heroTag}'),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: [
         _ExtensionSelectorCard(
@@ -728,76 +817,75 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
         extensionServiceProvider.future,
       );
       final ExtensionPagedResult paged = await service.search(record, query, 1);
-      if (!mounted || token != _loadToken) {
+      if (token != _loadToken) {
         return;
       }
       if (paged.items.isEmpty) {
-        setState(() {
-          _searchResult = paged;
-          _selectedItemId = null;
-          _extensionDetail = null;
-          _extensionError = 'No results found';
-          _loadingExtension = false;
-        });
+        _searchResult = paged;
+        _selectedItemId = null;
+        _extensionDetail = null;
+        _extensionError = 'No results found';
+        _loadingExtension = false;
+        _state.notify();
         return;
       }
       final ExtensionMediaItem first = paged.items.first;
-      setState(() {
-        _searchResult = paged;
-        _selectedItemId = first.id;
-      });
-      await _loadDetail(record, first.id, token);
+      _searchResult = paged;
+      _selectedItemId = first.id;
+      _state.notify();
+      await _loadDetail(record, first.id, token, service: service);
     } catch (error) {
-      if (!mounted || token != _loadToken) {
+      if (token != _loadToken) {
         return;
       }
-      setState(() {
-        _extensionDetail = null;
-        _extensionError = _reason(error);
-        _loadingExtension = false;
-      });
+      _extensionDetail = null;
+      _extensionError = _reason(error);
+      _loadingExtension = false;
+      _state.notify();
     }
   }
 
   Future<void> _loadDetail(
     ExtensionRecord record,
     String itemId,
-    int token,
-  ) async {
-    setState(() {
-      _selectedItemId = itemId;
-      _extensionDetail = null;
-      _extensionError = null;
-      _loadingExtension = true;
-      _selectedSeason = null;
-      _expandedEntries.clear();
-    });
+    int token, {
+    ExtensionService? service,
+  }) async {
+    final Future<ExtensionService> serviceFuture = service != null
+        ? Future<ExtensionService>.value(service)
+        : ref.read(extensionServiceProvider.future);
+    _selectedItemId = itemId;
+    _extensionDetail = null;
+    _extensionError = null;
+    _loadingExtension = true;
+    _selectedSeason = null;
+    _expandedEntries.clear();
+    _state.notify();
     try {
-      final ExtensionService service = await ref.read(
-        extensionServiceProvider.future,
+      final ExtensionService resolvedService = await serviceFuture;
+      final ExtensionDetail detail = await resolvedService.details(
+        record,
+        itemId,
       );
-      final ExtensionDetail detail = await service.details(record, itemId);
-      if (!mounted || token != _loadToken) {
+      if (token != _loadToken) {
         return;
       }
       final String emptyMessage =
           widget.detail.summary.domain.medium == MediaMedium.video
           ? 'No episodes found'
           : 'No chapters found';
-      setState(() {
-        _extensionDetail = detail;
-        _loadingExtension = false;
-        _extensionError = detail.entries.isEmpty ? emptyMessage : null;
-      });
+      _extensionDetail = detail;
+      _loadingExtension = false;
+      _extensionError = detail.entries.isEmpty ? emptyMessage : null;
+      _state.notify();
     } catch (error) {
-      if (!mounted || token != _loadToken) {
+      if (token != _loadToken) {
         return;
       }
-      setState(() {
-        _extensionDetail = null;
-        _extensionError = _reason(error);
-        _loadingExtension = false;
-      });
+      _extensionDetail = null;
+      _extensionError = _reason(error);
+      _loadingExtension = false;
+      _state.notify();
     }
   }
 
@@ -1082,12 +1170,9 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
         _showSnackBar('Could not $action: ${_reason(error)}');
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          if (_loadingEntryId == entry.id) {
-            _loadingEntryId = null;
-          }
-        });
+      if (_loadingEntryId == entry.id) {
+        _loadingEntryId = null;
+        _state.notify();
       }
     }
   }

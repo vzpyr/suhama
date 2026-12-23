@@ -10,19 +10,38 @@ import 'character_sheet.dart';
 import 'detail_screen.dart';
 import '../../theme/suhama_tokens.dart';
 
+class DetailDetailsTabState {
+  bool synopsisExpanded = false;
+  bool showSpoilers = false;
+  String? selectedLanguage;
+}
+
 class DetailDetailsTab extends StatefulWidget {
-  const DetailDetailsTab({super.key, required this.detail});
+  const DetailDetailsTab({super.key, required this.detail, this.state});
 
   final MediaDetail detail;
+  final DetailDetailsTabState? state;
 
   @override
   State<DetailDetailsTab> createState() => _DetailDetailsTabState();
 }
 
 class _DetailDetailsTabState extends State<DetailDetailsTab> {
-  bool _synopsisExpanded = false;
-  bool _showSpoilers = false;
-  String? _selectedLanguage;
+  late DetailDetailsTabState _state;
+
+  @override
+  void initState() {
+    super.initState();
+    _state = widget.state ?? DetailDetailsTabState();
+  }
+
+  @override
+  void didUpdateWidget(covariant DetailDetailsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state != null && widget.state != oldWidget.state) {
+      _state = widget.state!;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,13 +56,13 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
       detail.characters,
     );
     final String? activeLanguage =
-        _selectedLanguage != null &&
-            availableLanguages.contains(_selectedLanguage)
-        ? _selectedLanguage
+        _state.selectedLanguage != null &&
+            availableLanguages.contains(_state.selectedLanguage)
+        ? _state.selectedLanguage
         : (availableLanguages.isNotEmpty ? availableLanguages.first : null);
     final bool hasSpoilers = detail.tags.any((tag) => tag.isSpoiler);
     final List<MediaTag> visibleTags = detail.tags
-        .where((tag) => _showSpoilers || !tag.isSpoiler)
+        .where((tag) => _state.showSpoilers || !tag.isSpoiler)
         .toList();
     final List<_InfoEntry> infoEntries = _buildInfoEntries(detail);
     final bool hasStatsStrip =
@@ -53,6 +72,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
         detail.statusCounts.isNotEmpty;
 
     return ListView(
+      key: PageStorageKey<String>('detail_details_${detail.summary.heroTag}'),
       padding: const EdgeInsets.fromLTRB(0, 16, 0, 40),
       children: [
         if (detail.nextAiring != null) ...[
@@ -77,8 +97,8 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                     alignment: Alignment.topLeft,
                     child: Text(
                       cleanedSynopsis,
-                      maxLines: _synopsisExpanded ? null : 5,
-                      overflow: _synopsisExpanded
+                      maxLines: _state.synopsisExpanded ? null : 5,
+                      overflow: _state.synopsisExpanded
                           ? TextOverflow.visible
                           : TextOverflow.ellipsis,
                       style: text.bodyMedium?.copyWith(
@@ -94,14 +114,14 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                       child: TextButton(
                         onPressed: () {
                           setState(() {
-                            _synopsisExpanded = !_synopsisExpanded;
+                            _state.synopsisExpanded = !_state.synopsisExpanded;
                           });
                         },
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                         ),
                         child: Text(
-                          _synopsisExpanded ? 'Show less' : 'Show more',
+                          _state.synopsisExpanded ? 'Show less' : 'Show more',
                         ),
                       ),
                     ),
@@ -217,15 +237,15 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                 const Expanded(child: _SectionTitle(title: 'Tags')),
                 if (hasSpoilers)
                   FilterChip(
-                    selected: _showSpoilers,
+                    selected: _state.showSpoilers,
                     showCheckmark: false,
                     chipAnimationStyle: SuhamaMotion.instant,
                     label: Text(
-                      _showSpoilers ? 'Hide spoilers' : 'Show spoilers',
+                      _state.showSpoilers ? 'Hide spoilers' : 'Show spoilers',
                     ),
                     onSelected: (selected) {
                       setState(() {
-                        _showSpoilers = selected;
+                        _state.showSpoilers = selected;
                       });
                     },
                   ),
@@ -258,7 +278,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
                     selected: activeLanguage ?? availableLanguages.first,
                     onSelected: (value) {
                       setState(() {
-                        _selectedLanguage = value;
+                        _state.selectedLanguage = value;
                       });
                     },
                   ),
