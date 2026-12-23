@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -433,6 +434,7 @@ Future<void> _showCoverSheet(BuildContext context, MediaSummary summary) {
     suffix: 'cover',
     aspectRatio: 0.68,
     fit: BoxFit.cover,
+    useNaturalAspectRatio: false,
   );
 }
 
@@ -447,6 +449,7 @@ Future<void> _showBannerSheet(BuildContext context, MediaSummary summary) {
     suffix: hasBanner ? 'banner' : 'cover',
     aspectRatio: hasBanner ? 16 / 9 : 0.68,
     fit: BoxFit.cover,
+    useNaturalAspectRatio: hasBanner,
   );
 }
 
@@ -457,6 +460,7 @@ Future<void> _showImageSheet(
   required String suffix,
   required double aspectRatio,
   required BoxFit fit,
+  required bool useNaturalAspectRatio,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -470,6 +474,7 @@ Future<void> _showImageSheet(
         suffix: suffix,
         aspectRatio: aspectRatio,
         fit: fit,
+        useNaturalAspectRatio: useNaturalAspectRatio,
       );
     },
   );
@@ -482,6 +487,7 @@ class _ImagePreviewSheet extends StatefulWidget {
     required this.suffix,
     required this.aspectRatio,
     required this.fit,
+    required this.useNaturalAspectRatio,
   });
 
   final String? url;
@@ -489,6 +495,7 @@ class _ImagePreviewSheet extends StatefulWidget {
   final String suffix;
   final double aspectRatio;
   final BoxFit fit;
+  final bool useNaturalAspectRatio;
 
   @override
   State<_ImagePreviewSheet> createState() => _ImagePreviewSheetState();
@@ -498,8 +505,76 @@ class _ImagePreviewSheetState extends State<_ImagePreviewSheet> {
   bool _saving = false;
   bool _isError = false;
   String? _status;
+  double? _naturalAspectRatio;
+  bool _probeStarted = false;
+  ImageStream? _probeStream;
+  ImageStreamListener? _probeListener;
 
   bool get _hasUrl => widget.url != null && widget.url!.trim().isNotEmpty;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _probeNaturalAspectRatio();
+  }
+
+  @override
+  void dispose() {
+    final ImageStream? stream = _probeStream;
+    final ImageStreamListener? listener = _probeListener;
+    if (stream != null && listener != null) {
+      stream.removeListener(listener);
+    }
+    super.dispose();
+  }
+
+  void _probeNaturalAspectRatio() {
+    if (_probeStarted || !widget.useNaturalAspectRatio || !_hasUrl) {
+      return;
+    }
+    _probeStarted = true;
+    final String url = widget.url!.trim();
+    final ImageProvider<Object> provider = ResizeImage(
+      CachedNetworkImageProvider(
+        url,
+        headers: {'User-Agent': activeNetworkSettings.resolvedUserAgent},
+      ),
+      width: 1080,
+    );
+    final ImageStream stream = provider.resolve(
+      createLocalImageConfiguration(context),
+    );
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool synchronousCall) {
+        stream.removeListener(listener);
+        _probeStream = null;
+        _probeListener = null;
+        final double imageWidth = info.image.width.toDouble();
+        final double imageHeight = info.image.height.toDouble();
+        if (imageWidth <= 0 || imageHeight <= 0) {
+          return;
+        }
+        final double ratio = imageWidth / imageHeight;
+        if (synchronousCall) {
+          _naturalAspectRatio = ratio;
+          return;
+        }
+        if (!mounted) {
+          return;
+        }
+        setState(() => _naturalAspectRatio = ratio);
+      },
+      onError: (Object error, StackTrace? stackTrace) {
+        stream.removeListener(listener);
+        _probeStream = null;
+        _probeListener = null;
+      },
+    );
+    _probeStream = stream;
+    _probeListener = listener;
+    stream.addListener(listener);
+  }
 
   Future<void> _save() async {
     final String? url = widget.url?.trim();
@@ -547,10 +622,11 @@ class _ImagePreviewSheetState extends State<_ImagePreviewSheet> {
     final double maxWidth = size.width - 48;
     final double maxHeight = size.height * 0.58;
     double width = maxWidth;
-    double height = width / widget.aspectRatio;
+    final double aspectRatio = _naturalAspectRatio ?? widget.aspectRatio;
+    double height = width / aspectRatio;
     if (height > maxHeight) {
       height = maxHeight;
-      width = height * widget.aspectRatio;
+      width = height * aspectRatio;
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
