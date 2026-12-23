@@ -2,16 +2,41 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/network.dart';
 import '../../widgets/state_views.dart';
+import 'image_gallery_saver.dart';
 import 'image_page_model.dart';
 import 'image_reader_panels.dart';
 import 'image_reader_settings.dart';
 import '../../theme/suhama_tokens.dart';
+
+const ColorFilter _invertColorFilter = ColorFilter.matrix(<double>[
+  -1,
+  0,
+  0,
+  0,
+  255,
+  0,
+  -1,
+  0,
+  0,
+  255,
+  0,
+  0,
+  -1,
+  0,
+  255,
+  0,
+  0,
+  0,
+  1,
+  0,
+]);
 
 class ImageReaderScreen extends ConsumerStatefulWidget {
   const ImageReaderScreen({
@@ -41,6 +66,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   bool _chromeVisible = true;
   int _currentPageIndex = 0;
   bool _isZoomed = false;
+  bool _savingImage = false;
   int _zoomResetToken = 0;
   int _lastSyncedSpreadCount = -1;
   bool _lastSyncedDoublePage = false;
@@ -186,6 +212,10 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
         _lastSyncedDoublePage == doublePageActive) {
       return;
     }
+    if (_pageController.hasClients &&
+        _pageController.position.isScrollingNotifier.value) {
+      return;
+    }
     _lastSyncedSpreadCount = spreads.length;
     _lastSyncedDoublePage = doublePageActive;
     final int targetSpread = _spreadIndexForPage(spreads, _currentPageIndex);
@@ -193,11 +223,61 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       if (!mounted || !_pageController.hasClients) {
         return;
       }
+      if (_pageController.position.isScrollingNotifier.value) {
+        _lastSyncedSpreadCount = -1;
+        return;
+      }
       final int currentPage = _pageController.page?.round() ?? 0;
       if (currentPage != targetSpread) {
         _pageController.jumpToPage(targetSpread);
       }
     });
+  }
+
+  Future<void> _saveCurrentImage(
+    ImageReaderSettings settings,
+    List<ReaderSpread> spreads,
+  ) async {
+    final List<MangaPageSource> pages = _pages;
+    if (_savingImage || pages.isEmpty) {
+      return;
+    }
+    final int safePage = _currentPageIndex.clamp(0, pages.length - 1);
+    final ReaderSpread spread =
+        settings.layoutMode == ReaderLayoutMode.paged && spreads.isNotEmpty
+        ? spreads[_spreadIndexForPage(spreads, safePage)]
+        : ReaderSpread([safePage]);
+    setState(() => _savingImage = true);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      await saveSpreadToGallery(
+        pages: pages,
+        spread: spread,
+        isRtl: settings.direction == ReaderDirection.rtl,
+        title: widget.title,
+      );
+      if (!mounted) {
+        return;
+      }
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Saved to gallery')));
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Could not save image: ${describeAppError(error)}'),
+          ),
+        );
+    } finally {
+      if (mounted) {
+        setState(() => _savingImage = false);
+      }
+    }
   }
 
   void _jumpToPage(
@@ -439,12 +519,20 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     }
   }
 
+  Widget _maybeInvert(Widget child, bool invertColors) {
+    if (!invertColors) {
+      return child;
+    }
+    return ColorFiltered(colorFilter: _invertColorFilter, child: child);
+  }
+
   Widget _buildPageImage(
     int pageIndex,
     MangaPageSource page, {
     required BoxFit fit,
     required Alignment alignment,
     required int cacheWidth,
+    required bool invertColors,
   }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final int retryToken = _retryTokens[pageIndex] ?? 0;
@@ -460,7 +548,10 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
         alignment: alignment,
         imageBuilder: (BuildContext context, ImageProvider<Object> provider) {
           _probeAspectRatioIfNeeded(pageIndex, page, cacheWidth);
-          return Image(image: provider, fit: fit, alignment: alignment);
+          return _maybeInvert(
+            Image(image: provider, fit: fit, alignment: alignment),
+            invertColors,
+          );
         },
         placeholder: (BuildContext context, String url) => Center(
           child: SizedBox(
@@ -506,7 +597,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           ) {
             if (frame != null || wasSynchronouslyLoaded) {
               _probeAspectRatioIfNeeded(pageIndex, page, cacheWidth);
-              return child;
+              return _maybeInvert(child, invertColors);
             }
             return Center(
               child: SizedBox(
@@ -550,6 +641,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           fit: fit,
           alignment: Alignment.center,
           cacheWidth: cacheWidth,
+          invertColors: settings.invertColors,
         ),
       );
     }
@@ -570,6 +662,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             fit: fit,
             alignment: Alignment.centerRight,
             cacheWidth: cacheWidth,
+            invertColors: settings.invertColors,
           ),
         ),
         Expanded(
@@ -579,6 +672,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             fit: fit,
             alignment: Alignment.centerLeft,
             cacheWidth: cacheWidth,
+            invertColors: settings.invertColors,
           ),
         ),
       ],
@@ -593,39 +687,45 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   ) {
     _syncPageControllerForSpreads(spreads, doublePageActive);
 
-    return PageView.builder(
-      controller: _pageController,
-      scrollDirection: settings.direction.axis,
-      reverse: settings.direction.isReversed,
-      physics: _isZoomed
-          ? const NeverScrollableScrollPhysics()
-          : const PageScrollPhysics(),
-      itemCount: spreads.length,
-      onPageChanged: (int spreadIndex) {
-        if (spreadIndex < 0 || spreadIndex >= spreads.length) {
-          return;
-        }
-        final int firstPage = spreads[spreadIndex].pageIndices.first;
-        setState(() {
-          _currentPageIndex = firstPage;
-          _isZoomed = false;
-          _zoomResetToken += 1;
-        });
-        _emitProgress();
+    return NotificationListener<ScrollEndNotification>(
+      onNotification: (ScrollEndNotification notification) {
+        _syncPageControllerForSpreads(spreads, doublePageActive);
+        return false;
       },
-      itemBuilder: (BuildContext context, int spreadIndex) {
-        final ReaderSpread spread = spreads[spreadIndex];
-        return _ZoomableViewport(
-          resetToken: _zoomResetToken,
-          onTap: _toggleChrome,
-          onZoomChanged: (bool zoomed) {
-            if (zoomed != _isZoomed && mounted) {
-              setState(() => _isZoomed = zoomed);
-            }
-          },
-          child: _buildSpreadWidget(spread, settings, cacheWidth),
-        );
-      },
+      child: PageView.builder(
+        controller: _pageController,
+        scrollDirection: settings.direction.axis,
+        reverse: settings.direction.isReversed,
+        physics: _isZoomed
+            ? const NeverScrollableScrollPhysics()
+            : const PageScrollPhysics(),
+        itemCount: spreads.length,
+        onPageChanged: (int spreadIndex) {
+          if (spreadIndex < 0 || spreadIndex >= spreads.length) {
+            return;
+          }
+          final int firstPage = spreads[spreadIndex].pageIndices.first;
+          setState(() {
+            _currentPageIndex = firstPage;
+            _isZoomed = false;
+            _zoomResetToken += 1;
+          });
+          _emitProgress();
+        },
+        itemBuilder: (BuildContext context, int spreadIndex) {
+          final ReaderSpread spread = spreads[spreadIndex];
+          return _ZoomableViewport(
+            resetToken: _zoomResetToken,
+            onTap: _toggleChrome,
+            onZoomChanged: (bool zoomed) {
+              if (zoomed != _isZoomed && mounted) {
+                setState(() => _isZoomed = zoomed);
+              }
+            },
+            child: _buildSpreadWidget(spread, settings, cacheWidth),
+          );
+        },
+      ),
     );
   }
 
@@ -680,6 +780,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                   fit: settings.fitMode.boxFit,
                   alignment: Alignment.center,
                   cacheWidth: cacheWidth,
+                  invertColors: settings.invertColors,
                 );
 
                 Widget sizedItem;
@@ -729,7 +830,12 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     );
   }
 
-  Widget _buildFloatingHeader(ColorScheme scheme, TextTheme text) {
+  Widget _buildFloatingHeader(
+    ColorScheme scheme,
+    TextTheme text,
+    ImageReaderSettings settings,
+    List<ReaderSpread> spreads,
+  ) {
     return Positioned(
       top: 0,
       left: 0,
@@ -793,6 +899,21 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                               ),
                             ],
                           ),
+                        ),
+                        IconButton(
+                          tooltip: 'Save image',
+                          onPressed: _pages.isEmpty || _savingImage
+                              ? null
+                              : () => _saveCurrentImage(settings, spreads),
+                          icon: _savingImage
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.download_rounded),
                         ),
                         IconButton(
                           tooltip: 'Source',
@@ -1044,7 +1165,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             children: [
               body,
               if (showPill) _buildCounterPill(scheme, text),
-              _buildFloatingHeader(scheme, text),
+              _buildFloatingHeader(scheme, text, settings, spreads),
               if (pages.isNotEmpty)
                 _buildFloatingFooter(
                   scheme,
@@ -1058,6 +1179,23 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
         },
       ),
     );
+  }
+}
+
+class _ReaderScaleGestureRecognizer extends ScaleGestureRecognizer {
+  _ReaderScaleGestureRecognizer({required this.allowSinglePointerPan});
+
+  final bool Function() allowSinglePointerPan;
+
+  @override
+  void resolve(GestureDisposition disposition) {
+    if (disposition == GestureDisposition.accepted &&
+        pointerCount < 2 &&
+        !allowSinglePointerPan()) {
+      super.resolve(GestureDisposition.rejected);
+      return;
+    }
+    super.resolve(disposition);
   }
 }
 
@@ -1085,6 +1223,13 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
   Animation<Matrix4>? _animation;
   TapDownDetails? _doubleTapDetails;
   bool _reportedZoomed = false;
+  double _scaleStart = 1.0;
+  Offset _referenceFocalPoint = Offset.zero;
+
+  static const double _minScale = 1.0;
+  static const double _maxScale = 4.0;
+  static const double _zoomThreshold = 1.05;
+  static const double _snapBackThreshold = 1.08;
 
   @override
   void initState() {
@@ -1105,6 +1250,7 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
     if (oldWidget.resetToken != widget.resetToken) {
       _animationController.stop();
       _reportedZoomed = false;
+      _scaleStart = 1.0;
       _controller.removeListener(_handleTransformChange);
       _controller.value = Matrix4.identity();
       _controller.addListener(_handleTransformChange);
@@ -1121,7 +1267,7 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
 
   void _handleTransformChange() {
     final double scale = _controller.value.getMaxScaleOnAxis();
-    _reportZoom(scale > 1.05);
+    _reportZoom(scale > _zoomThreshold);
   }
 
   void _reportZoom(bool zoomed) {
@@ -1147,9 +1293,56 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
       ..forward();
   }
 
+  void _handleScaleStart(ScaleStartDetails details) {
+    _animationController.stop();
+    _scaleStart = _controller.value.getMaxScaleOnAxis();
+    _referenceFocalPoint = _controller.toScene(details.localFocalPoint);
+  }
+
+  void _handleScaleUpdate(ScaleUpdateDetails details) {
+    if (!_reportedZoomed && details.pointerCount < 2) {
+      return;
+    }
+    final RenderBox? box = context.findRenderObject() as RenderBox?;
+    final Size size = box?.size ?? Size.zero;
+    final double newScale = (_scaleStart * details.scale).clamp(
+      _minScale,
+      _maxScale,
+    );
+    if (newScale <= _minScale) {
+      _controller.value = Matrix4.identity();
+      _referenceFocalPoint = details.localFocalPoint;
+      return;
+    }
+    final double rawX =
+        details.localFocalPoint.dx - _referenceFocalPoint.dx * newScale;
+    final double rawY =
+        details.localFocalPoint.dy - _referenceFocalPoint.dy * newScale;
+    final double minX = size.width * (1 - newScale);
+    final double minY = size.height * (1 - newScale);
+    final double clampedX = size.width > 0 ? rawX.clamp(minX, 0.0) : rawX;
+    final double clampedY = size.height > 0 ? rawY.clamp(minY, 0.0) : rawY;
+    _controller.value = Matrix4.identity()
+      ..translateByDouble(clampedX, clampedY, 0, 1)
+      ..scaleByDouble(newScale, newScale, 1, 1);
+    if (clampedX != rawX || clampedY != rawY) {
+      _referenceFocalPoint = Offset(
+        (details.localFocalPoint.dx - clampedX) / newScale,
+        (details.localFocalPoint.dy - clampedY) / newScale,
+      );
+    }
+  }
+
+  void _handleScaleEnd(ScaleEndDetails details) {
+    final double scale = _controller.value.getMaxScaleOnAxis();
+    if (scale > _minScale && scale < _snapBackThreshold) {
+      _animateTo(Matrix4.identity());
+    }
+  }
+
   void _handleDoubleTap() {
     final double scale = _controller.value.getMaxScaleOnAxis();
-    if (scale > 1.05) {
+    if (scale > _zoomThreshold) {
       _animateTo(Matrix4.identity());
       return;
     }
@@ -1181,12 +1374,33 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
         _doubleTapDetails = details;
       },
       onDoubleTap: _handleDoubleTap,
-      child: InteractiveViewer(
-        transformationController: _controller,
-        minScale: 1.0,
-        maxScale: 4.0,
-        panEnabled: _reportedZoomed,
-        child: widget.child,
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.translucent,
+        gestures: <Type, GestureRecognizerFactory>{
+          _ReaderScaleGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<
+                _ReaderScaleGestureRecognizer
+              >(
+                () => _ReaderScaleGestureRecognizer(
+                  allowSinglePointerPan: () => _reportedZoomed,
+                ),
+                (_ReaderScaleGestureRecognizer instance) {
+                  instance
+                    ..onStart = _handleScaleStart
+                    ..onUpdate = _handleScaleUpdate
+                    ..onEnd = _handleScaleEnd;
+                },
+              ),
+        },
+        child: ClipRect(
+          child: ValueListenableBuilder<Matrix4>(
+            valueListenable: _controller,
+            builder: (BuildContext context, Matrix4 matrix, Widget? child) {
+              return Transform(transform: matrix, child: child);
+            },
+            child: widget.child,
+          ),
+        ),
       ),
     );
   }

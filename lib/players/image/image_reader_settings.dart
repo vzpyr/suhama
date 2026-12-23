@@ -116,6 +116,7 @@ class ImageReaderSettings {
     this.layoutMode = ReaderLayoutMode.paged,
     this.background = ReaderBackground.auto,
     this.fitMode = ReaderFitMode.fitScreen,
+    this.invertColors = false,
     this.doublePage = true,
     this.preloadCount = 3,
     this.pageGap = 0.0,
@@ -127,6 +128,7 @@ class ImageReaderSettings {
   final ReaderLayoutMode layoutMode;
   final ReaderBackground background;
   final ReaderFitMode fitMode;
+  final bool invertColors;
   final bool doublePage;
   final int preloadCount;
   final double pageGap;
@@ -138,6 +140,7 @@ class ImageReaderSettings {
     ReaderLayoutMode? layoutMode,
     ReaderBackground? background,
     ReaderFitMode? fitMode,
+    bool? invertColors,
     bool? doublePage,
     int? preloadCount,
     double? pageGap,
@@ -149,6 +152,7 @@ class ImageReaderSettings {
       layoutMode: layoutMode ?? this.layoutMode,
       background: background ?? this.background,
       fitMode: fitMode ?? this.fitMode,
+      invertColors: invertColors ?? this.invertColors,
       doublePage: doublePage ?? this.doublePage,
       preloadCount: preloadCount ?? this.preloadCount,
       pageGap: pageGap ?? this.pageGap,
@@ -163,20 +167,27 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
   static const String _keyLayoutMode = 'image_reader_layout_mode';
   static const String _keyBackground = 'image_reader_background';
   static const String _keyFitMode = 'image_reader_fit_mode';
+  static const String _keyInvertColors = 'image_reader_invert_colors';
   static const String _keyDoublePage = 'image_reader_double_page';
   static const String _keyPreloadCount = 'image_reader_preload_count';
   static const String _keyPageGap = 'image_reader_page_gap';
   static const String _keyShowPageCounter = 'image_reader_show_page_counter';
   static const String _keyKeepScreenOn = 'image_reader_keep_screen_on';
 
+  int _mutationVersion = 0;
+
   @override
   ImageReaderSettings build() {
-    Future.microtask(_load);
+    final int versionAtBuild = _mutationVersion;
+    Future.microtask(() => _load(versionAtBuild));
     return const ImageReaderSettings();
   }
 
-  Future<void> _load() async {
+  Future<void> _load(int versionAtBuild) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (_mutationVersion != versionAtBuild) {
+      return;
+    }
     final int loadedPreload = (prefs.getInt(_keyPreloadCount) ?? 3).clamp(1, 8);
     final double loadedGap = (prefs.getDouble(_keyPageGap) ?? 0.0).clamp(
       0.0,
@@ -187,6 +198,7 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
       layoutMode: ReaderLayoutMode.fromName(prefs.getString(_keyLayoutMode)),
       background: ReaderBackground.fromName(prefs.getString(_keyBackground)),
       fitMode: ReaderFitMode.fromName(prefs.getString(_keyFitMode)),
+      invertColors: prefs.getBool(_keyInvertColors) ?? false,
       doublePage: prefs.getBool(_keyDoublePage) ?? true,
       preloadCount: loadedPreload,
       pageGap: loadedGap,
@@ -196,36 +208,49 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
   }
 
   Future<void> setDirection(ReaderDirection direction) async {
+    _mutationVersion += 1;
     state = state.copyWith(direction: direction);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyDirection, direction.name);
   }
 
   Future<void> setLayoutMode(ReaderLayoutMode layoutMode) async {
+    _mutationVersion += 1;
     state = state.copyWith(layoutMode: layoutMode);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyLayoutMode, layoutMode.name);
   }
 
   Future<void> setBackground(ReaderBackground background) async {
+    _mutationVersion += 1;
     state = state.copyWith(background: background);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyBackground, background.name);
   }
 
   Future<void> setFitMode(ReaderFitMode fitMode) async {
+    _mutationVersion += 1;
     state = state.copyWith(fitMode: fitMode);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyFitMode, fitMode.name);
   }
 
+  Future<void> setInvertColors(bool invertColors) async {
+    _mutationVersion += 1;
+    state = state.copyWith(invertColors: invertColors);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyInvertColors, invertColors);
+  }
+
   Future<void> setDoublePage(bool doublePage) async {
+    _mutationVersion += 1;
     state = state.copyWith(doublePage: doublePage);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyDoublePage, doublePage);
   }
 
   Future<void> setPreloadCount(int preloadCount) async {
+    _mutationVersion += 1;
     final int clamped = preloadCount.clamp(1, 8);
     state = state.copyWith(preloadCount: clamped);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -233,6 +258,7 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
   }
 
   Future<void> setPageGap(double pageGap) async {
+    _mutationVersion += 1;
     final double clamped = pageGap.clamp(0.0, 32.0);
     state = state.copyWith(pageGap: clamped);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -240,12 +266,14 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
   }
 
   Future<void> setShowPageCounter(bool showPageCounter) async {
+    _mutationVersion += 1;
     state = state.copyWith(showPageCounter: showPageCounter);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyShowPageCounter, showPageCounter);
   }
 
   Future<void> setKeepScreenOn(bool keepScreenOn) async {
+    _mutationVersion += 1;
     state = state.copyWith(keepScreenOn: keepScreenOn);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyKeepScreenOn, keepScreenOn);
