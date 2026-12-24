@@ -275,10 +275,10 @@
 			);
 			name = "Download ncnn";
 			outputPaths = (
-				"$(SRCROOT)/.ncnn/device/ncnn.framework",
-				"$(SRCROOT)/.ncnn/device/openmp.framework",
-				"$(SRCROOT)/.ncnn/simulator/ncnn.framework",
-				"$(SRCROOT)/.ncnn/simulator/openmp.framework",
+				"$(SRCROOT)/../build/ncnn/ios/device/ncnn.framework",
+				"$(SRCROOT)/../build/ncnn/ios/device/openmp.framework",
+				"$(SRCROOT)/../build/ncnn/ios/simulator/ncnn.framework",
+				"$(SRCROOT)/../build/ncnn/ios/simulator/openmp.framework",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -424,19 +424,19 @@
 				"CLANG_CXX_LANGUAGE_STANDARD" = "gnu++17";
 				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/device",
+					"$(SRCROOT)/../build/ncnn/ios/device",
 				);
 				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/simulator",
+					"$(SRCROOT)/../build/ncnn/ios/simulator",
 				);
 				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/device/ncnn.framework/Headers/ncnn",
+					"$(SRCROOT)/../build/ncnn/ios/device/ncnn.framework/Headers/ncnn",
 				);
 				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/simulator/ncnn.framework/Headers/ncnn",
+					"$(SRCROOT)/../build/ncnn/ios/simulator/ncnn.framework/Headers/ncnn",
 				);
 				OTHER_LDFLAGS = (
 					"$(inherited)",
@@ -629,19 +629,19 @@
 				"CLANG_CXX_LANGUAGE_STANDARD" = "gnu++17";
 				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/device",
+					"$(SRCROOT)/../build/ncnn/ios/device",
 				);
 				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/simulator",
+					"$(SRCROOT)/../build/ncnn/ios/simulator",
 				);
 				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/device/ncnn.framework/Headers/ncnn",
+					"$(SRCROOT)/../build/ncnn/ios/device/ncnn.framework/Headers/ncnn",
 				);
 				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/simulator/ncnn.framework/Headers/ncnn",
+					"$(SRCROOT)/../build/ncnn/ios/simulator/ncnn.framework/Headers/ncnn",
 				);
 				OTHER_LDFLAGS = (
 					"$(inherited)",
@@ -675,19 +675,19 @@
 				"CLANG_CXX_LANGUAGE_STANDARD" = "gnu++17";
 				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/device",
+					"$(SRCROOT)/../build/ncnn/ios/device",
 				);
 				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/simulator",
+					"$(SRCROOT)/../build/ncnn/ios/simulator",
 				);
 				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/device/ncnn.framework/Headers/ncnn",
+					"$(SRCROOT)/../build/ncnn/ios/device/ncnn.framework/Headers/ncnn",
 				);
 				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/.ncnn/simulator/ncnn.framework/Headers/ncnn",
+					"$(SRCROOT)/../build/ncnn/ios/simulator/ncnn.framework/Headers/ncnn",
 				);
 				OTHER_LDFLAGS = (
 					"$(inherited)",
