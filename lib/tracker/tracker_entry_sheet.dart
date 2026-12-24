@@ -113,7 +113,12 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
     ];
 
     _EntryTab defaultTab() {
-      for (final PrimaryTracker tracker in primary.priorityOrder) {
+      final PrimaryTracker effectivePrimary = resolvePrimaryTracker(
+        primary,
+        nativeConnected: nativeConnected,
+        yamtrackConnected: yamtrackConnected,
+      );
+      for (final PrimaryTracker tracker in effectivePrimary.priorityOrder) {
         switch (tracker) {
           case PrimaryTracker.local:
             return _EntryTab.local;

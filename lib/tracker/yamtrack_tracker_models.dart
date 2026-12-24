@@ -17,6 +17,29 @@ enum PrimaryTracker {
   ];
 }
 
+List<PrimaryTracker> availablePrimaryTrackers({
+  required bool nativeConnected,
+  required bool yamtrackConnected,
+}) {
+  return [
+    PrimaryTracker.local,
+    if (nativeConnected) PrimaryTracker.native,
+    if (yamtrackConnected) PrimaryTracker.yamtrack,
+  ];
+}
+
+PrimaryTracker resolvePrimaryTracker(
+  PrimaryTracker stored, {
+  required bool nativeConnected,
+  required bool yamtrackConnected,
+}) {
+  final List<PrimaryTracker> options = availablePrimaryTrackers(
+    nativeConnected: nativeConnected,
+    yamtrackConnected: yamtrackConnected,
+  );
+  return options.contains(stored) ? stored : PrimaryTracker.local;
+}
+
 enum YamtrackListStatus {
   planning(0, 'Planning'),
   inProgress(1, 'In progress'),

@@ -174,18 +174,19 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
     final PrimaryTracker storedPrimaryTracker = ref.watch(
       primaryTrackerProvider,
     );
-    final List<PrimaryTracker> primaryOptions = [
-      PrimaryTracker.local,
-      if (anilistAuth.isLoggedIn ||
-          simklAuth.isLoggedIn ||
-          hardcoverAuth.isLoggedIn)
-        PrimaryTracker.native,
-      if (yamtrackAuth.isLoggedIn) PrimaryTracker.yamtrack,
-    ];
-    final PrimaryTracker primaryTracker =
-        primaryOptions.contains(storedPrimaryTracker)
-        ? storedPrimaryTracker
-        : PrimaryTracker.local;
+    final bool nativeConnected =
+        anilistAuth.isLoggedIn ||
+        simklAuth.isLoggedIn ||
+        hardcoverAuth.isLoggedIn;
+    final List<PrimaryTracker> primaryOptions = availablePrimaryTrackers(
+      nativeConnected: nativeConnected,
+      yamtrackConnected: yamtrackAuth.isLoggedIn,
+    );
+    final PrimaryTracker primaryTracker = resolvePrimaryTracker(
+      storedPrimaryTracker,
+      nativeConnected: nativeConnected,
+      yamtrackConnected: yamtrackAuth.isLoggedIn,
+    );
     final bool showPrimaryTracker = primaryOptions.length > 1;
 
     final ColorScheme scheme = Theme.of(context).colorScheme;
