@@ -856,8 +856,11 @@ void main() {
     });
 
     testWidgets(
-      'TrackerEntrySheetHost auto-selects Yamtrack when only Yamtrack has an entry',
+      'TrackerEntrySheetHost uses primary tracker even when only Yamtrack has an entry',
       (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({
+          'primary_tracker': 'anilistAndSimkl',
+        });
         final _MemoryYamtrackStore yamStore = _MemoryYamtrackStore(testCreds);
         final _MemoryAniListStore aniStore = _MemoryAniListStore('ani-token');
         final Dio dio = _mockDio((RequestOptions options) async {
@@ -948,7 +951,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Edit Yamtrack entry'), findsOneWidget);
+        expect(find.text('Track on AniList'), findsOneWidget);
+        expect(find.text('Edit Yamtrack entry'), findsNothing);
       },
     );
   });

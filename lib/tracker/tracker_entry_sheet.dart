@@ -101,34 +101,10 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
       }
     }
 
-    final int? trackerMediaId = int.tryParse(widget.summary.id);
-    final bool hasNativeEntry = nativeConnected && trackerMediaId != null
-        ? switch (nativeService) {
-            NativeTrackerService.simkl =>
-              ref
-                      .watch(
-                        simklEntryProvider((
-                          simklId: trackerMediaId,
-                          isMovie: widget.summary.isMovie,
-                        )),
-                      )
-                      .value !=
-                  null,
-            NativeTrackerService.anilist =>
-              ref.watch(anilistEntryProvider(trackerMediaId)).value?.entry !=
-                  null,
-            NativeTrackerService.hardcover =>
-              ref.watch(hardcoverEntryProvider(trackerMediaId)).value?.entry !=
-                  null,
-          }
-        : false;
     final YamtrackTarget? yamtrackTarget = yamtrackConnected
         ? resolveYamtrackTarget(widget.summary, detail: widget.detail)
         : null;
     final bool yamtrackAvailable = yamtrackConnected && yamtrackTarget != null;
-    final bool hasYamtrackEntry =
-        yamtrackAvailable &&
-        ref.watch(yamtrackEntryProvider(yamtrackTarget)).value != null;
 
     final List<_EntryTab> tabs = [
       _EntryTab.local,
@@ -136,26 +112,19 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
       if (yamtrackAvailable) _EntryTab.yamtrack,
     ];
 
-    final bool useYamtrackDefault = hasYamtrackEntry && !hasNativeEntry
-        ? true
-        : hasNativeEntry && !hasYamtrackEntry
-        ? false
-        : primary == PrimaryTracker.yamtrack;
-
     _EntryTab defaultTab() {
-      if (!nativeConnected && !yamtrackAvailable) {
-        return _EntryTab.local;
-      }
-      if (savedEntry != null && !hasNativeEntry && !hasYamtrackEntry) {
-        return _EntryTab.local;
-      }
       if (nativeConnected && yamtrackAvailable) {
-        return useYamtrackDefault ? _EntryTab.yamtrack : _EntryTab.native;
+        return primary == PrimaryTracker.yamtrack
+            ? _EntryTab.yamtrack
+            : _EntryTab.native;
+      }
+      if (nativeConnected) {
+        return _EntryTab.native;
       }
       if (yamtrackAvailable) {
         return _EntryTab.yamtrack;
       }
-      return _EntryTab.native;
+      return _EntryTab.local;
     }
 
     final _EntryTab selected =
