@@ -122,6 +122,7 @@ class _AppShellState extends State<AppShell> {
     if (suhamaIsWide(context)) {
       return Scaffold(
         body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _AnimatedSideNavRail(
               key: const ValueKey<String>('side_nav_rail'),

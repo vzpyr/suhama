@@ -121,7 +121,7 @@ Spacing scale (`SuhamaSpacing`): `xxs` 2, `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl`
 - Structural spacing (page gutters, section gaps, card/sheet padding, list row padding, control gaps) uses `SuhamaSpacing` tokens and `SuhamaSizes` constants.
 - `SuhamaSpacing` is the canonical 4-point rhythm; when a scale entry fits, use it.
 - Literal dimensions are allowed only for content geometry: poster widths/aspect ratios, custom painter coordinates, slider min/max, image cache widths, and one-off micro insets inside a component.
-- Repeated component dimensions belong in `SuhamaSizes`: search height 56, nav height 74, nav pill 64×32, rail width 108, rail item 76, rail pill 84×52, icon sizes 12/18/22/24, badges 40/36, hero height 360, settings row padding 14, player action 42, content widths 1280/960/880.
+- Repeated component dimensions belong in `SuhamaSizes`: search height 56, nav height 74, nav pill 64×32, rail width 120, rail item 76, rail pill 84×52, icon sizes 12/18/22/24, badges 40/36, hero height 360, settings row padding 14, player action 42, content widths 1280/960/880.
 - Responsive layout switches at `SuhamaBreakpoints.wide` (720 logical pixels). Content caps live in `SuhamaAdaptiveContent` (`lib/widgets/suhama_adaptive.dart`) with `SuhamaSizes.goodContentMaxWidth` (1280), `narrowContentMaxWidth` (960), and `settingsContentMaxWidth` (880).
 
 ### 2.6 Copy
@@ -134,7 +134,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - User-facing copy always calls installed JavaScript modules `Extensions`; `Source` is reserved for selectable playback streams and reader chapter choices.
 - All five tab screens use `SuhamaTabHeader` (`lib/widgets/suhama_tab_header.dart`): a floating/snapping `SliverAppBar` with a `SuhamaLogoPill` brand mark at left (the kanji glyph at 72×32 using `onSurface` with no pill background) and the `History`, `Extensions`, and `Settings` icon buttons at right. Tapping the brand mark plays a `SuhamaMotion.blush` blush overlay using `SuhamaLogoColors.blush` with a quick fade in, long hold, and fade out, no ink splash, and shows a rotating tsundere kaomoji snackbar for `SuhamaMotion.blush` so its slide and fade share the blush timeline and disappear with the blush. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
 - Compact shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
-- Wide shell replaces the bottom bar with the custom animated side rail on the left (`SuhamaSizes.railWidth` 108), with the same destinations, icon/label recipe, `secondaryContainer` selected pill animated with `SuhamaMotion.nav` + `enter` using `railPillWidth` × `railPillHeight`, and `InkWell` tabs with `SuhamaRadii.xl`. The rail is not `NavigationRail`.
+- Wide shell replaces the bottom bar with the custom animated side rail on the left (`SuhamaSizes.railWidth` 120), with the same destinations, icon/label recipe, `secondaryContainer` selected pill animated with `SuhamaMotion.nav` + `enter` using `railPillWidth` × `railPillHeight`, and `InkWell` tabs with `SuhamaRadii.xl`. The rail is not `NavigationRail`.
 - Selected indicator: `SuhamaSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `SuhamaMotion.nav` + `enter`.
 - Tab icon swaps with `AnimatedSwitcher` using `label` + `enter`/`exit`.
 - Inactive tabs still carry ink (`Material` + `InkWell` with `SuhamaRadii.xl`).

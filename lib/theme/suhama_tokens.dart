@@ -48,7 +48,7 @@ abstract final class SuhamaSizes {
   static const double navPillHeight = 32;
   static const double navIcon = 24;
   static const double navLabel = 12;
-  static const double railWidth = 108;
+  static const double railWidth = 120;
   static const double railItemHeight = 76;
   static const double railPillWidth = 84;
   static const double railPillHeight = 52;
