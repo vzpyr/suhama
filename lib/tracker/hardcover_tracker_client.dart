@@ -49,6 +49,9 @@ book_id
 status_id
 rating
 private_notes
+review_markdown
+review_has_spoilers
+privacy_setting_id
 date_added
 updated_at
 read_count

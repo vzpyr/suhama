@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:suhama/catalogs/hardcover_provider.dart';
 import 'package:suhama/core/catalog_provider.dart';
 import 'package:suhama/core/config.dart';
@@ -10,8 +12,10 @@ import 'package:suhama/core/enums.dart';
 import 'package:suhama/core/models.dart';
 import 'package:suhama/library/library_models.dart';
 import 'package:suhama/library/library_queries.dart';
+import 'package:suhama/tracker/hardcover_entry_sheet.dart';
 import 'package:suhama/tracker/hardcover_tracker_client.dart';
 import 'package:suhama/tracker/hardcover_tracker_models.dart';
+import 'package:suhama/tracker/hardcover_tracker_providers.dart';
 
 class _MockAdapter implements HttpClientAdapter {
   _MockAdapter(this._handler);
@@ -39,6 +43,30 @@ ResponseBody _jsonResponse(Object body, {int statusCode = 200}) {
       Headers.contentTypeHeader: [Headers.jsonContentType],
     },
   );
+}
+
+class _StaticHardcoverAuthNotifier extends HardcoverAuthNotifier {
+  _StaticHardcoverAuthNotifier(this._state);
+
+  final HardcoverAuthState _state;
+
+  @override
+  Future<HardcoverAuthState> build() async => _state;
+}
+
+class _FakeHardcoverClient extends HardcoverTrackerClient {
+  _FakeHardcoverClient(this.info) : super(Dio());
+
+  final HardcoverMediaTrackingInfo info;
+
+  @override
+  Future<HardcoverMediaTrackingInfo> fetchEntry(
+    String token, {
+    required int userId,
+    required int bookId,
+  }) async {
+    return info;
+  }
 }
 
 Dio _dio(Future<ResponseBody> Function(RequestOptions) handler) {
@@ -103,11 +131,20 @@ void main() {
         status: HardcoverListStatus.currentlyReading,
         rating: 4.5,
         notes: 'Good',
+        review: 'Loved it',
+        reviewHasSpoilers: true,
+        privacySetting: HardcoverPrivacySetting.followers,
         progressPages: 42,
         startedAt: DateTime(2026, 2, 3),
+        readCount: 2,
       );
       expect(draft.toCreateInput()['status_id'], 2);
+      expect(draft.toCreateInput()['review_markdown'], 'Loved it');
+      expect(draft.toCreateInput()['review_has_spoilers'], isTrue);
+      expect(draft.toCreateInput()['privacy_setting_id'], 2);
+      expect(draft.toCreateInput()['read_count'], 2);
       expect(draft.toUpdateInput()['rating'], 4.5);
+      expect(draft.toUpdateInput()['private_notes'], 'Good');
       expect(draft.toReadInput(), {
         'progress_pages': 42,
         'started_at': '2026-02-03',
@@ -227,9 +264,12 @@ void main() {
                   'status_id': 2,
                   'rating': 4.5,
                   'private_notes': 'Good',
+                  'review_markdown': 'Loved it',
+                  'review_has_spoilers': true,
+                  'privacy_setting_id': 2,
                   'date_added': '2026-02-01',
                   'updated_at': '2026-02-01T10:00:00Z',
-                  'read_count': 0,
+                  'read_count': 2,
                   'book': {'pages': 320},
                   'user_book_reads': [
                     {
@@ -284,6 +324,10 @@ void main() {
       expect(info.pages, 320);
       expect(info.entry?.status, HardcoverListStatus.currentlyReading);
       expect(info.entry?.progressPages, 42);
+      expect(info.entry?.review, 'Loved it');
+      expect(info.entry?.reviewHasSpoilers, isTrue);
+      expect(info.entry?.privacySetting, HardcoverPrivacySetting.followers);
+      expect(info.entry?.readCount, 2);
 
       final List<HardcoverCollectionItem> collection = await client
           .fetchCollection('secret', userId: 7);
@@ -432,5 +476,67 @@ void main() {
         throwsA(isA<HardcoverAuthException>()),
       );
     });
+  });
+
+  testWidgets('Hardcover entry sheet mirrors Hardcover tracking fields', (
+    WidgetTester tester,
+  ) async {
+    const MediaSummary summary = MediaSummary(
+      id: '1',
+      domain: MediaDomain.books,
+      provider: 'Hardcover',
+      title: 'Test book',
+      unitCount: 320,
+    );
+    final _FakeHardcoverClient client = _FakeHardcoverClient(
+      const HardcoverMediaTrackingInfo(
+        bookId: 1,
+        pages: 320,
+        entry: HardcoverMediaListEntry(
+          id: 99,
+          bookId: 1,
+          status: HardcoverListStatus.currentlyReading,
+          rating: 4.5,
+          privateNotes: 'Note',
+          review: 'Review',
+          reviewHasSpoilers: true,
+          privacySetting: HardcoverPrivacySetting.followers,
+          progressPages: 42,
+          readId: 5,
+          readCount: 2,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          hardcoverAuthProvider.overrideWith(
+            () => _StaticHardcoverAuthNotifier(
+              const HardcoverAuthState(
+                token: 'secret',
+                viewer: HardcoverViewer(id: 7, username: 'reader'),
+              ),
+            ),
+          ),
+          hardcoverTrackerClientProvider.overrideWithValue(client),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: HardcoverEntrySheet(summary: summary)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Hardcover entry'), findsOneWidget);
+    expect(find.text('Status'), findsOneWidget);
+    expect(find.text('Rating'), findsOneWidget);
+    expect(find.text('Pages read'), findsOneWidget);
+    expect(find.text('Read count'), findsOneWidget);
+    expect(find.text('Start date'), findsOneWidget);
+    expect(find.text('Finish date'), findsOneWidget);
+    expect(find.text('Privacy'), findsOneWidget);
+    expect(find.text('Review'), findsWidgets);
+    expect(find.text('Contains spoilers'), findsOneWidget);
+    expect(find.text('Private notes'), findsOneWidget);
+    expect(find.text('Remove from Hardcover'), findsOneWidget);
   });
 }

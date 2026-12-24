@@ -953,12 +953,7 @@ class _HeroBannerHeader extends StatelessWidget {
     if (summary.isMovie && runtime != null && runtime > 0) {
       chips.add(AppFormatters.runtime(runtime));
     } else if (units != null && units > 0) {
-      final String unitName = summary.domain.medium == MediaMedium.video
-          ? 'ep'
-          : summary.domain == MediaDomain.books
-          ? 'pages'
-          : 'ch';
-      chips.add('$units $unitName');
+      chips.add('$units ${summary.domain.unitShortFor(summary.provider)}');
     } else if (runtime != null && runtime > 0) {
       chips.add(AppFormatters.runtime(runtime));
     }

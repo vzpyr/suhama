@@ -69,14 +69,14 @@ query {
   }
   popular: books(
     where: {book_status_id: {_eq: 1}}
-    order_by: {users_count: desc}
+    order_by: [{users_count: desc}, {users_read_count: desc}]
     limit: 20
   ) {
     $_summaryFields
   }
   topRated: books(
     where: {book_status_id: {_eq: 1}, ratings_count: {_gte: 50}, rating: {_gte: 3.5}}
-    order_by: {rating: desc}
+    order_by: [{rating: desc}, {ratings_count: desc}]
     limit: 20
   ) {
     $_summaryFields
@@ -193,7 +193,10 @@ query (\$query: String!, \$page: Int!) {
     const String booksQuery =
         '''
 query (\$ids: [Int!]!) {
-  books(where: {id: {_in: \$ids}}, limit: 24) {
+  books(
+    where: {id: {_in: \$ids}, book_status_id: {_eq: 1}}
+    limit: 24
+  ) {
     $_summaryFields
   }
 }

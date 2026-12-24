@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../core/enums.dart';
 import '../core/formatters.dart';
 import '../core/models.dart';
 import '../theme/suhama_tokens.dart';
@@ -54,20 +53,18 @@ class _MediaCardState extends State<MediaCard> {
     if (format != null && format.trim().isNotEmpty) {
       parts.add(AppFormatters.humanizeEnum(format));
     } else if (widget.item.unitCount != null && widget.item.unitCount! > 0) {
-      final String unit = widget.item.domain.medium == MediaMedium.video
-          ? 'ep'
-          : 'ch';
-      parts.add('${widget.item.unitCount} $unit');
+      parts.add(
+        '${widget.item.unitCount} '
+        '${widget.item.domain.unitShortFor(widget.item.provider)}',
+      );
     }
     return parts.join(' · ');
   }
 
   String _bottomBadgeText() {
     if (widget.item.unitCount != null && widget.item.unitCount! > 0) {
-      final String unit = widget.item.domain.medium == MediaMedium.video
-          ? 'ep'
-          : 'ch';
-      return '${widget.item.unitCount} $unit';
+      return '${widget.item.unitCount} '
+          '${widget.item.domain.unitShortFor(widget.item.provider)}';
     }
     return '';
   }

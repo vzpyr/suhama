@@ -2513,6 +2513,13 @@ class _HardcoverRemoteListTile extends StatelessWidget {
           background: scheme.surfaceContainerHigh,
           foreground: scheme.onSurface,
         ),
+      if (entry.privacySetting != HardcoverPrivacySetting.public)
+        _LibraryChip(
+          label: entry.privacySetting.label,
+          icon: Icons.lock_outline_rounded,
+          background: scheme.surfaceContainerHigh,
+          foreground: scheme.onSurfaceVariant,
+        ),
     ];
 
     return Material(

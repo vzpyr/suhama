@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/formatters.dart';
 import '../core/models.dart';
 import '../core/network.dart';
 import '../screens/settings/trackers_screen.dart';
@@ -252,11 +253,15 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   late HardcoverListStatus _status;
+  late HardcoverPrivacySetting _privacySetting;
   late final TextEditingController _ratingController;
   late final TextEditingController _progressController;
+  late final TextEditingController _readCountController;
+  late final TextEditingController _reviewController;
   late final TextEditingController _notesController;
-  late final TextEditingController _startedController;
-  late final TextEditingController _finishedController;
+  DateTime? _startedDate;
+  DateTime? _finishedDate;
+  bool _reviewHasSpoilers = false;
   bool _busy = false;
   String? _actionError;
 
@@ -267,19 +272,21 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
     super.initState();
     final HardcoverMediaListEntry? entry = widget.info.entry;
     _status = entry?.status ?? HardcoverListStatus.wantToRead;
+    _privacySetting = entry?.privacySetting ?? HardcoverPrivacySetting.public;
     _ratingController = TextEditingController(
       text: _formatRating(entry?.rating),
     );
     _progressController = TextEditingController(
       text: (entry?.progressPages ?? 0).toString(),
     );
+    _readCountController = TextEditingController(
+      text: (entry?.readCount ?? 0).toString(),
+    );
+    _reviewController = TextEditingController(text: entry?.review ?? '');
     _notesController = TextEditingController(text: entry?.privateNotes ?? '');
-    _startedController = TextEditingController(
-      text: hardcoverDateString(entry?.startedAt),
-    );
-    _finishedController = TextEditingController(
-      text: hardcoverDateString(entry?.finishedAt),
-    );
+    _reviewHasSpoilers = entry?.reviewHasSpoilers ?? false;
+    _startedDate = entry?.startedAt;
+    _finishedDate = entry?.finishedAt;
   }
 
   String _formatRating(double? rating) {
@@ -295,9 +302,9 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
   void dispose() {
     _ratingController.dispose();
     _progressController.dispose();
+    _readCountController.dispose();
+    _reviewController.dispose();
     _notesController.dispose();
-    _startedController.dispose();
-    _finishedController.dispose();
     super.dispose();
   }
 
@@ -372,11 +379,10 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
                     items: [
                       for (final HardcoverListStatus status
                           in HardcoverListStatus.values)
-                        if (status != HardcoverListStatus.ignored)
-                          DropdownMenuItem<HardcoverListStatus>(
-                            value: status,
-                            child: Text(status.label),
-                          ),
+                        DropdownMenuItem<HardcoverListStatus>(
+                          value: status,
+                          child: Text(status.label),
+                        ),
                     ],
                     onChanged: _busy
                         ? null
@@ -415,29 +421,90 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
                   ),
                   const SizedBox(height: SuhamaSpacing.lg),
                   TextFormField(
-                    controller: _startedController,
+                    controller: _readCountController,
                     enabled: !_busy,
-                    keyboardType: TextInputType.datetime,
+                    keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
-                      labelText: 'Start date',
-                      hintText: 'YYYY-MM-DD',
+                      labelText: 'Read count',
                       isDense: true,
                     ),
-                    validator: validateHardcoverDate,
+                    validator: _validateWholeNumber,
+                  ),
+                  const SizedBox(height: SuhamaSpacing.lg),
+                  _DateField(
+                    label: 'Start date',
+                    value: _startedDate,
+                    enabled: !_busy,
+                    pickTooltip: 'Pick start date',
+                    clearTooltip: 'Clear start date',
+                    onPick: () => _pickDate(start: true),
+                    onClear: () => setState(() => _startedDate = null),
+                  ),
+                  const SizedBox(height: SuhamaSpacing.lg),
+                  _DateField(
+                    label: 'Finish date',
+                    value: _finishedDate,
+                    enabled: !_busy,
+                    pickTooltip: 'Pick finish date',
+                    clearTooltip: 'Clear finish date',
+                    onPick: () => _pickDate(start: false),
+                    onClear: () => setState(() => _finishedDate = null),
+                  ),
+                  const SizedBox(height: SuhamaSpacing.lg),
+                  DropdownButtonFormField<HardcoverPrivacySetting>(
+                    initialValue: _privacySetting,
+                    decoration: const InputDecoration(
+                      labelText: 'Privacy',
+                      isDense: true,
+                    ),
+                    items: [
+                      for (final HardcoverPrivacySetting setting
+                          in HardcoverPrivacySetting.values)
+                        DropdownMenuItem<HardcoverPrivacySetting>(
+                          value: setting,
+                          child: Text(setting.label),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (HardcoverPrivacySetting? value) {
+                            if (value != null) {
+                              setState(() => _privacySetting = value);
+                            }
+                          },
                   ),
                   const SizedBox(height: SuhamaSpacing.lg),
                   TextFormField(
-                    controller: _finishedController,
+                    controller: _reviewController,
                     enabled: !_busy,
-                    keyboardType: TextInputType.datetime,
-                    textInputAction: TextInputAction.next,
+                    minLines: 2,
+                    maxLines: 5,
+                    keyboardType: TextInputType.multiline,
+                    textCapitalization: TextCapitalization.sentences,
                     decoration: const InputDecoration(
-                      labelText: 'Finish date',
-                      hintText: 'YYYY-MM-DD',
-                      isDense: true,
+                      labelText: 'Review',
+                      alignLabelWithHint: true,
                     ),
-                    validator: validateHardcoverDate,
+                  ),
+                  const SizedBox(height: SuhamaSpacing.sm),
+                  Material(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: SuhamaRadii.xl,
+                    clipBehavior: Clip.antiAlias,
+                    child: SwitchListTile(
+                      value: _reviewHasSpoilers,
+                      title: const Text('Contains spoilers'),
+                      subtitle: const Text(
+                        'Mark review as containing spoilers',
+                      ),
+                      onChanged: _busy
+                          ? null
+                          : (bool value) {
+                              setState(() => _reviewHasSpoilers = value);
+                            },
+                    ),
                   ),
                   const SizedBox(height: SuhamaSpacing.lg),
                   TextFormField(
@@ -448,7 +515,7 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
                     keyboardType: TextInputType.multiline,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: const InputDecoration(
-                      labelText: 'Notes',
+                      labelText: 'Private notes',
                       alignLabelWithHint: true,
                     ),
                   ),
@@ -537,6 +604,21 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
     if (parsed < 0 || parsed > 5) {
       return 'Enter a rating from 0 to 5';
     }
+    if ((parsed * 2 - (parsed * 2).round()).abs() > 0.0001) {
+      return 'Enter a rating in 0.5 increments';
+    }
+    return null;
+  }
+
+  String? _validateWholeNumber(String? value) {
+    final String trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Enter a whole number of 0 or more';
+    }
+    final int? parsed = int.tryParse(trimmed);
+    if (parsed == null || parsed < 0) {
+      return 'Enter a whole number of 0 or more';
+    }
     return null;
   }
 
@@ -545,16 +627,29 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
     setState(() => _progressController.text = (current + 1).toString());
   }
 
-  DateTime? _parseDate(String raw) {
-    final String trimmed = raw.trim();
-    if (trimmed.isEmpty) {
-      return null;
+  Future<void> _pickDate({required bool start}) async {
+    final DateTime initial =
+        (start ? _startedDate : _finishedDate) ?? DateTime.now();
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2100),
+      helpText: start ? 'Select start date' : 'Select finish date',
+      cancelText: 'Cancel',
+      confirmText: 'Select',
+    );
+    if (picked == null || !mounted) {
+      return;
     }
-    final DateTime? parsed = DateTime.tryParse(trimmed);
-    if (parsed == null) {
-      return null;
-    }
-    return DateTime(parsed.year, parsed.month, parsed.day);
+    final DateTime date = DateTime(picked.year, picked.month, picked.day);
+    setState(() {
+      if (start) {
+        _startedDate = date;
+      } else {
+        _finishedDate = date;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -570,18 +665,23 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
         ? parsedRating
         : null;
     final int progress = int.parse(_progressController.text.trim());
+    final int readCount = int.parse(_readCountController.text.trim());
     final String notes = _notesController.text.trim();
+    final String review = _reviewController.text.trim();
     final HardcoverEntryDraft draft = HardcoverEntryDraft(
       id: widget.info.entry?.id,
       bookId: widget.info.bookId,
       status: _status,
       rating: rating,
       notes: notes.isEmpty ? null : notes,
+      review: review.isEmpty ? null : review,
+      reviewHasSpoilers: _reviewHasSpoilers,
+      privacySetting: _privacySetting,
       progressPages: progress,
       readId: widget.info.entry?.readId,
-      startedAt: _parseDate(_startedController.text),
-      finishedAt: _parseDate(_finishedController.text),
-      readCount: widget.info.entry?.readCount ?? 0,
+      startedAt: _startedDate,
+      finishedAt: _finishedDate,
+      readCount: readCount,
     );
     setState(() {
       _busy = true;
@@ -681,6 +781,55 @@ class _HardcoverEntryFormState extends ConsumerState<_HardcoverEntryForm> {
             'Could not remove Hardcover entry: ${describeAppError(error)}';
       });
     }
+  }
+}
+
+class _DateField extends StatelessWidget {
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.enabled,
+    required this.pickTooltip,
+    required this.clearTooltip,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final String label;
+  final DateTime? value;
+  final bool enabled;
+  final String pickTooltip;
+  final String clearTooltip;
+  final VoidCallback onPick;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return InkWell(
+      borderRadius: SuhamaRadii.xs,
+      onTap: enabled ? onPick : null,
+      child: InputDecorator(
+        isEmpty: value == null,
+        decoration: InputDecoration(
+          labelText: label,
+          isDense: true,
+          suffixIcon: value != null
+              ? IconButton(
+                  tooltip: clearTooltip,
+                  onPressed: enabled ? onClear : null,
+                  icon: const Icon(Icons.close_rounded),
+                )
+              : const Icon(Icons.calendar_today_outlined),
+        ),
+        child: value == null
+            ? const SizedBox.shrink()
+            : Text(
+                AppFormatters.date(value!),
+                style: theme.textTheme.bodyLarge,
+              ),
+      ),
+    );
   }
 }
 

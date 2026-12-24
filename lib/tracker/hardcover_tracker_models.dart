@@ -25,6 +25,27 @@ enum HardcoverListStatus {
   }
 }
 
+enum HardcoverPrivacySetting {
+  public(1, 'Public'),
+  followers(2, 'Followers'),
+  private(3, 'Private');
+
+  const HardcoverPrivacySetting(this.id, this.label);
+
+  final int id;
+  final String label;
+
+  static HardcoverPrivacySetting fromId(int? id) {
+    for (final HardcoverPrivacySetting setting
+        in HardcoverPrivacySetting.values) {
+      if (setting.id == id) {
+        return setting;
+      }
+    }
+    return HardcoverPrivacySetting.public;
+  }
+}
+
 class HardcoverViewer {
   const HardcoverViewer({required this.id, required this.username, this.name});
 
@@ -75,6 +96,9 @@ class HardcoverMediaListEntry {
     required this.status,
     this.rating,
     this.privateNotes,
+    this.review,
+    this.reviewHasSpoilers = false,
+    this.privacySetting = HardcoverPrivacySetting.public,
     this.progressPages,
     this.readId,
     this.startedAt,
@@ -89,6 +113,9 @@ class HardcoverMediaListEntry {
   final HardcoverListStatus status;
   final double? rating;
   final String? privateNotes;
+  final String? review;
+  final bool reviewHasSpoilers;
+  final HardcoverPrivacySetting privacySetting;
   final int? progressPages;
   final int? readId;
   final DateTime? startedAt;
@@ -114,6 +141,13 @@ class HardcoverMediaListEntry {
       status: HardcoverListStatus.fromId(_asInt(json['status_id'])),
       rating: _asDouble(json['rating']),
       privateNotes: _asNullableString(json['private_notes']),
+      review:
+          _asNullableString(json['review_markdown']) ??
+          _asNullableString(json['review']),
+      reviewHasSpoilers: json['review_has_spoilers'] == true,
+      privacySetting: HardcoverPrivacySetting.fromId(
+        _asInt(json['privacy_setting_id']),
+      ),
       progressPages: _asInt(latestRead?['progress_pages']),
       readId: _asInt(latestRead?['id']),
       startedAt: _asDate(latestRead?['started_at']),
@@ -160,6 +194,9 @@ class HardcoverEntryDraft {
     required this.status,
     this.rating,
     this.notes,
+    this.review,
+    this.reviewHasSpoilers = false,
+    this.privacySetting = HardcoverPrivacySetting.public,
     this.progressPages,
     this.readId,
     this.startedAt,
@@ -172,6 +209,9 @@ class HardcoverEntryDraft {
   final HardcoverListStatus status;
   final double? rating;
   final String? notes;
+  final String? review;
+  final bool reviewHasSpoilers;
+  final HardcoverPrivacySetting privacySetting;
   final int? progressPages;
   final int? readId;
   final DateTime? startedAt;
@@ -184,6 +224,9 @@ class HardcoverEntryDraft {
       'status_id': status.id,
       'rating': rating,
       'private_notes': notes,
+      'review_markdown': review,
+      'review_has_spoilers': reviewHasSpoilers,
+      'privacy_setting_id': privacySetting.id,
       'read_count': readCount,
     };
   }
@@ -193,6 +236,9 @@ class HardcoverEntryDraft {
       'status_id': status.id,
       'rating': rating,
       'private_notes': notes,
+      'review_markdown': review,
+      'review_has_spoilers': reviewHasSpoilers,
+      'privacy_setting_id': privacySetting.id,
       'read_count': readCount,
     };
   }

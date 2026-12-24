@@ -27,6 +27,13 @@ enum MediaDomain {
     MediaMedium.image || MediaMedium.text => 'Chapters',
   };
 
+  String unitShortFor(String provider) => switch (medium) {
+    MediaMedium.video => 'ep',
+    MediaMedium.image => 'ch',
+    MediaMedium.text =>
+      provider.trim().toLowerCase() == 'hardcover' ? 'pages' : 'ch',
+  };
+
   String get emptyExtensionsMessage => switch (this) {
     MediaDomain.anime => 'Anime extensions appear here',
     MediaDomain.tv => 'TV and movie extensions appear here',

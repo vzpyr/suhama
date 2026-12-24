@@ -67,6 +67,10 @@ void main() {
       expect(MediaDomain.books.label, 'Books');
       expect(MediaDomain.tv.catalogAttribution, 'Simkl');
       expect(MediaDomain.books.catalogAttribution, 'AniList and Hardcover');
+      expect(MediaDomain.anime.unitShortFor('AniList'), 'ep');
+      expect(MediaDomain.manga.unitShortFor('AniList'), 'ch');
+      expect(MediaDomain.books.unitShortFor('AniList'), 'ch');
+      expect(MediaDomain.books.unitShortFor('Hardcover'), 'pages');
     });
   });
 
