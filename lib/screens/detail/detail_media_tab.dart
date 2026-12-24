@@ -18,6 +18,7 @@ import '../../progress/playback_progress_providers.dart';
 import '../../tracker/anilist_tracker_models.dart';
 import '../../tracker/anilist_tracker_providers.dart';
 import '../../tracker/simkl_tracker_models.dart';
+import '../../tracker/native_tracker.dart';
 import '../../tracker/simkl_tracker_providers.dart';
 import '../../tracker/yamtrack_tracker_models.dart';
 import '../../tracker/yamtrack_tracker_providers.dart';
@@ -214,10 +215,13 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
         break;
       }
     }
-    final bool isSimklDomain = summary.domain == MediaDomain.tv;
+    final NativeTrackerService nativeService = nativeTrackerForSummary(summary);
+    final bool isSimklDomain = nativeService == NativeTrackerService.simkl;
     final int? trackerMediaId = int.tryParse(summary.id);
     final AniListMediaListEntry? anilistEntry =
-        !isSimklDomain && trackerMediaId != null && !summary.isMovie
+        nativeService == NativeTrackerService.anilist &&
+            trackerMediaId != null &&
+            !summary.isMovie
         ? ref.watch(anilistEntryProvider(trackerMediaId)).value?.entry
         : null;
     final SimklMediaListEntry? simklEntry =

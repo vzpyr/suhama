@@ -159,7 +159,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled with reduced opacity while dynamic color is on.
 
 ### History
-- The header `History` button pushes `HistoryScreen`. It has pill tabs `All`, `Anime`, `TV and movies`, `Manga`, and `Novels`, shows unique opened titles newest first with opened timestamps, and has a confirmed clear-all action.
+- The header `History` button pushes `HistoryScreen`. It has pill tabs `All`, `Anime`, `TV and movies`, `Manga`, and `Books`, shows unique opened titles newest first with opened timestamps, and has a confirmed clear-all action.
 
 ### Detail
 - Detail cover lives in a `Hero` (gesture transitions enabled) with radius `lg`, shadow, and an ink overlay to open the cover sheet.
@@ -180,7 +180,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Player chrome is intentionally always dark in both app themes so overlays stay legible over arbitrary video; app shell screens follow the active light/dark theme.
 - Floating player panels: radius `xxl`, background `SuhamaPlayerColors.panelScrim`, border `onMedia` 10% alpha, and a self-contained dark theme from `SuhamaPlayerColors.panelScheme` + `AppTheme.build`, never the outer app light/dark scheme. Player sliders everywhere use `SuhamaPlayerColors.sliderTheme` so tracks and thumbs stay readable on video and dark panels. Player panels animate in and out with an `AnimatedSwitcher` fade plus right-side slide using `SuhamaMotion.medium` + `enter`/`exit`; panel contents must be built below the player theme (`Builder` in `playerPanelTheme` scope), never with the outer app theme.
 - Subtitles use `SuhamaPlayerColors.subtitleWhite/Yellow/Cyan`; subtitle font scaling stays inline in `video_player_screen.dart` because it is rendering geometry.
-- Text reader palettes use only `SuhamaReaderColors` and `ColorScheme.surface/onSurface` for `auto`. Novel text font is reader-specific: `Reader font` in text reader settings opens `FontPickerScreen` in reader mode, offering the global app font or a Bunny Fonts family persisted under `text_reader_font_id`/`text_reader_font_name`; only the reading canvas applies the reader font.
+- Text reader palettes use only `SuhamaReaderColors` and `ColorScheme.surface/onSurface` for `auto`. Book text font is reader-specific: `Reader font` in text reader settings opens `FontPickerScreen` in reader mode, offering the global app font or a Bunny Fonts family persisted under `text_reader_font_id`/`text_reader_font_name`; only the reading canvas applies the reader font.
 - Manga reader painter output uses only `SuhamaReaderColors` and `SuhamaRadii.rXxl`/`rPill`.
 
 ## 4. Enforcement workflow

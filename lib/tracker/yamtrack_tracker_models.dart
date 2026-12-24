@@ -116,11 +116,19 @@ YamtrackTarget? resolveYamtrackTarget(
       source: 'anilist',
       mediaId: summary.id,
     ),
-    MediaDomain.manga || MediaDomain.novels => YamtrackTarget(
+    MediaDomain.manga => YamtrackTarget(
       mediaType: 'manga',
       source: 'anilist',
       mediaId: summary.id,
     ),
+    MediaDomain.books =>
+      summary.provider.trim().toLowerCase() == 'anilist'
+          ? YamtrackTarget(
+              mediaType: 'manga',
+              source: 'anilist',
+              mediaId: summary.id,
+            )
+          : null,
     MediaDomain.tv => () {
       final String? tmdbId = detail?.externalIds['tmdb']?.trim();
       if (tmdbId == null || tmdbId.isEmpty) {
@@ -138,7 +146,7 @@ YamtrackTarget? resolveYamtrackTarget(
 List<String> yamtrackMediaTypesForDomain(MediaDomain domain) {
   return switch (domain) {
     MediaDomain.anime => const ['anime'],
-    MediaDomain.manga || MediaDomain.novels => const ['manga'],
+    MediaDomain.manga || MediaDomain.books => const ['manga'],
     MediaDomain.tv => const ['tv', 'movie'],
   };
 }

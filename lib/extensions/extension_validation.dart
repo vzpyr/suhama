@@ -28,9 +28,7 @@ ExtensionMetadata validateExtensionInspection(Object? rawDescriptor) {
   final String domainName = _requireStringField(fields, 'domain');
   final MediaDomain? domain = mediaDomainFromName(domainName);
   if (domain == null) {
-    throw const ExtensionException(
-      'domain must be anime, tv, manga, or novels',
-    );
+    throw const ExtensionException('domain must be anime, tv, manga, or books');
   }
   final String? iconUrl = _optionalStringField(fields, 'iconUrl');
   final String? language = _optionalStringField(fields, 'language');
@@ -46,7 +44,7 @@ ExtensionMetadata validateExtensionInspection(Object? rawDescriptor) {
     MediaDomain.anime ||
     MediaDomain.tv => const ['search', 'details', 'streams'],
     MediaDomain.manga => const ['search', 'details', 'pages'],
-    MediaDomain.novels => const ['search', 'details', 'chapter'],
+    MediaDomain.books => const ['search', 'details', 'chapter'],
   };
   for (final String method in required) {
     if (methods[method] != true) {

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../catalogs/catalog_registry.dart';
+import '../core/dio_provider.dart';
 import '../core/enums.dart';
 import '../core/network.dart';
 import 'yamtrack_token_storage.dart';

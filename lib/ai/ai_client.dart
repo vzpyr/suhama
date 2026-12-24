@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../catalogs/catalog_registry.dart';
+import '../core/dio_provider.dart';
 import '../core/network.dart';
 import 'ai_settings.dart';
 

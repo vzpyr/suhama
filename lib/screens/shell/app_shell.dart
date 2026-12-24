@@ -71,7 +71,7 @@ class _AppShellState extends State<AppShell> {
         selected ? Icons.live_tv_rounded : Icons.live_tv_outlined,
       MediaDomain.manga =>
         selected ? Icons.auto_stories_rounded : Icons.auto_stories_outlined,
-      MediaDomain.novels =>
+      MediaDomain.books =>
         selected ? Icons.menu_book_rounded : Icons.menu_book_outlined,
     };
   }

@@ -58,7 +58,7 @@ abstract final class LibraryFieldRules {
 
   static bool showProgressVolumes(MediaDomain domain, {required bool isMovie}) {
     return !isMovie &&
-        (domain == MediaDomain.manga || domain == MediaDomain.novels);
+        (domain == MediaDomain.manga || domain == MediaDomain.books);
   }
 
   static bool showStartedAt({required bool isMovie}) => !isMovie;
@@ -271,8 +271,11 @@ class LibraryEntry {
   List<LibraryTrackingStatus> get allowedStatuses =>
       LibraryFieldRules.allowedStatuses(isMovie: isMovie);
 
-  String get progressLabel =>
-      domain.medium == MediaMedium.video ? 'Episodes watched' : 'Chapters read';
+  String get progressLabel => switch (domain.medium) {
+    MediaMedium.video => 'Episodes watched',
+    MediaMedium.image => 'Chapters read',
+    MediaMedium.text => 'Pages read',
+  };
 
   String get repeatCountLabel =>
       domain.medium == MediaMedium.video ? 'Rewatches' : 'Rereads';
@@ -517,7 +520,7 @@ String? validateLibraryEntry(LibraryEntry entry) {
     return 'Progress is not available for movies';
   }
   if (!entry.showProgressVolumes && tracking.progressVolumes != null) {
-    return 'Volumes read are only available for manga and novels';
+    return 'Volumes read are only available for manga and books';
   }
   if (!entry.showStartedAt && tracking.startedAt != null) {
     return 'Start date is not available for movies';

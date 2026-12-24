@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../catalogs/catalog_registry.dart';
 import '../../core/catalog_provider.dart';
 import '../../core/enums.dart';
 import '../../core/models.dart';
 import '../../core/network.dart';
+import '../../tracker/hardcover_tracker_models.dart';
+import '../../tracker/hardcover_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/hero_banner.dart';
 import '../../widgets/media_card.dart';
@@ -17,6 +20,7 @@ import '../../widgets/state_views.dart';
 import '../../widgets/suhama_search_field.dart';
 import '../../widgets/suhama_tab_header.dart';
 import '../detail/detail_screen.dart';
+import '../settings/trackers_screen.dart';
 import '../../theme/suhama_tokens.dart';
 
 Widget _browseFadeTransition(Widget child, Animation<double> animation) {
@@ -44,10 +48,13 @@ class BrowseScreen extends ConsumerStatefulWidget {
 }
 
 class _BrowseScreenState extends ConsumerState<BrowseScreen> {
+  static const String _catalogPrefKey = 'books_catalog';
+
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   Timer? _debounce;
   CatalogFilter _selectedFilter = CatalogFilter.all;
+  String _catalogProvider = 'AniList';
   String _debouncedQuery = '';
   final List<MediaSummary> _searchExtraItems = [];
   bool _searchHasMore = false;
@@ -56,6 +63,32 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   String? _searchMoreError;
   int _searchNextPage = 2;
   int _searchRequestToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _catalogProvider = defaultCatalogProviderFor(widget.domain);
+    if (widget.domain == MediaDomain.books) {
+      _loadCatalogProvider();
+    }
+  }
+
+  Future<void> _loadCatalogProvider() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!mounted) {
+      return;
+    }
+    final String? saved = prefs.getString(_catalogPrefKey);
+    final List<String> options = catalogProvidersFor(widget.domain);
+    if (saved != null && options.contains(saved) && saved != _catalogProvider) {
+      setState(() => _catalogProvider = saved);
+    }
+  }
+
+  Future<void> _saveCatalogProvider(String provider) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_catalogPrefKey, provider);
+  }
 
   @override
   void dispose() {
@@ -119,15 +152,25 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     );
   }
 
-  Future<void> _refresh(CatalogFilter activeFilter) async {
+  Future<void> _refresh(CatalogFilter activeFilter, String providerName) async {
+    final bool isHardcover = providerName == 'Hardcover';
+    if (isHardcover &&
+        !(ref.read(hardcoverAuthProvider).value?.isLoggedIn ?? false)) {
+      return;
+    }
     try {
       if (_debouncedQuery.isEmpty) {
-        final key = (domain: widget.domain, filter: activeFilter);
+        final key = (
+          domain: widget.domain,
+          provider: providerName,
+          filter: activeFilter,
+        );
         ref.invalidate(browseFeedProvider(key));
         await ref.read(browseFeedProvider(key).future);
       } else {
         final key = (
           domain: widget.domain,
+          provider: providerName,
           query: _debouncedQuery,
           filter: activeFilter,
           page: 1,
@@ -150,12 +193,41 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     }
   }
 
+  void _selectCatalogProvider(String provider) {
+    if (provider == _catalogProvider) {
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() {
+      _catalogProvider = provider;
+      _selectedFilter = CatalogFilter.all;
+      _resetSearchPagination();
+    });
+    _saveCatalogProvider(provider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<String> providerOptions = catalogProvidersFor(widget.domain);
+    final String providerName = providerOptions.contains(_catalogProvider)
+        ? _catalogProvider
+        : providerOptions.first;
     final CatalogProvider provider = ref.watch(
-      catalogProviderFor(widget.domain),
+      catalogProviderFor((domain: widget.domain, provider: providerName)),
     );
+    final AsyncValue<HardcoverAuthState> hardcoverAuthAsync = ref.watch(
+      hardcoverAuthProvider,
+    );
+    final HardcoverAuthState hardcoverAuth =
+        hardcoverAuthAsync.value ?? HardcoverAuthState.loggedOut;
+    final bool hardcoverSelected = providerName == 'Hardcover';
+    final bool hardcoverLoading =
+        hardcoverSelected &&
+        hardcoverAuthAsync.isLoading &&
+        !hardcoverAuthAsync.hasValue;
+    final bool hardcoverConnected =
+        !hardcoverSelected || hardcoverAuth.isLoggedIn;
     final List<CatalogFilter> filters = provider.supportedFilters;
     final CatalogFilter activeFilter = filters.contains(_selectedFilter)
         ? _selectedFilter
@@ -169,7 +241,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       backgroundColor: scheme.surfaceContainerHigh,
       edgeOffset: topInset,
       displacement: 32,
-      onRefresh: () => _refresh(activeFilter),
+      onRefresh: () => _refresh(activeFilter, providerName),
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(
@@ -194,6 +266,33 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
               ),
             ),
           ),
+          if (providerOptions.length > 1)
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 48,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  itemCount: providerOptions.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final String option = providerOptions[index];
+                    final bool selected = option == providerName;
+                    return ChoiceChip(
+                      label: Text(option),
+                      selected: selected,
+                      showCheckmark: false,
+                      chipAnimationStyle: SuhamaMotion.instant,
+                      onSelected: (_) => _selectCatalogProvider(option),
+                    );
+                  },
+                ),
+              ),
+            ),
           if (filters.isNotEmpty)
             SliverToBoxAdapter(
               child: SizedBox(
@@ -230,10 +329,34 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                 ),
               ),
             ),
-          if (isSearching)
-            ..._buildSearchSlivers(context, activeFilter)
+          if (hardcoverLoading)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: LoadingStateView(message: 'Checking Hardcover account'),
+            )
+          else if (!hardcoverConnected)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyStateView(
+                icon: Icons.lock_outline_rounded,
+                title: 'Hardcover not connected',
+                subtitle:
+                    hardcoverAuth.errorMessage ??
+                    'Log in to Hardcover in settings',
+                actionLabel: 'Go to settings',
+                onAction: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TrackersScreen(),
+                    ),
+                  );
+                },
+              ),
+            )
+          else if (isSearching)
+            ..._buildSearchSlivers(context, activeFilter, providerName)
           else
-            ..._buildFeedSlivers(context, activeFilter),
+            ..._buildFeedSlivers(context, activeFilter, providerName),
           const SliverToBoxAdapter(child: SizedBox(height: 28)),
         ],
       ),
@@ -243,8 +366,13 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   List<Widget> _buildFeedSlivers(
     BuildContext context,
     CatalogFilter activeFilter,
+    String providerName,
   ) {
-    final key = (domain: widget.domain, filter: activeFilter);
+    final key = (
+      domain: widget.domain,
+      provider: providerName,
+      filter: activeFilter,
+    );
     final AsyncValue<BrowseFeed> feedAsync = ref.watch(browseFeedProvider(key));
 
     if (feedAsync.isLoading && !feedAsync.hasValue) {
@@ -343,9 +471,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   List<Widget> _buildSearchSlivers(
     BuildContext context,
     CatalogFilter activeFilter,
+    String providerName,
   ) {
     final key = (
       domain: widget.domain,
+      provider: providerName,
       query: _debouncedQuery,
       filter: activeFilter,
       page: 1,
@@ -522,7 +652,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                         horizontalPadding,
                         SuhamaSpacing.xxl,
                       ),
-                      child: _buildSearchFooter(activeFilter, hasMore),
+                      child: _buildSearchFooter(
+                        activeFilter,
+                        providerName,
+                        hasMore,
+                      ),
                     )
                   : const SizedBox.shrink(
                       key: ValueKey<String>('footer-hidden'),
@@ -534,7 +668,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     ];
   }
 
-  Widget _buildSearchFooter(CatalogFilter activeFilter, bool hasMore) {
+  Widget _buildSearchFooter(
+    CatalogFilter activeFilter,
+    String providerName,
+    bool hasMore,
+  ) {
     if (_loadingMoreSearch) {
       return const Center(child: ExpressiveLoader(contained: true, size: 28));
     }
@@ -551,7 +689,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
           ),
           const SizedBox(height: SuhamaSpacing.sm),
           TextButton(
-            onPressed: () => _loadMoreSearch(activeFilter),
+            onPressed: () => _loadMoreSearch(activeFilter, providerName),
             child: const Text('Retry'),
           ),
         ],
@@ -560,7 +698,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     if (hasMore) {
       return Center(
         child: OutlinedButton(
-          onPressed: () => _loadMoreSearch(activeFilter),
+          onPressed: () => _loadMoreSearch(activeFilter, providerName),
           child: const Text('Load more'),
         ),
       );
@@ -568,7 +706,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     return const SizedBox.shrink();
   }
 
-  Future<void> _loadMoreSearch(CatalogFilter activeFilter) async {
+  Future<void> _loadMoreSearch(
+    CatalogFilter activeFilter,
+    String providerName,
+  ) async {
     if (_loadingMoreSearch || _debouncedQuery.isEmpty) {
       return;
     }
@@ -577,6 +718,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final int nextPage = _searchNextPage;
     final key = (
       domain: widget.domain,
+      provider: providerName,
       query: query,
       filter: activeFilter,
       page: nextPage,

@@ -735,6 +735,7 @@ void main() {
             historyStorageProvider.overrideWith((ref) async => histStorage),
             mediaDetailProvider((
               domain: domain,
+              provider: item.provider,
               id: '123',
               mediaTypeTag: item.mediaTypeTag,
             )).overrideWith((ref) async => MediaDetail(summary: item)),
@@ -849,7 +850,7 @@ void main() {
     expect(find.text('Go to settings'), findsOneWidget);
   });
 
-  test('fetchCollection paginates, deduplicates, and splits novels', () async {
+  test('fetchCollection paginates, deduplicates, and splits books', () async {
     int calls = 0;
     final Dio dio = Dio();
     dio.httpClientAdapter = _MockAdapter((RequestOptions options) async {
@@ -936,7 +937,7 @@ void main() {
     expect(calls, 2);
     expect(items.length, 2);
     expect(items.first.summary.domain, MediaDomain.manga);
-    expect(items.last.summary.domain, MediaDomain.novels);
+    expect(items.last.summary.domain, MediaDomain.books);
   });
 
   test('remote query filters and sorts fuzzy dates and scores', () {
@@ -1035,7 +1036,7 @@ void main() {
           ),
           summary: const MediaSummary(
             id: '202',
-            domain: MediaDomain.novels,
+            domain: MediaDomain.books,
             provider: 'AniList',
             title: 'Remote Novel',
           ),
@@ -1090,7 +1091,7 @@ void main() {
     expect(find.text('Local'), findsNothing);
     expect(find.text('Saved titles appear here'), findsOneWidget);
 
-    await tester.tap(find.text('Novels'));
+    await tester.tap(find.text('Books'));
     await tester.pumpAndSettle();
     expect(find.text('AniList'), findsOneWidget);
     expect(find.text('Remote Novel'), findsOneWidget);

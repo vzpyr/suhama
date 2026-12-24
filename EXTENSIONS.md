@@ -26,7 +26,7 @@ The file is self-contained. Metadata, helper functions, and the domain methods a
 | `title` | yes | string | Display name |
 | `version` | yes | string | Human-readable version such as `0.1.0` |
 | `versionCode` | yes | integer | Positive monotonic update counter |
-| `domain` | yes | string | `anime`, `tv`, `manga`, or `novels` |
+| `domain` | yes | string | `anime`, `tv`, `manga`, or `books` |
 | `iconUrl` | no | string | Remote icon URL, cached by the host |
 | `language` | no | string | BCP 47 language tag such as `en` or `de` |
 | `description` | no | string | Short extension description |
@@ -43,7 +43,7 @@ Unknown metadata fields are ignored so future additions remain backward compatib
 | --- | --- |
 | `anime`, `tv` | `search`, `details`, `streams` |
 | `manga` | `search`, `details`, `pages` |
-| `novels` | `search`, `details`, `chapter` |
+| `books` | `search`, `details`, `chapter` |
 
 All functions are called with a host context as their final argument. They may be async or return directly; the host awaits the result. Pages start at `1`. The host only calls `search` with a non-empty trimmed query.
 
@@ -309,7 +309,7 @@ async pages(entryId, ctx) {
 - `url` must be an absolute `http` or `https` URL.
 - `headers` is optional.
 
-## Novel content
+## Book content
 
 ```js
 async chapter(entryId, ctx) {
@@ -371,7 +371,7 @@ A Suhama repository is a JSON object with `schemaVersion: 1`. Every field is req
     ],
     "tv": [],
     "manga": [],
-    "novels": []
+    "books": []
   }
 }
 ```
@@ -388,7 +388,7 @@ A Suhama repository is a JSON object with `schemaVersion: 1`. Every field is req
 A raw Mangayomi `index.json` array URL can also be added directly. The host auto-detects arrays as Mangayomi repositories and derives the display name as `user/repo` from GitHub URLs (or the host when unavailable).
 
 - Only JavaScript entries (`sourceCodeLanguage == 1`, or `.js` `sourceCodeUrl` when `sourceCodeLanguage` is omitted) are imported.
-- Domains map from `itemType` (`0` = `manga`, `1` = `anime`, `2` = `novels`, or `isManga == true` = `manga`).
+- Domains map from `itemType` (`0` = `manga`, `1` = `anime`, `2` = `books`, or `isManga == true` = `manga`).
 - Entry IDs are prefixed with `mangayomi.` and `versionCode` is computed using the same version mapping as manual Mangayomi imports.
 - Entries are translated through the built-in Mangayomi translator on install and update.
 - Across all repositories, entries are deduplicated by `id` using the highest `versionCode` (preferring `suhama` on ties).

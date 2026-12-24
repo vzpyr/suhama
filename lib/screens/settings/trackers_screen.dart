@@ -5,6 +5,9 @@ import '../../theme/suhama_tokens.dart';
 import '../../tracker/anilist_auth_sheet.dart';
 import '../../tracker/anilist_tracker_models.dart';
 import '../../tracker/anilist_tracker_providers.dart';
+import '../../tracker/hardcover_auth_sheet.dart';
+import '../../tracker/hardcover_tracker_models.dart';
+import '../../tracker/hardcover_tracker_providers.dart';
 import '../../tracker/simkl_auth_sheet.dart';
 import '../../tracker/simkl_tracker_models.dart';
 import '../../tracker/simkl_tracker_providers.dart';
@@ -25,10 +28,16 @@ Widget _trackersFadeScaleTransition(Widget child, Animation<double> animation) {
 }
 
 class TrackersScreen extends ConsumerStatefulWidget {
-  const TrackersScreen({super.key, this.oauthLauncher, this.simklLauncher});
+  const TrackersScreen({
+    super.key,
+    this.oauthLauncher,
+    this.simklLauncher,
+    this.hardcoverLauncher,
+  });
 
   final AniListOAuthLauncher? oauthLauncher;
   final SimklOAuthLauncher? simklLauncher;
+  final HardcoverApiKeyLauncher? hardcoverLauncher;
 
   @override
   ConsumerState<TrackersScreen> createState() => _TrackersScreenState();
@@ -47,6 +56,10 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
           .read(simklAuthProvider)
           .value
           ?.tokens;
+      final String? prevHardcover = ref
+          .read(hardcoverAuthProvider)
+          .value
+          ?.token;
       final YamtrackCredentials? prevYamtrack = ref
           .read(yamtrackAuthProvider)
           .value
@@ -54,6 +67,7 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
       await Future.wait([
         ref.read(anilistAuthProvider.notifier).refreshViewer(),
         ref.read(simklAuthProvider.notifier).refreshViewer(),
+        ref.read(hardcoverAuthProvider.notifier).refreshViewer(),
         ref.read(yamtrackAuthProvider.notifier).refresh(),
       ]);
       if (!mounted) {
@@ -75,6 +89,15 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
           afterSimkl.errorMessage != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Simkl: ${afterSimkl.errorMessage!}')),
+        );
+      }
+      final HardcoverAuthState afterHardcover =
+          ref.read(hardcoverAuthProvider).value ?? HardcoverAuthState.loggedOut;
+      if (prevHardcover != null &&
+          !afterHardcover.isLoggedIn &&
+          afterHardcover.errorMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hardcover: ${afterHardcover.errorMessage!}')),
         );
       }
       final YamtrackAuthState afterYamtrack =
@@ -113,6 +136,21 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
         : simklAuth.isLoggedIn
         ? simklAuth.viewer?.name ?? simklAuth.errorMessage ?? 'Connected'
         : simklAuth.errorMessage ?? 'Not connected';
+
+    final AsyncValue<HardcoverAuthState> hardcoverAsync = ref.watch(
+      hardcoverAuthProvider,
+    );
+    final HardcoverAuthState hardcoverAuth =
+        hardcoverAsync.value ?? HardcoverAuthState.loggedOut;
+    final bool hardcoverLoading =
+        hardcoverAsync.isLoading && !hardcoverAsync.hasValue;
+    final String hardcoverSubtitle = hardcoverLoading
+        ? 'Checking account'
+        : hardcoverAuth.isLoggedIn
+        ? hardcoverAuth.viewer?.displayName ??
+              hardcoverAuth.errorMessage ??
+              'Connected'
+        : hardcoverAuth.errorMessage ?? 'Not connected';
 
     final AsyncValue<YamtrackAuthState> yamtrackAsync = ref.watch(
       yamtrackAuthProvider,
@@ -179,6 +217,21 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
                   loggedIn: simklAuth.isLoggedIn,
                   onLogout: () => _confirmLogoutSimkl(context),
                   onLogin: () => _loginSimkl(context),
+                ),
+              ),
+              const Divider(indent: 70, endIndent: 16),
+              SettingsRow(
+                iconWidget: HardcoverIcon(
+                  size: SuhamaSizes.iconSmall,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: 'Hardcover',
+                subtitle: hardcoverSubtitle,
+                trailing: _accountAction(
+                  loading: hardcoverLoading,
+                  loggedIn: hardcoverAuth.isLoggedIn,
+                  onLogout: () => _confirmLogoutHardcover(context),
+                  onLogin: () => _loginHardcover(context),
                 ),
               ),
               const Divider(indent: 70, endIndent: 16),
@@ -286,6 +339,19 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
         .showSnackBar(SnackBar(content: Text('Logged in as ${viewer.name}')));
   }
 
+  Future<void> _loginHardcover(BuildContext context) async {
+    final HardcoverViewer? viewer = await showHardcoverAuthSheet(
+      context,
+      launcher: widget.hardcoverLauncher,
+    );
+    if (viewer == null || !context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Logged in as ${viewer.displayName}')),
+    );
+  }
+
   Future<void> _loginYamtrack(BuildContext context) async {
     final YamtrackAuthState? auth = await showYamtrackAuthSheet(context);
     if (auth == null || !context.mounted) {
@@ -368,6 +434,22 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
     }
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Logged out of Simkl')));
+  }
+
+  Future<void> _confirmLogoutHardcover(BuildContext context) async {
+    final bool? confirmed = await _showLogoutDialog(
+      context,
+      serviceName: 'Hardcover',
+    );
+    if (confirmed != true) {
+      return;
+    }
+    await ref.read(hardcoverAuthProvider.notifier).logout();
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Logged out of Hardcover')));
   }
 
   Future<void> _confirmLogoutYamtrack(BuildContext context) async {

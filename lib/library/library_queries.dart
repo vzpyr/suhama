@@ -1,5 +1,6 @@
 import '../core/enums.dart';
 import '../tracker/anilist_tracker_models.dart';
+import '../tracker/hardcover_tracker_models.dart';
 import '../tracker/simkl_tracker_models.dart';
 import '../tracker/yamtrack_tracker_models.dart';
 import 'library_models.dart';
@@ -7,11 +8,13 @@ import 'library_models.dart';
 enum LibrarySource {
   local,
   native,
+  hardcover,
   yamtrack;
 
   String labelFor(MediaDomain domain) => switch (this) {
     LibrarySource.local => 'Local',
     LibrarySource.native => domain == MediaDomain.tv ? 'Simkl' : 'AniList',
+    LibrarySource.hardcover => 'Hardcover',
     LibrarySource.yamtrack => 'Yamtrack',
   };
 }
@@ -34,6 +37,17 @@ LibraryTrackingStatus libraryStatusFromSimkl(SimklListStatus status) {
     SimklListStatus.hold => LibraryTrackingStatus.paused,
     SimklListStatus.completed => LibraryTrackingStatus.completed,
     SimklListStatus.dropped => LibraryTrackingStatus.dropped,
+  };
+}
+
+LibraryTrackingStatus libraryStatusFromHardcover(HardcoverListStatus status) {
+  return switch (status) {
+    HardcoverListStatus.wantToRead => LibraryTrackingStatus.planned,
+    HardcoverListStatus.currentlyReading => LibraryTrackingStatus.inProgress,
+    HardcoverListStatus.read => LibraryTrackingStatus.completed,
+    HardcoverListStatus.paused => LibraryTrackingStatus.paused,
+    HardcoverListStatus.didNotFinish => LibraryTrackingStatus.dropped,
+    HardcoverListStatus.ignored => LibraryTrackingStatus.dropped,
   };
 }
 
@@ -387,6 +401,89 @@ int _compareSimklItems(
     return titleCompare;
   }
   return a.entry.simklId.compareTo(b.entry.simklId);
+}
+
+List<HardcoverCollectionItem> queryHardcoverCollectionItems(
+  Iterable<HardcoverCollectionItem> items, {
+  LibraryTrackingStatus? status,
+  LibrarySort sort = LibrarySort.updated,
+}) {
+  final List<HardcoverCollectionItem> results = [
+    for (final HardcoverCollectionItem item in items)
+      if (status == null ||
+          libraryStatusFromHardcover(item.entry.status) == status)
+        item,
+  ];
+  results.sort(
+    (HardcoverCollectionItem a, HardcoverCollectionItem b) =>
+        _compareHardcoverItems(a, b, sort),
+  );
+  return results;
+}
+
+Map<LibraryTrackingStatus, List<HardcoverCollectionItem>>
+groupHardcoverItemsByStatus(Iterable<HardcoverCollectionItem> items) {
+  final Map<LibraryTrackingStatus, List<HardcoverCollectionItem>> grouped = {
+    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+      status: <HardcoverCollectionItem>[],
+  };
+  for (final HardcoverCollectionItem item in items) {
+    grouped[libraryStatusFromHardcover(item.entry.status)]!.add(item);
+  }
+  return {
+    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+      if (grouped[status]!.isNotEmpty) status: grouped[status]!,
+  };
+}
+
+int _compareHardcoverItems(
+  HardcoverCollectionItem a,
+  HardcoverCollectionItem b,
+  LibrarySort sort,
+) {
+  final double aRating = (a.entry.rating ?? 0) * 2;
+  final double bRating = (b.entry.rating ?? 0) * 2;
+  final int primary = switch (sort) {
+    LibrarySort.updated => _compareNullableDateTime(
+      a.entry.updatedAt,
+      b.entry.updatedAt,
+    ),
+    LibrarySort.added => _compareNullableDateTime(
+      a.entry.dateAdded,
+      b.entry.dateAdded,
+    ),
+    LibrarySort.started => _compareNullableDateTime(
+      a.entry.startedAt,
+      b.entry.startedAt,
+    ),
+    LibrarySort.completed => _compareNullableDateTime(
+      a.entry.finishedAt,
+      b.entry.finishedAt,
+    ),
+    LibrarySort.titleAsc => _compareRawTitles(a.summary.title, b.summary.title),
+    LibrarySort.titleDesc => _compareRawTitles(
+      b.summary.title,
+      a.summary.title,
+    ),
+    LibrarySort.ratingHigh => _compareNullableScore(
+      aRating,
+      bRating,
+      descending: true,
+    ),
+    LibrarySort.ratingLow => _compareNullableScore(
+      aRating,
+      bRating,
+      descending: false,
+    ),
+  };
+  if (primary != 0) {
+    return primary;
+  }
+  final int titleCompare = _compareRawTitles(a.summary.title, b.summary.title);
+  if (titleCompare != 0) {
+    return titleCompare;
+  }
+  return a.entry.bookId.compareTo(b.entry.bookId);
 }
 
 List<YamtrackMediaEntry> queryYamtrackCollectionItems(

@@ -54,14 +54,14 @@ Map<String, Object?> _validManifest({
   List<Object?> anime = const [],
   List<Object?> tv = const [],
   List<Object?> manga = const [],
-  List<Object?> novels = const [],
+  List<Object?> books = const [],
 }) {
   return {
     'schemaVersion': 1,
     'name': 'Test repo',
     'description': '',
     'iconUrl': '',
-    'extensions': {'anime': anime, 'tv': tv, 'manga': manga, 'novels': novels},
+    'extensions': {'anime': anime, 'tv': tv, 'manga': manga, 'books': books},
   };
 }
 

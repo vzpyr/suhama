@@ -63,9 +63,10 @@ void main() {
       expect(MediaDomain.anime.actionLabel, 'Watch');
       expect(MediaDomain.tv.actionLabel, 'Watch');
       expect(MediaDomain.manga.actionLabel, 'Read');
-      expect(MediaDomain.novels.actionLabel, 'Read');
+      expect(MediaDomain.books.actionLabel, 'Read');
+      expect(MediaDomain.books.label, 'Books');
       expect(MediaDomain.tv.catalogAttribution, 'Simkl');
-      expect(MediaDomain.novels.catalogAttribution, 'AniList');
+      expect(MediaDomain.books.catalogAttribution, 'AniList and Hardcover');
     });
   });
 

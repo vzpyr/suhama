@@ -26,7 +26,7 @@ class AniListCatalogProvider implements CatalogProvider {
       CatalogFilter.series,
       CatalogFilter.movies,
     ],
-    MediaDomain.manga || MediaDomain.novels => const [],
+    MediaDomain.manga || MediaDomain.books => const [],
     MediaDomain.tv => const [CatalogFilter.all],
   };
 
@@ -83,7 +83,7 @@ chapters
       },
       MediaDomain.manga =>
         'type: MANGA, isAdult: false, format_in: [MANGA, ONE_SHOT]',
-      MediaDomain.novels => 'type: MANGA, isAdult: false, format: NOVEL',
+      MediaDomain.books => 'type: MANGA, isAdult: false, format: NOVEL',
       MediaDomain.tv => 'type: ANIME, isAdult: false',
     };
   }
@@ -674,7 +674,7 @@ query (\$id: Int) {
     final String? format = _cleanNullable(node['format'])?.toUpperCase();
     final String? type = _cleanNullable(node['type'])?.toUpperCase();
     if (format == 'NOVEL') {
-      return MediaDomain.novels;
+      return MediaDomain.books;
     }
     if (type == 'MANGA') {
       return MediaDomain.manga;

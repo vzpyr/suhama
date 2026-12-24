@@ -258,10 +258,10 @@ void main() {
       expect(manga.repeatCountLabel, 'Rereads');
       expect(manga.completedAtLabel, 'Finish date');
 
-      final LibraryEntry novel = buildEntry(domain: MediaDomain.novels);
+      final LibraryEntry novel = buildEntry(domain: MediaDomain.books);
       expect(novel.showProgress, isTrue);
       expect(novel.showProgressVolumes, isTrue);
-      expect(novel.progressLabel, 'Chapters read');
+      expect(novel.progressLabel, 'Pages read');
       expect(novel.repeatCountLabel, 'Rereads');
       expect(novel.completedAtLabel, 'Finish date');
 
@@ -285,7 +285,7 @@ void main() {
       );
       expect(
         LibraryFieldRules.showProgressVolumes(
-          MediaDomain.novels,
+          MediaDomain.books,
           isMovie: false,
         ),
         isTrue,
@@ -310,7 +310,7 @@ void main() {
         'Plan to read',
       );
       expect(
-        LibraryTrackingStatus.planned.labelFor(MediaDomain.novels),
+        LibraryTrackingStatus.planned.labelFor(MediaDomain.books),
         'Plan to read',
       );
       expect(
@@ -326,7 +326,7 @@ void main() {
         'Reading',
       );
       expect(
-        LibraryTrackingStatus.inProgress.labelFor(MediaDomain.novels),
+        LibraryTrackingStatus.inProgress.labelFor(MediaDomain.books),
         'Reading',
       );
       expect(
@@ -346,7 +346,7 @@ void main() {
         'Rewatching',
       );
       expect(
-        LibraryTrackingStatus.repeating.labelFor(MediaDomain.novels),
+        LibraryTrackingStatus.repeating.labelFor(MediaDomain.books),
         'Rereading',
       );
     });
@@ -386,7 +386,7 @@ void main() {
       );
       expect(
         validateLibraryEntry(movie(const LibraryTracking(progressVolumes: 1))),
-        'Volumes read are only available for manga and novels',
+        'Volumes read are only available for manga and books',
       );
       expect(
         validateLibraryEntry(
@@ -414,7 +414,7 @@ void main() {
         validateLibraryEntry(
           buildEntry(tracking: const LibraryTracking(progressVolumes: 2)),
         ),
-        'Volumes read are only available for manga and novels',
+        'Volumes read are only available for manga and books',
       );
       expect(
         validateLibraryEntry(
@@ -428,7 +428,7 @@ void main() {
       expect(
         validateLibraryEntry(
           buildEntry(
-            domain: MediaDomain.novels,
+            domain: MediaDomain.books,
             tracking: const LibraryTracking(progressVolumes: 0),
           ),
         ),
@@ -648,7 +648,7 @@ void main() {
         isEmpty,
       );
       expect(
-        titles(queryLibraryEntries(entries, domain: MediaDomain.novels)),
+        titles(queryLibraryEntries(entries, domain: MediaDomain.books)),
         isEmpty,
       );
       expect(titles(queryLibraryEntries(entries, domain: MediaDomain.tv)), [

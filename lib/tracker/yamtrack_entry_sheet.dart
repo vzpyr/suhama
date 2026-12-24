@@ -755,7 +755,7 @@ class _YamtrackEntryFormState extends ConsumerState<_YamtrackEntryForm> {
         ref.invalidate(yamtrackCollectionProvider(MediaDomain.anime));
       case 'manga':
         ref.invalidate(yamtrackCollectionProvider(MediaDomain.manga));
-        ref.invalidate(yamtrackCollectionProvider(MediaDomain.novels));
+        ref.invalidate(yamtrackCollectionProvider(MediaDomain.books));
       default:
         ref.invalidate(yamtrackCollectionProvider(MediaDomain.tv));
     }

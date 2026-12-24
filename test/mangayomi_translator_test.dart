@@ -253,7 +253,7 @@ class DefaultExtension extends MProvider {
         index: 0,
         id: 'mangayomi.4001',
         title: 'Sample Novel',
-        domain: MediaDomain.novels,
+        domain: MediaDomain.books,
         version: '2.0.1',
         versionCode: 2000001,
         baseUrl: 'https://novel.example',

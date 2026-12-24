@@ -711,7 +711,7 @@ MediaDomain? _domainFromMangayomiRepoItem(Map<String, Object?> item) {
     return switch (itemType.toInt()) {
       0 => MediaDomain.manga,
       1 => MediaDomain.anime,
-      2 => MediaDomain.novels,
+      2 => MediaDomain.books,
       _ => null,
     };
   }

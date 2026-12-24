@@ -28,4 +28,7 @@ abstract final class AppConfig {
   static const String anilistEndpoint = 'https://graphql.anilist.co';
   static const String anilistOAuthUrl =
       'https://anilist.co/api/v2/oauth/authorize?client_id=$anilistClientId&response_type=token';
+  static const String hardcoverEndpoint =
+      'https://api.hardcover.app/v1/graphql';
+  static const String hardcoverApiKeysUrl = 'https://hardcover.app/account/api';
 }

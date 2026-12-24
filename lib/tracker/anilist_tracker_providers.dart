@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../catalogs/catalog_registry.dart';
+import '../core/dio_provider.dart';
 import '../core/network.dart';
 import 'anilist_token_storage.dart';
 import 'anilist_tracker_client.dart';

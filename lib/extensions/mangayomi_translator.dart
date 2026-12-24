@@ -392,7 +392,7 @@ MediaDomain? _domainFromMangayomiSource(Map<Object?, Object?> item) {
     return switch (itemType.toInt()) {
       0 => MediaDomain.manga,
       1 => MediaDomain.anime,
-      2 => MediaDomain.novels,
+      2 => MediaDomain.books,
       _ => null,
     };
   }
@@ -1754,7 +1754,7 @@ String buildSuhamaWrapper({
     }
     return { pages: pages };
   },''',
-    MediaDomain.novels =>
+    MediaDomain.books =>
       '''
   async chapter(entryId, ctx) {
     __activeCtx = ctx;

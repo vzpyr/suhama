@@ -822,7 +822,7 @@ class _DomainExtensionsTab extends StatelessWidget {
         MediaDomain.anime => Icons.movie_filter_outlined,
         MediaDomain.tv => Icons.tv_outlined,
         MediaDomain.manga => Icons.menu_book_outlined,
-        MediaDomain.novels => Icons.article_outlined,
+        MediaDomain.books => Icons.article_outlined,
       };
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: SuhamaSpacing.xxl),
@@ -1082,7 +1082,7 @@ class _DownloadableDomainTab extends StatelessWidget {
     MediaDomain.anime => Icons.movie_filter_outlined,
     MediaDomain.tv => Icons.tv_outlined,
     MediaDomain.manga => Icons.menu_book_outlined,
-    MediaDomain.novels => Icons.article_outlined,
+    MediaDomain.books => Icons.article_outlined,
   };
 }
 

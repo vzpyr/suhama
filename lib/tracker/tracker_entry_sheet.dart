@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/enums.dart';
 import '../core/models.dart';
 import '../library/library_entry_sheet.dart';
 import '../library/library_models.dart';
@@ -10,6 +9,9 @@ import '../library/library_providers.dart';
 import '../theme/suhama_tokens.dart';
 import 'anilist_entry_sheet.dart';
 import 'anilist_tracker_providers.dart';
+import 'hardcover_entry_sheet.dart';
+import 'hardcover_tracker_providers.dart';
+import 'native_tracker.dart';
 import 'simkl_entry_sheet.dart';
 import 'simkl_tracker_providers.dart';
 import 'yamtrack_entry_sheet.dart';
@@ -69,10 +71,17 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isSimklDomain = widget.summary.domain == MediaDomain.tv;
-    final bool nativeConnected = isSimklDomain
-        ? (ref.watch(simklAuthProvider).value?.isLoggedIn ?? false)
-        : (ref.watch(anilistAuthProvider).value?.isLoggedIn ?? false);
+    final NativeTrackerService nativeService = nativeTrackerForSummary(
+      widget.summary,
+    );
+    final bool nativeConnected = switch (nativeService) {
+      NativeTrackerService.anilist =>
+        ref.watch(anilistAuthProvider).value?.isLoggedIn ?? false,
+      NativeTrackerService.simkl =>
+        ref.watch(simklAuthProvider).value?.isLoggedIn ?? false,
+      NativeTrackerService.hardcover =>
+        ref.watch(hardcoverAuthProvider).value?.isLoggedIn ?? false,
+    };
     final bool yamtrackConnected =
         ref.watch(yamtrackAuthProvider).value?.isLoggedIn ?? false;
     final PrimaryTracker primary = ref.watch(primaryTrackerProvider);
@@ -94,31 +103,37 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
 
     final int? trackerMediaId = int.tryParse(widget.summary.id);
     final bool hasNativeEntry = nativeConnected && trackerMediaId != null
-        ? (isSimklDomain
-              ? ref
-                        .watch(
-                          simklEntryProvider((
-                            simklId: trackerMediaId,
-                            isMovie: widget.summary.isMovie,
-                          )),
-                        )
-                        .value !=
-                    null
-              : ref.watch(anilistEntryProvider(trackerMediaId)).value?.entry !=
-                    null)
+        ? switch (nativeService) {
+            NativeTrackerService.simkl =>
+              ref
+                      .watch(
+                        simklEntryProvider((
+                          simklId: trackerMediaId,
+                          isMovie: widget.summary.isMovie,
+                        )),
+                      )
+                      .value !=
+                  null,
+            NativeTrackerService.anilist =>
+              ref.watch(anilistEntryProvider(trackerMediaId)).value?.entry !=
+                  null,
+            NativeTrackerService.hardcover =>
+              ref.watch(hardcoverEntryProvider(trackerMediaId)).value?.entry !=
+                  null,
+          }
         : false;
     final YamtrackTarget? yamtrackTarget = yamtrackConnected
         ? resolveYamtrackTarget(widget.summary, detail: widget.detail)
         : null;
+    final bool yamtrackAvailable = yamtrackConnected && yamtrackTarget != null;
     final bool hasYamtrackEntry =
-        yamtrackConnected &&
-        yamtrackTarget != null &&
+        yamtrackAvailable &&
         ref.watch(yamtrackEntryProvider(yamtrackTarget)).value != null;
 
     final List<_EntryTab> tabs = [
       _EntryTab.local,
       if (nativeConnected) _EntryTab.native,
-      if (yamtrackConnected) _EntryTab.yamtrack,
+      if (yamtrackAvailable) _EntryTab.yamtrack,
     ];
 
     final bool useYamtrackDefault = hasYamtrackEntry && !hasNativeEntry
@@ -128,16 +143,16 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
         : primary == PrimaryTracker.yamtrack;
 
     _EntryTab defaultTab() {
-      if (!nativeConnected && !yamtrackConnected) {
+      if (!nativeConnected && !yamtrackAvailable) {
         return _EntryTab.local;
       }
       if (savedEntry != null && !hasNativeEntry && !hasYamtrackEntry) {
         return _EntryTab.local;
       }
-      if (nativeConnected && yamtrackConnected) {
+      if (nativeConnected && yamtrackAvailable) {
         return useYamtrackDefault ? _EntryTab.yamtrack : _EntryTab.native;
       }
-      if (yamtrackConnected) {
+      if (yamtrackAvailable) {
         return _EntryTab.yamtrack;
       }
       return _EntryTab.native;
@@ -151,7 +166,7 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
     String labelFor(_EntryTab tab) {
       return switch (tab) {
         _EntryTab.local => 'Local',
-        _EntryTab.native => isSimklDomain ? 'Simkl' : 'AniList',
+        _EntryTab.native => nativeService.label,
         _EntryTab.yamtrack => 'Yamtrack',
       };
     }
@@ -165,15 +180,20 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
         summary: widget.summary,
         detail: widget.detail,
       ),
-      _EntryTab.native =>
-        isSimklDomain
-            ? SimklEntrySheet(
-                summary: widget.summary,
-                episodes: widget.detail?.episodes ?? const [],
-                totalEpisodes: widget.detail?.episodeCount,
-                releaseDate: widget.detail?.startDateTime,
-              )
-            : AniListEntrySheet(summary: widget.summary),
+      _EntryTab.native => switch (nativeService) {
+        NativeTrackerService.simkl => SimklEntrySheet(
+          summary: widget.summary,
+          episodes: widget.detail?.episodes ?? const [],
+          totalEpisodes: widget.detail?.episodeCount,
+          releaseDate: widget.detail?.startDateTime,
+        ),
+        NativeTrackerService.anilist => AniListEntrySheet(
+          summary: widget.summary,
+        ),
+        NativeTrackerService.hardcover => HardcoverEntrySheet(
+          summary: widget.summary,
+        ),
+      },
     };
 
     if (tabs.length == 1) {

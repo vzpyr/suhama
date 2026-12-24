@@ -309,7 +309,7 @@ query (\$userId: Int, \$type: MediaType, \$chunk: Int) {
             final MediaDomain domain = !isManga
                 ? MediaDomain.anime
                 : format?.toUpperCase() == 'NOVEL'
-                ? MediaDomain.novels
+                ? MediaDomain.books
                 : MediaDomain.manga;
             final MediaSummary summary = _parseCollectionSummary(
               mediaMap,

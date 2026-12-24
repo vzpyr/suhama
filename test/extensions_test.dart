@@ -234,9 +234,9 @@ void main() {
       };
       expect(
         validateExtensionInspection(
-          _descriptor(domain: 'novels', methods: novelMethods),
+          _descriptor(domain: 'books', methods: novelMethods),
         ).domain,
-        MediaDomain.novels,
+        MediaDomain.books,
       );
       expect(
         () => validateExtensionInspection(

@@ -15,6 +15,8 @@ import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
 import '../../players/image/image_gallery_saver.dart';
 import '../../tracker/anilist_tracker_providers.dart';
+import '../../tracker/hardcover_tracker_providers.dart';
+import '../../tracker/native_tracker.dart';
 import '../../tracker/simkl_tracker_providers.dart';
 import '../../tracker/tracker_entry_sheet.dart';
 import '../../tracker/yamtrack_tracker_models.dart';
@@ -79,6 +81,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
     final ColorScheme scheme = theme.colorScheme;
     final record = (
       domain: summary.domain,
+      provider: summary.provider,
       id: summary.id,
       mediaTypeTag: summary.mediaTypeTag,
     );
@@ -104,15 +107,22 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
       }
     }
     final bool isSaved = savedEntry != null;
-    final bool isSimklDomain = summary.domain == MediaDomain.tv;
-    final bool nativeConnected = isSimklDomain
-        ? (ref.watch(simklAuthProvider).value?.isLoggedIn ?? false)
-        : (ref.watch(anilistAuthProvider).value?.isLoggedIn ?? false);
+    final NativeTrackerService nativeService = nativeTrackerForSummary(summary);
+    final bool nativeConnected = switch (nativeService) {
+      NativeTrackerService.anilist =>
+        ref.watch(anilistAuthProvider).value?.isLoggedIn ?? false,
+      NativeTrackerService.simkl =>
+        ref.watch(simklAuthProvider).value?.isLoggedIn ?? false,
+      NativeTrackerService.hardcover =>
+        ref.watch(hardcoverAuthProvider).value?.isLoggedIn ?? false,
+    };
     final bool yamtrackConnected =
         ref.watch(yamtrackAuthProvider).value?.isLoggedIn ?? false;
     final int? trackerMediaId = int.tryParse(summary.id);
-    final bool isNativeTracked = isSimklDomain
-        ? (trackerMediaId != null &&
+    final bool isNativeTracked = trackerMediaId == null
+        ? false
+        : switch (nativeService) {
+            NativeTrackerService.simkl =>
               ref
                       .watch(
                         simklEntryProvider((
@@ -121,10 +131,14 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
                         )),
                       )
                       .value !=
-                  null)
-        : (trackerMediaId != null &&
+                  null,
+            NativeTrackerService.anilist =>
               ref.watch(anilistEntryProvider(trackerMediaId)).value?.entry !=
-                  null);
+                  null,
+            NativeTrackerService.hardcover =>
+              ref.watch(hardcoverEntryProvider(trackerMediaId)).value?.entry !=
+                  null,
+          };
     final YamtrackTarget? yamtrackTarget = yamtrackConnected
         ? resolveYamtrackTarget(summary, detail: detail)
         : null;
@@ -132,7 +146,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
         yamtrackTarget != null &&
         ref.watch(yamtrackEntryProvider(yamtrackTarget)).value != null;
     final bool isTracked = isNativeTracked || isYamtrackTracked;
-    final String trackerService = isSimklDomain ? 'Simkl' : 'AniList';
+    final String trackerService = nativeService.label;
     final String entryTooltip = isTracked
         ? (nativeConnected && yamtrackConnected
               ? 'Edit tracker entry'
@@ -941,6 +955,8 @@ class _HeroBannerHeader extends StatelessWidget {
     } else if (units != null && units > 0) {
       final String unitName = summary.domain.medium == MediaMedium.video
           ? 'ep'
+          : summary.domain == MediaDomain.books
+          ? 'pages'
           : 'ch';
       chips.add('$units $unitName');
     } else if (runtime != null && runtime > 0) {

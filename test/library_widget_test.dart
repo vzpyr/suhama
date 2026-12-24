@@ -211,7 +211,7 @@ void main() {
       expect(find.text('4 ch'), findsOneWidget);
       expect(find.text('1 vol'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(Tab, 'Novels'));
+      await tester.tap(find.widgetWithText(Tab, 'Books'));
       await tester.pumpAndSettle();
       expect(find.text('Saved titles appear here'), findsOneWidget);
     },
@@ -537,7 +537,7 @@ void main() {
       );
       expect(readingChip.selected, isTrue);
 
-      await tester.tap(find.text('Novels'));
+      await tester.tap(find.text('Books'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
       await tester.pumpAndSettle();
@@ -549,7 +549,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('library_domain'), 'novels');
+      expect(prefs.getString('library_domain'), 'books');
       expect(prefs.containsKey('library_status_filter'), isFalse);
       expect(prefs.getString('library_sort'), 'ratingHigh');
       expect(prefs.getString('library_view_mode'), 'grid');

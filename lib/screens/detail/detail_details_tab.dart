@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
 import '../../widgets/expressive_loader.dart';
@@ -563,7 +564,10 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
           : null,
     );
     add('Season', detail.seasonLabel);
-    add('Started', detail.startDate);
+    add(
+      detail.summary.domain == MediaDomain.books ? 'Published' : 'Started',
+      detail.startDate,
+    );
     add('Ended', detail.endDate);
     if (detail.runtimeMinutes != null && detail.runtimeMinutes! > 0) {
       add('Runtime', AppFormatters.runtime(detail.runtimeMinutes!));
@@ -578,7 +582,10 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
       add('Volumes', '${detail.volumeCount}');
     }
     if (detail.studios.isNotEmpty) {
-      add('Studios', detail.studios.join(', '));
+      add(
+        detail.summary.domain == MediaDomain.books ? 'Authors' : 'Studios',
+        detail.studios.join(', '),
+      );
     }
     add('Network', detail.network);
     add('Country', detail.countryOfOrigin);

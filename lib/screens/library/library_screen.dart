@@ -13,6 +13,9 @@ import '../../library/library_queries.dart';
 import '../../tracker/anilist_tracker_client.dart';
 import '../../tracker/anilist_tracker_models.dart';
 import '../../tracker/anilist_tracker_providers.dart';
+import '../../tracker/hardcover_tracker_client.dart';
+import '../../tracker/hardcover_tracker_models.dart';
+import '../../tracker/hardcover_tracker_providers.dart';
 import '../../tracker/simkl_tracker_client.dart';
 import '../../tracker/simkl_tracker_models.dart';
 import '../../tracker/simkl_tracker_providers.dart';
@@ -68,16 +71,24 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   bool _resolvingYamtrackItem = false;
 
   bool get _isMangaDomain =>
-      _domain == MediaDomain.manga || _domain == MediaDomain.novels;
+      _domain == MediaDomain.manga || _domain == MediaDomain.books;
 
   bool get _isSimklDomain => _domain == MediaDomain.tv;
 
+  bool get _isBooksDomain => _domain == MediaDomain.books;
+
   LibrarySource _effectiveSource({
     required bool nativeConnected,
+    required bool hardcoverConnected,
     required bool yamtrackConnected,
   }) {
     if (_source == LibrarySource.native && nativeConnected) {
       return LibrarySource.native;
+    }
+    if (_source == LibrarySource.hardcover &&
+        hardcoverConnected &&
+        _isBooksDomain) {
+      return LibrarySource.hardcover;
     }
     if (_source == LibrarySource.yamtrack && yamtrackConnected) {
       return LibrarySource.yamtrack;
@@ -200,6 +211,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
     final SimklAuthState simklAuth =
         simklAuthAsync.value ?? SimklAuthState.loggedOut;
+    final AsyncValue<HardcoverAuthState> hardcoverAuthAsync = ref.watch(
+      hardcoverAuthProvider,
+    );
+    final HardcoverAuthState hardcoverAuth =
+        hardcoverAuthAsync.value ?? HardcoverAuthState.loggedOut;
     final AsyncValue<YamtrackAuthState> yamtrackAuthAsync = ref.watch(
       yamtrackAuthProvider,
     );
@@ -208,13 +224,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final bool nativeConnected = _isSimklDomain
         ? simklAuth.isLoggedIn
         : anilistAuth.isLoggedIn;
+    final bool hardcoverConnected = _isBooksDomain && hardcoverAuth.isLoggedIn;
     final List<LibrarySource> availableSources = [
       LibrarySource.local,
       if (nativeConnected) LibrarySource.native,
+      if (hardcoverConnected) LibrarySource.hardcover,
       if (yamtrackAuth.isLoggedIn) LibrarySource.yamtrack,
     ];
     final LibrarySource activeSource = _effectiveSource(
       nativeConnected: nativeConnected,
+      hardcoverConnected: hardcoverConnected,
       yamtrackConnected: yamtrackAuth.isLoggedIn,
     );
     final bool isRemote = activeSource != LibrarySource.local;
@@ -223,10 +242,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         activeSource == LibrarySource.native && _isSimklDomain;
     final bool isAniListRemote =
         activeSource == LibrarySource.native && !_isSimklDomain;
+    final bool isHardcoverRemote = activeSource == LibrarySource.hardcover;
     final bool showAniListControls =
         isAniListRemote && anilistAuth.isLoggedIn && anilistAuth.viewer != null;
     final bool showSimklControls =
         isSimklRemote && simklAuth.isLoggedIn && simklAuth.viewer != null;
+    final bool showHardcoverControls =
+        isHardcoverRemote &&
+        hardcoverAuth.isLoggedIn &&
+        hardcoverAuth.viewer != null;
     final bool showYamtrackControls =
         isYamtrackRemote &&
         yamtrackAuth.isLoggedIn &&
@@ -235,6 +259,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         !isRemote ||
         showAniListControls ||
         showSimklControls ||
+        showHardcoverControls ||
         showYamtrackControls;
     final AsyncValue<List<AniListCollectionItem>>? anilistRemoteAsync =
         showAniListControls
@@ -242,6 +267,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         : null;
     final AsyncValue<List<SimklCollectionItem>>? simklRemoteAsync =
         showSimklControls ? ref.watch(simklCollectionProvider) : null;
+    final AsyncValue<List<HardcoverCollectionItem>>? hardcoverRemoteAsync =
+        showHardcoverControls ? ref.watch(hardcoverCollectionProvider) : null;
     final AsyncValue<List<YamtrackMediaEntry>>? yamtrackRemoteAsync =
         showYamtrackControls
         ? ref.watch(yamtrackCollectionProvider(_domain))
@@ -484,6 +511,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                               yamtrackAuthAsync,
                               yamtrackRemoteAsync,
                             )
+                          : isHardcoverRemote
+                          ? _buildHardcoverRemoteContent(
+                              context,
+                              hardcoverAuthAsync,
+                              hardcoverRemoteAsync,
+                            )
                           : isSimklRemote
                           ? _buildSimklRemoteContent(
                               context,
@@ -511,14 +544,45 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final bool nativeConnected = _isSimklDomain
         ? (ref.read(simklAuthProvider).value?.isLoggedIn ?? false)
         : (ref.read(anilistAuthProvider).value?.isLoggedIn ?? false);
+    final bool hardcoverConnected =
+        _isBooksDomain &&
+        (ref.read(hardcoverAuthProvider).value?.isLoggedIn ?? false);
     final LibrarySource activeSource = _effectiveSource(
       nativeConnected: nativeConnected,
+      hardcoverConnected: hardcoverConnected,
       yamtrackConnected: yamtrackConnected,
     );
     if (activeSource == LibrarySource.local) {
       ref.invalidate(libraryProvider);
       try {
         await ref.read(libraryProvider.future);
+      } catch (error) {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not refresh: ${describeAppError(error)}'),
+          ),
+        );
+      }
+      return;
+    }
+    if (activeSource == LibrarySource.hardcover) {
+      final HardcoverAuthState auth =
+          ref.read(hardcoverAuthProvider).value ?? HardcoverAuthState.loggedOut;
+      if (!auth.isLoggedIn) {
+        return;
+      }
+      if (auth.viewer == null) {
+        await ref.read(hardcoverAuthProvider.notifier).refreshViewer();
+        return;
+      }
+      ref.invalidate(hardcoverCollectionProvider);
+      try {
+        await ref.read(hardcoverCollectionProvider.future);
+      } on HardcoverAuthException {
+        return;
       } catch (error) {
         if (!mounted) {
           return;
@@ -1177,6 +1241,215 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
+  Widget _buildHardcoverRemoteContent(
+    BuildContext context,
+    AsyncValue<HardcoverAuthState> authAsync,
+    AsyncValue<List<HardcoverCollectionItem>>? remoteAsync,
+  ) {
+    if (authAsync.isLoading && !authAsync.hasValue) {
+      return _stateView(
+        const LoadingStateView(message: 'Loading remote library'),
+      );
+    }
+    final HardcoverAuthState auth =
+        authAsync.value ?? HardcoverAuthState.loggedOut;
+    if (!auth.isLoggedIn) {
+      return _stateView(
+        _RemoteAuthPrompt(
+          title: auth.errorMessage ?? 'Hardcover not connected',
+          message: auth.errorMessage != null
+              ? 'Log in again in settings to view your remote library.'
+              : 'Log in to Hardcover in settings to view your remote library.',
+          onOpenSettings: _openTrackersSettings,
+        ),
+      );
+    }
+    if (auth.viewer == null) {
+      return _stateView(
+        ErrorStateView(
+          title: 'Could not load Hardcover account',
+          message: auth.errorMessage ?? 'Network unavailable',
+          onRetry: () =>
+              ref.read(hardcoverAuthProvider.notifier).refreshViewer(),
+        ),
+      );
+    }
+    if (remoteAsync == null ||
+        (remoteAsync.isLoading && !remoteAsync.hasValue)) {
+      return _stateView(
+        const LoadingStateView(message: 'Loading remote library'),
+      );
+    }
+    if (remoteAsync.hasError && !remoteAsync.hasValue) {
+      final Object error = remoteAsync.error!;
+      if (error is HardcoverAuthException) {
+        return _stateView(
+          _RemoteAuthPrompt(
+            title: 'Session expired or revoked',
+            message: 'Log in again in settings to view your remote library.',
+            onOpenSettings: _openTrackersSettings,
+          ),
+        );
+      }
+      return _stateView(
+        ErrorStateView(
+          title: 'Could not load remote library',
+          message: describeAppError(error),
+          onRetry: () => ref.invalidate(hardcoverCollectionProvider),
+        ),
+      );
+    }
+    final List<HardcoverCollectionItem> all = remoteAsync.value ?? const [];
+    if (all.isEmpty) {
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.cloud_outlined,
+          title: 'Tracked titles appear here',
+          subtitle: 'Track titles from their details screen',
+        ),
+      );
+    }
+    final List<HardcoverCollectionItem> items = queryHardcoverCollectionItems(
+      all,
+      status: _statusFilter,
+      sort: _sort,
+    );
+    if (items.isEmpty) {
+      return _stateView(
+        const EmptyStateView(
+          icon: Icons.filter_alt_outlined,
+          title: 'No matching titles',
+          subtitle: 'Try another status filter',
+        ),
+      );
+    }
+    return switch (_viewMode) {
+      LibraryViewMode.grid => _buildHardcoverGrid(context, items),
+      LibraryViewMode.list => _buildHardcoverList(items),
+      LibraryViewMode.carousels => _buildHardcoverCarousels(items),
+    };
+  }
+
+  Widget _buildHardcoverGrid(
+    BuildContext context,
+    List<HardcoverCollectionItem> items,
+  ) {
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final int crossAxisCount = screenWidth >= 900
+        ? 5
+        : screenWidth >= 640
+        ? 4
+        : 3;
+    const double horizontalPadding = 16;
+    const double crossAxisSpacing = 12;
+    const double mainAxisSpacing = 16;
+    const double aspectRatio = 0.68;
+    final double availableWidth =
+        screenWidth -
+        (horizontalPadding * 2) -
+        ((crossAxisCount - 1) * crossAxisSpacing);
+    final double cardWidth = availableWidth / crossAxisCount;
+    final double posterHeight = cardWidth / aspectRatio;
+    final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
+    final double itemHeight = posterHeight + textHeight;
+    final double childAspectRatio = cardWidth / itemHeight;
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        horizontalPadding,
+        4,
+        horizontalPadding,
+        8,
+      ),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        crossAxisSpacing: crossAxisSpacing,
+        mainAxisSpacing: mainAxisSpacing,
+        childAspectRatio: childAspectRatio,
+      ),
+      itemCount: items.length,
+      itemBuilder: (BuildContext context, int index) {
+        final HardcoverCollectionItem item = items[index];
+        return MediaCard(
+          item: item.summary,
+          scoreText: AppFormatters.ratingOutOfTen((item.entry.rating ?? 0) * 2),
+          badgeText: _hardcoverProgressLabel(item),
+          width: cardWidth,
+          aspectRatio: aspectRatio,
+          enableHero: false,
+          onTap: () => _openSummary(item.summary),
+        );
+      },
+    );
+  }
+
+  Widget _buildHardcoverList(List<HardcoverCollectionItem> items) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      itemCount: items.length,
+      itemBuilder: (BuildContext context, int index) {
+        final HardcoverCollectionItem item = items[index];
+        return Padding(
+          padding: EdgeInsets.only(bottom: index == items.length - 1 ? 0 : 12),
+          child: _HardcoverRemoteListTile(
+            item: item,
+            onTap: () => _openSummary(item.summary),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHardcoverCarousels(List<HardcoverCollectionItem> items) {
+    final Map<LibraryTrackingStatus, List<HardcoverCollectionItem>> groups =
+        groupHardcoverItemsByStatus(items);
+    final Map<String, HardcoverCollectionItem> byKey = {
+      for (final HardcoverCollectionItem item in items)
+        '${item.summary.domain.name}|${item.summary.id}': item,
+    };
+    return Column(
+      children: [
+        for (final MapEntry<
+              LibraryTrackingStatus,
+              List<HardcoverCollectionItem>
+            >
+            group
+            in groups.entries)
+          MediaCarousel(
+            title: group.key.labelFor(_domain),
+            items: [
+              for (final HardcoverCollectionItem item in group.value)
+                item.summary,
+            ],
+            enableHero: false,
+            scoreTextBuilder: (MediaSummary summary) {
+              final HardcoverCollectionItem? item =
+                  byKey['${summary.domain.name}|${summary.id}'];
+              return item == null
+                  ? ''
+                  : AppFormatters.ratingOutOfTen((item.entry.rating ?? 0) * 2);
+            },
+            badgeTextBuilder: (MediaSummary summary) {
+              final HardcoverCollectionItem? item =
+                  byKey['${summary.domain.name}|${summary.id}'];
+              return item == null ? '' : _hardcoverProgressLabel(item);
+            },
+            onItemTap: (MediaSummary summary) {
+              final HardcoverCollectionItem? item =
+                  byKey['${summary.domain.name}|${summary.id}'];
+              if (item != null) {
+                _openSummary(item.summary);
+              }
+            },
+          ),
+      ],
+    );
+  }
+
   Widget _buildYamtrackRemoteContent(
     BuildContext context,
     AsyncValue<YamtrackAuthState> authAsync,
@@ -1607,6 +1880,10 @@ class _SourceSwitcher extends StatelessWidget {
         domain == MediaDomain.tv
             ? SimklIcon(size: SuhamaSizes.iconSmall, color: color)
             : AniListIcon(size: SuhamaSizes.iconSmall, color: color),
+      LibrarySource.hardcover => HardcoverIcon(
+        size: SuhamaSizes.iconSmall,
+        color: color,
+      ),
       LibrarySource.yamtrack => YamtrackIcon(
         size: SuhamaSizes.iconSmall,
         color: color,
@@ -2194,6 +2471,110 @@ class _LibraryListTile extends StatelessWidget {
   }
 }
 
+class _HardcoverRemoteListTile extends StatelessWidget {
+  const _HardcoverRemoteListTile({required this.item, required this.onTap});
+
+  final HardcoverCollectionItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    final MediaSummary summary = item.summary;
+    final HardcoverMediaListEntry entry = item.entry;
+    final List<String> metaParts = [
+      if (summary.year != null && summary.year! > 0) '${summary.year}',
+      if (summary.format != null && summary.format!.trim().isNotEmpty)
+        AppFormatters.humanizeEnum(summary.format!),
+    ];
+    final String scoreLabel = AppFormatters.ratingOutOfTen(
+      (entry.rating ?? 0) * 2,
+    );
+    final String progressLabel = _hardcoverProgressLabel(item);
+    final List<Widget> chips = [
+      _LibraryChip(
+        label: libraryStatusFromHardcover(entry.status)
+            .labelFor(summary.domain),
+        background: scheme.secondaryContainer,
+        foreground: scheme.onSecondaryContainer,
+      ),
+      if (scoreLabel.isNotEmpty)
+        _LibraryChip(
+          label: scoreLabel,
+          icon: Icons.star_rounded,
+          background: scheme.primaryContainer,
+          foreground: scheme.onPrimaryContainer,
+        ),
+      if (progressLabel.isNotEmpty)
+        _LibraryChip(
+          label: progressLabel,
+          background: scheme.surfaceContainerHigh,
+          foreground: scheme.onSurface,
+        ),
+    ];
+
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: SuhamaRadii.xl,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 62,
+                height: 88,
+                child: MediaImage(
+                  url: summary.coverUrl,
+                  width: 62,
+                  height: 88,
+                  memCacheWidth: 186,
+                  borderRadius: SuhamaRadii.md,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      summary.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
+                    ),
+                    if (metaParts.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        metaParts.join(' · '),
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (chips.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 6, runSpacing: 6, children: chips),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LibraryChip extends StatelessWidget {
   const _LibraryChip({
     required this.label,
@@ -2260,6 +2641,16 @@ String _simklProgressLabel(SimklCollectionItem item) {
   }
   final int? total = item.totalEpisodes;
   return total != null && total > 0 ? '$watched/$total ep' : '$watched ep';
+}
+
+String _hardcoverProgressLabel(HardcoverCollectionItem item) {
+  final HardcoverMediaListEntry entry = item.entry;
+  final int? pages = entry.progressPages;
+  if (pages == null || pages <= 0) {
+    return '';
+  }
+  final int? total = item.totalPages;
+  return total != null && total > 0 ? '$pages/$total pages' : '$pages pages';
 }
 
 String _yamtrackProgressLabel(YamtrackMediaEntry item) {

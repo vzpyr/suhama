@@ -47,6 +47,28 @@ class SimklIcon extends StatelessWidget {
   }
 }
 
+class HardcoverIcon extends StatelessWidget {
+  const HardcoverIcon({super.key, this.size = SuhamaSizes.icon, this.color});
+
+  final double size;
+  final Color? color;
+
+  static final Path _path = parseSvgPathData(
+    'M12.8889 32.5982C12.666 31.7661 13.1598 30.9108 13.9919 30.6879L30.2971 26.3189C31.1292 26.096 31.9845 26.5898 32.2075 27.4219L32.8739 29.9089C33.1711 31.0183 32.5127 32.1587 31.4033 32.456L18.1113 36.0176C15.8924 36.6121 13.6116 35.2953 13.0171 33.0764L12.8889 32.5982ZM7.62314 12.946C7.05137 10.8121 8.3177 8.61876 10.4516 8.04699L16.8851 32.0571L13.0214 33.0924L7.62314 12.946ZM26.4446 5.91475C26.1474 4.80529 25.007 4.14688 23.8975 4.44416L10.5286 8.02636C9.41911 8.32364 8.7607 9.46403 9.05798 10.5735L14.9532 32.5748L22.6461 30.5135C23.1986 30.3654 23.5265 29.7975 23.3785 29.245C23.2304 28.6925 23.5583 28.1245 24.1108 27.9765L29.7949 26.4535C30.9043 26.1562 31.5628 25.0158 31.2655 23.9063L26.4446 5.91475ZM14.9532 32.5748C14.6571 31.4697 15.3129 30.3339 16.4179 30.0378L29.8719 26.4328L30.9441 30.4345L17.4902 34.0395C16.3851 34.3356 15.2494 33.6798 14.9532 32.5748Z',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final IconThemeData theme = IconTheme.of(context);
+    return _SvgPathIcon(
+      path: _path,
+      viewBoxSize: 40,
+      size: size,
+      color: color ?? theme.color ?? Theme.of(context).colorScheme.onSurface,
+    );
+  }
+}
+
 class YamtrackIcon extends StatelessWidget {
   const YamtrackIcon({super.key, this.size = SuhamaSizes.icon, this.color});
 

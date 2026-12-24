@@ -175,7 +175,7 @@ void main() {
       );
     });
 
-    test('resolves targets with anilist only for anime, manga, and novels', () {
+    test('resolves targets with anilist only for anime, manga, and books', () {
       const MediaSummary anime = MediaSummary(
         id: '16498',
         domain: MediaDomain.anime,
@@ -190,7 +190,7 @@ void main() {
       );
       const MediaSummary novel = MediaSummary(
         id: '85704',
-        domain: MediaDomain.novels,
+        domain: MediaDomain.books,
         provider: 'AniList',
         title: 'Overlord',
       );
