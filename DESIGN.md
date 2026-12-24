@@ -131,7 +131,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 
 ### Chrome and navigation
 - User-facing copy always calls installed JavaScript modules `Extensions`; `Source` is reserved for selectable playback streams and reader chapter choices.
-- All five tab screens use `SuhamaTabHeader` (`lib/widgets/suhama_tab_header.dart`): a floating/snapping `SliverAppBar` with a `SuhamaLogoPill` brand mark at left (the kanji glyph at 72×32 using `onSurface` with no pill background) and the `History`, `Extensions`, and `Settings` icon buttons at right. Tapping the brand mark plays a `SuhamaMotion.blush` blush overlay using `SuhamaLogoColors.blush` with a quick fade in, long hold, and fade out, no ink splash, and shows a rotating tsundere kaomoji toast that slides and fades in with `SuhamaMotion.enter`, holds, and slides and fades out with `SuhamaMotion.exit` over the same `SuhamaMotion.blush` timeline so it disappears with the blush. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
+- All five tab screens use `SuhamaTabHeader` (`lib/widgets/suhama_tab_header.dart`): a floating/snapping `SliverAppBar` with a `SuhamaLogoPill` brand mark at left (the kanji glyph at 72×32 using `onSurface` with no pill background) and the `History`, `Extensions`, and `Settings` icon buttons at right. Tapping the brand mark plays a `SuhamaMotion.blush` blush overlay using `SuhamaLogoColors.blush` with a quick fade in, long hold, and fade out, no ink splash, and shows a rotating tsundere kaomoji snackbar for `SuhamaMotion.blush` so its slide and fade share the blush timeline and disappear with the blush. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
 - Shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
 - Selected indicator: `SuhamaSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `SuhamaMotion.nav` + `enter`.
 - Tab icon swaps with `AnimatedSwitcher` using `label` + `enter`/`exit`.
@@ -169,7 +169,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 ### Sheets, dialogs, bars
 - Bottom sheets: `showDragHandle: true`, radius `sheet`, background `surfaceContainerLow`, no surface tint.
 - Dialogs: radius `xxl`, background `surfaceContainerHigh`.
-- Snackbars: floating, radius `lg`, `inverseSurface`/`onInverseSurface`.
+- Snackbars: floating, radius `lg`, `inverseSurface`/`onInverseSurface`. `SuhamaScaffoldMessenger` wraps every snackbar content in `SuhamaSnackBarContent`, which slides and fades the surface in with `SuhamaMotion.enter`, holds, and slides and fades it out with `SuhamaMotion.exit` over the snackbar duration; the outer `SnackBar` animation is disabled so only the content surface animates.
 - Search/segmented/chips: `pill` or `md`, no default M3 chrome.
 - Chip selection state switches immediately with no select/enable animation, so the previous tag never lingers dark after a filter change.
 - Keep-alive tabs stop tickers and hero story progress while inactive or covered by another route; carousels never auto-advance offscreen.

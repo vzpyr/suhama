@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suhama/theme/suhama_tokens.dart';
 import 'package:suhama/widgets/suhama_logo.dart';
-import 'package:suhama/widgets/suhama_toast.dart';
+import 'package:suhama/widgets/suhama_messenger.dart';
 
 void main() {
   for (final Brightness brightness in Brightness.values) {
@@ -60,7 +60,9 @@ void main() {
             seedColor: SuhamaPaletteSwatch.purple.color,
           ),
         ),
-        home: const Scaffold(body: Center(child: SuhamaLogoPill())),
+        home: SuhamaScaffoldMessenger(
+          child: Scaffold(body: Center(child: SuhamaLogoPill())),
+        ),
       ),
     );
     final Finder logoPaintFinder = find.descendant(
@@ -81,7 +83,7 @@ void main() {
     );
     FadeTransition toastFade() => tester.widget<FadeTransition>(
       find.descendant(
-        of: find.byType(SuhamaToast),
+        of: find.byType(SuhamaSnackBarContent),
         matching: find.byType(FadeTransition),
       ),
     );
@@ -109,7 +111,7 @@ void main() {
     expect(settledPainter.shouldRepaint(initialPainter), isFalse);
 
     await tester.pumpAndSettle();
-    expect(find.byType(SuhamaToast), findsNothing);
+    expect(find.byType(SuhamaSnackBarContent), findsNothing);
 
     await tester.tap(find.byType(SuhamaLogoPill));
     await tester.pump();
@@ -120,6 +122,45 @@ void main() {
     );
 
     await tester.pumpAndSettle();
-    expect(find.byType(SuhamaToast), findsNothing);
+    expect(find.byType(SuhamaSnackBarContent), findsNothing);
+  });
+
+  testWidgets('rapid logo taps replace the snackbar with the next message', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: SuhamaPaletteSwatch.purple.color,
+          ),
+        ),
+        home: SuhamaScaffoldMessenger(
+          child: Scaffold(body: Center(child: SuhamaLogoPill())),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(SuhamaLogoPill));
+    await tester.pump();
+    expect(
+      find.text("Hmph, I didn't blush because you tapped me (¬_¬)"),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byType(SuhamaLogoPill));
+    await tester.pump();
+    expect(
+      find.text("Don't get the wrong idea, I wasn't happy to see you (￣^￣)"),
+      findsOneWidget,
+    );
+    expect(
+      find.text("Hmph, I didn't blush because you tapped me (¬_¬)"),
+      findsNothing,
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.byType(SuhamaSnackBarContent), findsNothing);
   });
 }

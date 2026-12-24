@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_drawing/path_drawing.dart';
 
 import '../theme/suhama_tokens.dart';
-import 'suhama_toast.dart';
 
 class SuhamaLogo extends StatelessWidget {
   const SuhamaLogo({super.key, required this.size, this.onTap});
@@ -59,7 +58,6 @@ class _SuhamaLogoPillState extends State<SuhamaLogoPill>
 
   late final AnimationController _blushController;
   late final Animation<double> _blush;
-  OverlayEntry? _toastEntry;
   int _messageIndex = 0;
 
   @override
@@ -90,37 +88,19 @@ class _SuhamaLogoPillState extends State<SuhamaLogoPill>
 
   @override
   void dispose() {
-    _removeToast();
     _blushController.dispose();
     super.dispose();
-  }
-
-  void _removeToast() {
-    final OverlayEntry? entry = _toastEntry;
-    if (entry == null) {
-      return;
-    }
-    _toastEntry = null;
-    entry.remove();
-    entry.dispose();
   }
 
   void _blushOnTap() {
     _blushController.forward(from: 0);
     final String message = _tapMessages[_messageIndex % _tapMessages.length];
     _messageIndex += 1;
-    _removeToast();
-    late final OverlayEntry entry;
-    entry = SuhamaToast.show(
-      context,
-      message,
-      onDismissed: () {
-        if (identical(_toastEntry, entry)) {
-          _toastEntry = null;
-        }
-      },
-    );
-    _toastEntry = entry;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: SuhamaMotion.blush),
+      );
   }
 
   @override

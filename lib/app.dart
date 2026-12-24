@@ -9,6 +9,7 @@ import 'screens/lock/app_lock_gate.dart';
 import 'screens/shell/app_shell.dart';
 import 'theme/app_theme.dart';
 import 'theme/suhama_dynamic_color.dart';
+import 'widgets/suhama_messenger.dart';
 
 class SuhamaApp extends ConsumerWidget {
   const SuhamaApp({super.key});
@@ -66,7 +67,9 @@ class SuhamaApp extends ConsumerWidget {
                 systemNavigationBarIconBrightness: iconBrightness,
                 systemNavigationBarContrastEnforced: false,
               ),
-              child: AppLockGate(child: child ?? const SizedBox.shrink()),
+              child: SuhamaScaffoldMessenger(
+                child: AppLockGate(child: child ?? const SizedBox.shrink()),
+              ),
             );
           },
           home: const AppShell(),
