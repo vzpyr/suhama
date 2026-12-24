@@ -1821,7 +1821,7 @@ class _SourceSwitcher extends StatelessWidget {
     final int selectedIndex = sources
         .indexOf(selected)
         .clamp(0, sources.length - 1);
-    final bool showIcons = sources.length == 2;
+    final bool showIcons = sources.length <= 3;
 
     return Material(
       color: scheme.surfaceContainerLow,
