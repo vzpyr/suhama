@@ -73,6 +73,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += "**/libVkLayer_khronos_validation.so"
+        }
+    }
+
     defaultConfig {
         applicationId = "me.suhama"
         // You can update the following values to match your application needs.
@@ -85,9 +92,6 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
         externalNativeBuild {
             cmake {
                 arguments += listOf(
