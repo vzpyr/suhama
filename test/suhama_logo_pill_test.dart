@@ -75,7 +75,7 @@ void main() {
     await tester.tap(find.byType(SuhamaLogoPill));
     await tester.pump();
     expect(
-      find.text('Hmph, I did not blush because you tapped me'),
+      find.text("Hmph, I didn't blush because you tapped me (¬_¬)"),
       findsOneWidget,
     );
     await tester.pump(SuhamaMotion.medium);
@@ -103,7 +103,7 @@ void main() {
     await tester.pump();
     await tester.pump(SuhamaMotion.medium);
     expect(
-      find.text('Do not get the wrong idea, I was not happy to see you'),
+      find.text("Don't get the wrong idea, I wasn't happy to see you (￣^￣)"),
       findsOneWidget,
     );
 

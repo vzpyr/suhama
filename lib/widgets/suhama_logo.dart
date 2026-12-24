@@ -49,11 +49,11 @@ class SuhamaLogoPill extends StatefulWidget {
 class _SuhamaLogoPillState extends State<SuhamaLogoPill>
     with SingleTickerProviderStateMixin {
   static const List<String> _tapMessages = [
-    'Hmph, I did not blush because you tapped me',
-    'Do not get the wrong idea, I was not happy to see you',
-    'It is not like I missed you or anything',
-    'You have some nerve tapping me so casually',
-    'I only let you tap me because I had no choice',
+    "Hmph, I didn't blush because you tapped me (¬_¬)",
+    "Don't get the wrong idea, I wasn't happy to see you (￣^￣)",
+    "It's not like I missed you or anything (｀へ´)",
+    "You've got some nerve tapping me so casually (・`ω´・)",
+    "I only let you tap me 'cause I had no choice (⁄ ⁄•⁄ω⁄•⁄ ⁄)",
   ];
 
   late final AnimationController _blushController;
