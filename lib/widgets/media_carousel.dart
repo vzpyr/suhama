@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
+import '../theme/suhama_scroll.dart';
 import 'media_card.dart';
 
 class MediaCarousel extends StatelessWidget {
@@ -81,24 +82,29 @@ class MediaCarousel extends StatelessWidget {
         ),
         SizedBox(
           height: posterHeight + textHeight,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            padding: contentPadding,
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final MediaSummary item = items[index];
-              return MediaCard(
-                item: item,
-                width: cardWidth,
-                aspectRatio: aspectRatio,
-                showRank: showRanks,
-                rank: showRanks ? index + 1 : null,
-                enableHero: enableHero && heroFlags[index],
-                scoreText: scoreTextBuilder?.call(item),
-                badgeText: badgeTextBuilder?.call(item),
-                onTap: () => onItemTap(item),
+          child: SuhamaHorizontalScroll(
+            builder: (BuildContext context, ScrollController scroll) {
+              return ListView.separated(
+                controller: scroll,
+                scrollDirection: Axis.horizontal,
+                physics: suhamaScrollPhysics(context),
+                padding: contentPadding,
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  final MediaSummary item = items[index];
+                  return MediaCard(
+                    item: item,
+                    width: cardWidth,
+                    aspectRatio: aspectRatio,
+                    showRank: showRanks,
+                    rank: showRanks ? index + 1 : null,
+                    enableHero: enableHero && heroFlags[index],
+                    scoreText: scoreTextBuilder?.call(item),
+                    badgeText: badgeTextBuilder?.call(item),
+                    onTap: () => onItemTap(item),
+                  );
+                },
               );
             },
           ),

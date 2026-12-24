@@ -374,12 +374,20 @@ class _KeypadDigitButton extends StatefulWidget {
 
 class _KeypadDigitButtonState extends State<_KeypadDigitButton> {
   bool _pressed = false;
+  bool _hovered = false;
 
   void _setPressed(bool value) {
     if (_pressed == value) {
       return;
     }
     setState(() => _pressed = value);
+  }
+
+  void _setHovered(bool value) {
+    if (_hovered == value) {
+      return;
+    }
+    setState(() => _hovered = value);
   }
 
   @override
@@ -389,7 +397,11 @@ class _KeypadDigitButtonState extends State<_KeypadDigitButton> {
     final BorderRadius radius = _pressed ? SuhamaRadii.xl : SuhamaRadii.pill;
 
     return AnimatedScale(
-      scale: _pressed ? 0.92 : 1,
+      scale: _pressed
+          ? 0.92
+          : _hovered
+          ? 1.03
+          : 1,
       duration: SuhamaMotion.fast,
       curve: _pressed ? SuhamaMotion.enter : SuhamaMotion.press,
       child: AnimatedContainer(
@@ -410,6 +422,7 @@ class _KeypadDigitButtonState extends State<_KeypadDigitButton> {
           child: InkWell(
             borderRadius: radius,
             onHighlightChanged: _setPressed,
+            onHover: _setHovered,
             onTap: widget.onTap == null
                 ? null
                 : () {
@@ -458,12 +471,20 @@ class _KeypadActionButton extends StatefulWidget {
 
 class _KeypadActionButtonState extends State<_KeypadActionButton> {
   bool _pressed = false;
+  bool _hovered = false;
 
   void _setPressed(bool value) {
     if (_pressed == value) {
       return;
     }
     setState(() => _pressed = value);
+  }
+
+  void _setHovered(bool value) {
+    if (_hovered == value) {
+      return;
+    }
+    setState(() => _hovered = value);
   }
 
   @override
@@ -478,7 +499,11 @@ class _KeypadActionButtonState extends State<_KeypadActionButton> {
         duration: SuhamaMotion.fast,
         curve: SuhamaMotion.enter,
         child: AnimatedScale(
-          scale: _pressed ? 0.92 : 1,
+          scale: _pressed
+              ? 0.92
+              : _hovered
+              ? 1.03
+              : 1,
           duration: SuhamaMotion.fast,
           curve: _pressed ? SuhamaMotion.enter : SuhamaMotion.press,
           child: AnimatedContainer(
@@ -497,6 +522,7 @@ class _KeypadActionButtonState extends State<_KeypadActionButton> {
               child: InkWell(
                 borderRadius: radius,
                 onHighlightChanged: _setPressed,
+                onHover: _setHovered,
                 onTap: widget.onTap == null
                     ? null
                     : () {

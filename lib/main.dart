@@ -4,16 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'app.dart';
 import 'core/config.dart';
 import 'core/network.dart';
 import 'core/network_settings.dart';
+import 'core/platform.dart';
 import 'players/text/text_reader_settings.dart';
 import 'security/app_lock_models.dart';
 import 'security/app_lock_providers.dart';
 import 'theme/app_theme.dart';
 import 'theme/custom_font.dart';
+import 'theme/suhama_tokens.dart';
 
 Duration? _noRetry(int retryCount, Object error) => null;
 
@@ -47,7 +50,27 @@ Future<void> main() async {
     if (initialTextReaderSettings.fontId != initialThemeSettings.fontId)
       _preloadFont(customFontService, initialTextReaderSettings.fontId),
   ]);
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  if (suhamaIsDesktopPlatform) {
+    final Window? window = suhamaDesktopWindow;
+    if (window != null) {
+      window.title = AppConfig.appName;
+      window.minimumSize = const Size(
+        SuhamaSizes.desktopMinWidth,
+        SuhamaSizes.desktopMinHeight,
+      ).toNative();
+      window.setSize(
+        const Size(
+          SuhamaSizes.desktopInitialWidth,
+          SuhamaSizes.desktopInitialHeight,
+        ).toNative(),
+        false,
+      );
+      window.center();
+    }
+  }
+  if (suhamaIsMobilePlatform) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
   runApp(
     ProviderScope(
       retry: _noRetry,

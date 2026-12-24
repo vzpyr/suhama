@@ -15,6 +15,7 @@ import '../../players/image/image_reader_screen.dart';
 import '../../players/text/text_page_model.dart';
 import '../../players/text/text_reader_screen.dart';
 import '../../players/video/video_player_screen.dart';
+import '../../theme/suhama_scroll.dart';
 import '../../progress/playback_progress_models.dart';
 import '../../progress/playback_progress_providers.dart';
 import '../../tracker/anilist_tracker_models.dart';
@@ -586,39 +587,45 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       if (seasons.length > 1) ...[
         SizedBox(
           height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: const Text('All seasons'),
-                  selected: activeSeason == null,
-                  showCheckmark: false,
-                  chipAnimationStyle: SuhamaMotion.instant,
-                  onSelected: (_) {
-                    setState(() {
-                      _selectedSeason = null;
-                    });
-                  },
-                ),
-              ),
-              for (final int season in seasons)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text('Season $season'),
-                    selected: activeSeason == season,
-                    showCheckmark: false,
-                    chipAnimationStyle: SuhamaMotion.instant,
-                    onSelected: (_) {
-                      setState(() {
-                        _selectedSeason = season;
-                      });
-                    },
+          child: SuhamaHorizontalScroll(
+            builder: (BuildContext context, ScrollController scroll) {
+              return ListView(
+                controller: scroll,
+                scrollDirection: Axis.horizontal,
+                physics: suhamaScrollPhysics(context),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: const Text('All seasons'),
+                      selected: activeSeason == null,
+                      showCheckmark: false,
+                      chipAnimationStyle: SuhamaMotion.instant,
+                      onSelected: (_) {
+                        setState(() {
+                          _selectedSeason = null;
+                        });
+                      },
+                    ),
                   ),
-                ),
-            ],
+                  for (final int season in seasons)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text('Season $season'),
+                        selected: activeSeason == season,
+                        showCheckmark: false,
+                        chipAnimationStyle: SuhamaMotion.instant,
+                        onSelected: (_) {
+                          setState(() {
+                            _selectedSeason = season;
+                          });
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
         const SizedBox(height: SuhamaSpacing.md),

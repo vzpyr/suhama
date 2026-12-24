@@ -57,6 +57,11 @@ abstract final class SuhamaSizes {
   static const double narrowContentMaxWidth = 960;
   static const double settingsListWidth = 320;
   static const double settingsContentMaxWidth = 880;
+  static const double sheetMaxWidth = 560;
+  static const double desktopInitialWidth = 1280;
+  static const double desktopInitialHeight = 800;
+  static const double desktopMinWidth = 720;
+  static const double desktopMinHeight = 560;
   static const double detailWideHeaderHeight = 240;
   static const double detailWideHeaderMinHeight = 192;
   static const double controlHeight = 48;

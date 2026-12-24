@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
+import '../../theme/suhama_scroll.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
@@ -306,22 +307,28 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
             const SizedBox(height: 12),
             SizedBox(
               height: 230,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: detail.characters.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final CharacterRole character = detail.characters[index];
-                  final VoiceActorInfo? actor = _pickVoiceActor(
-                    character,
-                    activeLanguage,
-                  );
-                  return _CharacterCard(
-                    character: character,
-                    voiceActor: actor,
-                    onTap: () => showCharacterSheet(context, character),
+              child: SuhamaHorizontalScroll(
+                builder: (BuildContext context, ScrollController scroll) {
+                  return ListView.separated(
+                    controller: scroll,
+                    scrollDirection: Axis.horizontal,
+                    physics: suhamaScrollPhysics(context),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: detail.characters.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      final CharacterRole character = detail.characters[index];
+                      final VoiceActorInfo? actor = _pickVoiceActor(
+                        character,
+                        activeLanguage,
+                      );
+                      return _CharacterCard(
+                        character: character,
+                        voiceActor: actor,
+                        onTap: () => showCharacterSheet(context, character),
+                      );
+                    },
                   );
                 },
               ),
@@ -336,14 +343,20 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
             const SizedBox(height: 12),
             SizedBox(
               height: 174,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: detail.staff.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  return _StaffCard(member: detail.staff[index]);
+              child: SuhamaHorizontalScroll(
+                builder: (BuildContext context, ScrollController scroll) {
+                  return ListView.separated(
+                    controller: scroll,
+                    scrollDirection: Axis.horizontal,
+                    physics: suhamaScrollPhysics(context),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: detail.staff.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      return _StaffCard(member: detail.staff[index]);
+                    },
+                  );
                 },
               ),
             ),
@@ -357,17 +370,23 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
             const SizedBox(height: 12),
             SizedBox(
               height: 244,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: detail.relations.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final MediaRelation relation = detail.relations[index];
-                  return _RelationCard(
-                    relation: relation,
-                    onTap: () => _openDetail(context, relation.summary),
+              child: SuhamaHorizontalScroll(
+                builder: (BuildContext context, ScrollController scroll) {
+                  return ListView.separated(
+                    controller: scroll,
+                    scrollDirection: Axis.horizontal,
+                    physics: suhamaScrollPhysics(context),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: detail.relations.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      final MediaRelation relation = detail.relations[index];
+                      return _RelationCard(
+                        relation: relation,
+                        onTap: () => _openDetail(context, relation.summary),
+                      );
+                    },
                   );
                 },
               ),
@@ -811,13 +830,18 @@ class _StatsStrip extends StatelessWidget {
 
     return SizedBox(
       height: 76,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: items.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 10),
-        itemBuilder: (context, index) => items[index],
+      child: SuhamaHorizontalScroll(
+        builder: (BuildContext context, ScrollController scroll) {
+          return ListView.separated(
+            controller: scroll,
+            scrollDirection: Axis.horizontal,
+            physics: suhamaScrollPhysics(context),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: items.length,
+            separatorBuilder: (context, index) => const SizedBox(width: 10),
+            itemBuilder: (context, index) => items[index],
+          );
+        },
       ),
     );
   }

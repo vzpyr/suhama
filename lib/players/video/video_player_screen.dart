@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,9 +10,11 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
 
+import '../../core/fullscreen.dart';
 import '../../core/models.dart';
 import '../../core/network.dart';
 import '../../core/network_settings.dart';
+import '../../core/platform.dart';
 import '../../widgets/expressive_loader.dart';
 import 'anime4k.dart';
 import 'aniskip_client.dart';
@@ -97,6 +100,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   bool _isSpeedBoostActive = false;
   bool _speedBoostRight = true;
   double _speedBoostRestoreRate = 1.0;
+  bool _isMuted = false;
+  double _volumeBeforeMute = 0.5;
+  bool _desktopFullscreenBefore = false;
 
   _VerticalGestureKind? _gestureKind;
   double _gestureStartValue = 0;
@@ -157,9 +163,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _controller = VideoController(
       _player,
       configuration: VideoControllerConfiguration(
-        hwdec: initialSettings.anime4k != Anime4kPreset.off
-            ? 'mediacodec-copy'
-            : 'auto-safe',
+        hwdec: anime4kHwdec(initialSettings.anime4k != Anime4kPreset.off),
       ),
     );
 
@@ -170,7 +174,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
 
     _enterFullscreen();
-    VolumeController.instance.showSystemUI = false;
+    if (suhamaIsMobilePlatform) {
+      VolumeController.instance.showSystemUI = false;
+    }
     _attachStreams();
     _scheduleProgressSave();
     Future.microtask(_bootPlayback);
@@ -198,20 +204,19 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   }
 
   Future<void> _enterFullscreen() async {
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    await SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
+    if (suhamaIsDesktopPlatform) {
+      _desktopFullscreenBefore = SuhamaFullscreen.isDesktopFullScreen;
+      SuhamaFullscreen.setDesktop(true);
+      return;
+    }
+    await SuhamaFullscreen.enter(lockLandscape: true);
   }
 
   Future<void> _exitFullscreen() async {
-    try {
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    } catch (_) {}
-    try {
-      await SystemChrome.setPreferredOrientations(const []);
-    } catch (_) {}
+    if (suhamaIsDesktopPlatform) {
+      SuhamaFullscreen.setDesktop(_desktopFullscreenBefore);
+      return;
+    }
     try {
       unawaited(
         ScreenBrightness.instance.resetApplicationScreenBrightness().catchError(
@@ -219,6 +224,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         ),
       );
     } catch (_) {}
+    await SuhamaFullscreen.exit(restoreOrientation: true);
   }
 
   Future<void> _stopPlayer() async {
@@ -666,6 +672,221 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
   }
 
+  void _handleSurfaceTap(TapUpDetails details) {
+    if (_isLocked) {
+      _toggleLockHint();
+      return;
+    }
+    final bool mouseClick =
+        suhamaIsDesktop(context) && details.kind == PointerDeviceKind.mouse;
+    if (mouseClick) {
+      if (!_controlsVisible) {
+        setState(() => _controlsVisible = true);
+      }
+      unawaited(_togglePlayPause());
+      return;
+    }
+    _toggleControls();
+  }
+
+  Future<void> _togglePlayPause() async {
+    if (_isLocked || _isPlaybackLoading || _errorMessage != null) {
+      return;
+    }
+    HapticFeedback.selectionClick();
+    await _player.playOrPause();
+    if (!mounted) {
+      return;
+    }
+    if (_isPlaying && _controlsVisible) {
+      _scheduleAutoHide();
+    }
+  }
+
+  void _handlePointerHover(PointerHoverEvent event) {
+    if (!suhamaIsDesktop(context) || _isLocked) {
+      return;
+    }
+    if (!_controlsVisible) {
+      setState(() => _controlsVisible = true);
+    }
+    if (_isPlaying && !_isSeeking && _activePanel == _ActivePanel.none) {
+      _scheduleAutoHide();
+    }
+  }
+
+  MouseCursor _cursorFor(BuildContext context) {
+    if (!suhamaIsDesktop(context) || _isLocked) {
+      return SystemMouseCursors.basic;
+    }
+    if (!_controlsVisible && _isPlaying) {
+      return SystemMouseCursors.none;
+    }
+    return SystemMouseCursors.basic;
+  }
+
+  void _handleEscapeKey() {
+    if (_activePanel != _ActivePanel.none) {
+      setState(() => _activePanel = _ActivePanel.none);
+      _scheduleAutoHide();
+      return;
+    }
+    unawaited(_closePlayer());
+  }
+
+  Future<void> _toggleFullscreen() async {
+    await SuhamaFullscreen.toggle(
+      lockLandscape: true,
+      restoreOrientation: false,
+    );
+    if (mounted && _controlsVisible) {
+      _scheduleAutoHide();
+    }
+  }
+
+  Future<double> _readVolume() async {
+    try {
+      return (await VolumeController.instance.getVolume()).clamp(0.0, 1.0);
+    } catch (_) {
+      return (_player.state.volume / 100.0).clamp(0.0, 1.0);
+    }
+  }
+
+  Future<void> _writeVolume(double value) async {
+    final double next = value.clamp(0.0, 1.0);
+    try {
+      await VolumeController.instance.setVolume(next);
+    } catch (_) {
+      await _player.setVolume(next * 100);
+    }
+  }
+
+  void _showVolumeHud(double value) {
+    if (!mounted) {
+      return;
+    }
+    _gestureHudTimer?.cancel();
+    setState(() {
+      _gestureKind = _VerticalGestureKind.volume;
+      _gestureCurrentValue = value;
+      _showGestureHud = true;
+    });
+    _gestureHudTimer = Timer(const Duration(milliseconds: 850), () {
+      if (mounted) {
+        setState(() {
+          _showGestureHud = false;
+          _gestureKind = null;
+        });
+      }
+    });
+  }
+
+  Future<void> _adjustVolume(double delta) async {
+    if (_isLocked || _activePanel != _ActivePanel.none) {
+      return;
+    }
+    final double current = await _readVolume();
+    final double next = (current + delta).clamp(0.0, 1.0);
+    await _writeVolume(next);
+    _isMuted = next <= 0.001;
+    if (!_isMuted) {
+      _volumeBeforeMute = next;
+    }
+    _showVolumeHud(next);
+  }
+
+  Future<void> _toggleMute() async {
+    if (_isLocked || _activePanel != _ActivePanel.none) {
+      return;
+    }
+    final double current = await _readVolume();
+    if (current <= 0.001 || _isMuted) {
+      final double restore = _volumeBeforeMute.clamp(0.01, 1.0);
+      await _writeVolume(restore);
+      _isMuted = false;
+      _showVolumeHud(restore);
+      return;
+    }
+    _volumeBeforeMute = current;
+    await _writeVolume(0);
+    _isMuted = true;
+    _showVolumeHud(0);
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) {
+      return KeyEventResult.ignored;
+    }
+    final bool repeat = event is KeyRepeatEvent;
+    final LogicalKeyboardKey key = event.logicalKey;
+    final HardwareKeyboard keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      if (!repeat) {
+        _handleEscapeKey();
+      }
+      return KeyEventResult.handled;
+    }
+    if (_activePanel != _ActivePanel.none || _isLocked) {
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK) {
+      if (!repeat) {
+        unawaited(_togglePlayPause());
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowRight) {
+      final bool forward = key == LogicalKeyboardKey.arrowRight;
+      if (keyboard.isShiftPressed) {
+        if (!repeat) {
+          unawaited(_switchEpisode(_episodeIndex + (forward ? 1 : -1)));
+        }
+        return KeyEventResult.handled;
+      }
+      final int seconds = ref.read(playerSettingsProvider).doubleTapSeekSeconds;
+      unawaited(_seekBySeconds(forward ? seconds : -seconds));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowDown) {
+      unawaited(
+        _adjustVolume(key == LogicalKeyboardKey.arrowUp ? 0.05 : -0.05),
+      );
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyM) {
+      if (!repeat) {
+        unawaited(_toggleMute());
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11) {
+      if (!repeat) {
+        unawaited(_toggleFullscreen());
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyN) {
+      if (!repeat) {
+        unawaited(_switchEpisode(_episodeIndex + 1));
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyP) {
+      if (!repeat) {
+        unawaited(_switchEpisode(_episodeIndex - 1));
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _scheduleAutoHide() {
     _hideTimer?.cancel();
     if (!_isPlaying || _isSeeking || _activePanel != _ActivePanel.none) {
@@ -693,21 +914,27 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
   }
 
-  Future<void> _handleDoubleTap(TapDownDetails details, double width) async {
-    if (_isLocked || _activePanel != _ActivePanel.none) return;
-    final int seconds = ref.read(playerSettingsProvider).doubleTapSeekSeconds;
-    final bool isRight = details.localPosition.dx >= width / 2;
-    final Duration delta = Duration(seconds: isRight ? seconds : -seconds);
-    final Duration target = _clampDuration(_position + delta);
+  Future<void> _seekBySeconds(int signedSeconds) async {
+    if (signedSeconds == 0) {
+      return;
+    }
+    final Duration target = _clampDuration(
+      _position + Duration(seconds: signedSeconds),
+    );
     await _player.seek(target);
+    if (!mounted) {
+      return;
+    }
     _pendingResumePosition = null;
     HapticFeedback.selectionClick();
     _seekFeedbackTimer?.cancel();
+    final bool isRight = signedSeconds > 0;
     setState(() {
       _position = target;
       _seekFeedbackRight = isRight;
       _seekFeedbackSeconds =
-          (_seekFeedbackRight == isRight ? _seekFeedbackSeconds : 0) + seconds;
+          (_seekFeedbackRight == isRight ? _seekFeedbackSeconds : 0) +
+          signedSeconds.abs();
     });
     _emitProgress();
     _seekFeedbackTimer = Timer(const Duration(milliseconds: 750), () {
@@ -718,6 +945,13 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     if (_controlsVisible) {
       _scheduleAutoHide();
     }
+  }
+
+  Future<void> _handleDoubleTap(TapDownDetails details, double width) async {
+    if (_isLocked || _activePanel != _ActivePanel.none) return;
+    final int seconds = ref.read(playerSettingsProvider).doubleTapSeekSeconds;
+    final bool isRight = details.localPosition.dx >= width / 2;
+    await _seekBySeconds(isRight ? seconds : -seconds);
   }
 
   Future<void> _startSpeedBoost(
@@ -777,6 +1011,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
     _gestureHudTimer?.cancel();
     final bool isLeft = details.localPosition.dx < width / 2;
+    if (isLeft && !suhamaSupportsScreenBrightness) {
+      return;
+    }
     _gestureKind = isLeft
         ? _VerticalGestureKind.brightness
         : _VerticalGestureKind.volume;
@@ -871,7 +1108,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     for (final StreamSubscription<dynamic> sub in _subscriptions) {
       sub.cancel();
     }
-    VolumeController.instance.showSystemUI = true;
+    if (suhamaIsMobilePlatform) {
+      VolumeController.instance.showSystemUI = true;
+    }
     unawaited(_exitFullscreen());
     if (!_playerDisposed) {
       unawaited(_stopPlayer());
@@ -900,283 +1139,300 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         }
         unawaited(_closePlayer());
       },
-      child: Scaffold(
-        backgroundColor: SuhamaColors.canvas,
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Center(
-                  child: Video(
-                    controller: _controller,
-                    controls: NoVideoControls,
-                    fit: settings.fitMode.boxFit,
-                    subtitleViewConfiguration: SubtitleViewConfiguration(
-                      style: TextStyle(
-                        height: 1.35,
-                        fontSize: 30 * settings.subtitleScale,
-                        fontWeight: FontWeight.w600,
-                        color: settings.subtitleColor.color,
-                        shadows: [
-                          const Shadow(
-                            blurRadius: 6,
-                            color: SuhamaColors.canvas,
-                            offset: Offset(0, 1.5),
-                          ),
-                          Shadow(
-                            blurRadius: 12,
-                            color: SuhamaColors.canvas.withValues(alpha: 0.87),
-                          ),
-                        ],
-                      ),
-                      padding: EdgeInsets.fromLTRB(
-                        24,
-                        24,
-                        24,
-                        settings.subtitleBottomOffset,
-                      ),
-                    ),
-                  ),
-                ),
-                IgnorePointer(
-                  child: AnimatedOpacity(
-                    opacity: !_isLocked && _controlsVisible ? 1 : 0,
-                    duration: SuhamaMotion.medium,
-                    curve: SuhamaMotion.enter,
-                    child: ColoredBox(
-                      color: SuhamaColors.canvas.withValues(alpha: 0.42),
-                    ),
-                  ),
-                ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _isLocked ? _toggleLockHint : _toggleControls,
-                  onDoubleTap: () {},
-                  onDoubleTapDown: (details) =>
-                      _handleDoubleTap(details, constraints.maxWidth),
-                  onLongPressStart: (details) =>
-                      _startSpeedBoost(details, constraints.maxWidth),
-                  onLongPressEnd: (_) => _endSpeedBoost(),
-                  onLongPressCancel: _endSpeedBoost,
-                  onVerticalDragStart: settings.volumeBrightnessGestures
-                      ? (details) =>
-                            _onVerticalDragStart(details, constraints.maxWidth)
-                      : null,
-                  onVerticalDragUpdate: settings.volumeBrightnessGestures
-                      ? (details) => _onVerticalDragUpdate(
-                          details,
-                          constraints.maxHeight,
-                        )
-                      : null,
-                  onVerticalDragEnd: settings.volumeBrightnessGestures
-                      ? _onVerticalDragEnd
-                      : null,
-                  onVerticalDragCancel: settings.volumeBrightnessGestures
-                      ? _onVerticalDragCancel
-                      : null,
-                ),
-                AnimatedSwitcher(
-                  duration: SuhamaMotion.medium,
-                  switchInCurve: SuhamaMotion.enter,
-                  switchOutCurve: SuhamaMotion.exit,
-                  transitionBuilder: _fadeScaleTransition,
-                  child: _isPlaybackLoading && _errorMessage == null
-                      ? const IgnorePointer(
-                          key: ValueKey<String>('buffering'),
-                          child: SafeArea(
-                            child: Center(
-                              child: ExpressiveLoader(
-                                contained: true,
-                                size: 44,
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _handleKeyEvent,
+        child: Scaffold(
+          backgroundColor: SuhamaColors.canvas,
+          body: MouseRegion(
+            cursor: _cursorFor(context),
+            onHover: _handlePointerHover,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Center(
+                      child: Video(
+                        controller: _controller,
+                        controls: NoVideoControls,
+                        fit: settings.fitMode.boxFit,
+                        subtitleViewConfiguration: SubtitleViewConfiguration(
+                          style: TextStyle(
+                            height: 1.35,
+                            fontSize: 30 * settings.subtitleScale,
+                            fontWeight: FontWeight.w600,
+                            color: settings.subtitleColor.color,
+                            shadows: [
+                              const Shadow(
+                                blurRadius: 6,
+                                color: SuhamaColors.canvas,
+                                offset: Offset(0, 1.5),
                               ),
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(
-                          key: ValueKey<String>('not-buffering'),
-                        ),
-                ),
-                AnimatedSwitcher(
-                  duration: SuhamaMotion.fast,
-                  switchInCurve: SuhamaMotion.enter,
-                  switchOutCurve: SuhamaMotion.exit,
-                  transitionBuilder: _fadeScaleTransition,
-                  child: _seekFeedbackSeconds > 0
-                      ? IgnorePointer(
-                          key: ValueKey<String>(
-                            'seek-feedback-$_seekFeedbackRight',
-                          ),
-                          child: _SeekFeedbackPill(
-                            seconds: _seekFeedbackSeconds,
-                            isRight: _seekFeedbackRight,
-                          ),
-                        )
-                      : const SizedBox.shrink(
-                          key: ValueKey<String>('seek-feedback-hidden'),
-                        ),
-                ),
-                AnimatedSwitcher(
-                  duration: SuhamaMotion.fast,
-                  switchInCurve: SuhamaMotion.enter,
-                  switchOutCurve: SuhamaMotion.exit,
-                  transitionBuilder: _fadeScaleTransition,
-                  child: _isSpeedBoostActive
-                      ? IgnorePointer(
-                          key: ValueKey<String>(
-                            'speed-boost-$_speedBoostRight',
-                          ),
-                          child: _SpeedBoostPill(isRight: _speedBoostRight),
-                        )
-                      : const SizedBox.shrink(
-                          key: ValueKey<String>('speed-boost-hidden'),
-                        ),
-                ),
-                AnimatedSwitcher(
-                  duration: SuhamaMotion.medium,
-                  switchInCurve: SuhamaMotion.enter,
-                  switchOutCurve: SuhamaMotion.exit,
-                  transitionBuilder: _fadeScaleTransition,
-                  child: _showSkippedIntroNotice
-                      ? const IgnorePointer(
-                          key: ValueKey<String>('skipped-intro'),
-                          child: _SkippedIntroPill(),
-                        )
-                      : const SizedBox.shrink(
-                          key: ValueKey<String>('skipped-intro-hidden'),
-                        ),
-                ),
-                AnimatedSwitcher(
-                  duration: SuhamaMotion.fast,
-                  switchInCurve: SuhamaMotion.enter,
-                  switchOutCurve: SuhamaMotion.exit,
-                  transitionBuilder: _fadeScaleTransition,
-                  child: _showGestureHud && _gestureKind != null
-                      ? IgnorePointer(
-                          key: ValueKey<_VerticalGestureKind>(_gestureKind!),
-                          child: _VerticalGestureHud(
-                            kind: _gestureKind!,
-                            value: _gestureCurrentValue,
-                          ),
-                        )
-                      : const SizedBox.shrink(
-                          key: ValueKey<String>('gesture-hidden'),
-                        ),
-                ),
-                AnimatedSwitcher(
-                  duration: SuhamaMotion.medium,
-                  switchInCurve: SuhamaMotion.enter,
-                  switchOutCurve: SuhamaMotion.exit,
-                  transitionBuilder: _fadeScaleTransition,
-                  child: _errorMessage != null
-                      ? _PlayerErrorOverlay(
-                          key: const ValueKey<String>('player-error'),
-                          message: _errorMessage!,
-                          onRetry: _retryCurrentPlayback,
-                          onPickSource: () => _openPanel(_ActivePanel.source),
-                        )
-                      : const SizedBox.shrink(
-                          key: ValueKey<String>('player-error-hidden'),
-                        ),
-                ),
-                AnimatedSwitcher(
-                  duration: SuhamaMotion.medium,
-                  switchInCurve: SuhamaMotion.enter,
-                  switchOutCurve: SuhamaMotion.exit,
-                  transitionBuilder: _fadeScaleTransition,
-                  child: _isLocked
-                      ? IgnorePointer(
-                          key: const ValueKey<String>('locked'),
-                          ignoring: !_isLocked,
-                          child: SafeArea(
-                            child: Align(
-                              alignment: Alignment.topLeft,
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: FilledButton.tonalIcon(
-                                  onPressed: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() {
-                                      _isLocked = false;
-                                      _controlsVisible = true;
-                                    });
-                                    _scheduleAutoHide();
-                                  },
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: SuhamaColors.scrim
-                                        .withValues(alpha: 0.72),
-                                    foregroundColor: SuhamaColors.onMedia,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.lock_open_rounded,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Unlock'),
+                              Shadow(
+                                blurRadius: 12,
+                                color: SuhamaColors.canvas.withValues(
+                                  alpha: 0.87,
                                 ),
                               ),
-                            ),
+                            ],
                           ),
-                        )
-                      : const SizedBox.shrink(
-                          key: ValueKey<String>('unlocked'),
+                          padding: EdgeInsets.fromLTRB(
+                            24,
+                            24,
+                            24,
+                            settings.subtitleBottomOffset,
+                          ),
                         ),
-                ),
-                IgnorePointer(
-                  ignoring: _isLocked || !_controlsVisible,
-                  child: AnimatedOpacity(
-                    opacity: _isLocked || !_controlsVisible ? 0 : 1,
-                    duration: SuhamaMotion.medium,
-                    curve: SuhamaMotion.enter,
-                    child: _buildControlsOverlay(
-                      context,
-                      hasMultipleAudio: realAudioTracks.length > 1,
+                      ),
                     ),
-                  ),
-                ),
-                SafeArea(
-                  child: AnimatedSwitcher(
-                    duration: SuhamaMotion.medium,
-                    switchInCurve: SuhamaMotion.enter,
-                    switchOutCurve: SuhamaMotion.exit,
-                    transitionBuilder:
-                        (Widget child, Animation<double> animation) {
-                          final Animation<Offset> position =
-                              Tween<Offset>(
-                                begin: const Offset(0.12, 0),
-                                end: Offset.zero,
-                              ).animate(
-                                CurvedAnimation(
-                                  parent: animation,
-                                  curve: SuhamaMotion.enter,
-                                  reverseCurve: SuhamaMotion.exit,
+                    IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: !_isLocked && _controlsVisible ? 1 : 0,
+                        duration: SuhamaMotion.medium,
+                        curve: SuhamaMotion.enter,
+                        child: ColoredBox(
+                          color: SuhamaColors.canvas.withValues(alpha: 0.42),
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: _handleSurfaceTap,
+                      onDoubleTap: () {},
+                      onDoubleTapDown: (details) =>
+                          _handleDoubleTap(details, constraints.maxWidth),
+                      onLongPressStart: (details) =>
+                          _startSpeedBoost(details, constraints.maxWidth),
+                      onLongPressEnd: (_) => _endSpeedBoost(),
+                      onLongPressCancel: _endSpeedBoost,
+                      onVerticalDragStart: settings.volumeBrightnessGestures
+                          ? (details) => _onVerticalDragStart(
+                              details,
+                              constraints.maxWidth,
+                            )
+                          : null,
+                      onVerticalDragUpdate: settings.volumeBrightnessGestures
+                          ? (details) => _onVerticalDragUpdate(
+                              details,
+                              constraints.maxHeight,
+                            )
+                          : null,
+                      onVerticalDragEnd: settings.volumeBrightnessGestures
+                          ? _onVerticalDragEnd
+                          : null,
+                      onVerticalDragCancel: settings.volumeBrightnessGestures
+                          ? _onVerticalDragCancel
+                          : null,
+                    ),
+                    AnimatedSwitcher(
+                      duration: SuhamaMotion.medium,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _fadeScaleTransition,
+                      child: _isPlaybackLoading && _errorMessage == null
+                          ? const IgnorePointer(
+                              key: ValueKey<String>('buffering'),
+                              child: SafeArea(
+                                child: Center(
+                                  child: ExpressiveLoader(
+                                    contained: true,
+                                    size: 44,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey<String>('not-buffering'),
+                            ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: SuhamaMotion.fast,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _fadeScaleTransition,
+                      child: _seekFeedbackSeconds > 0
+                          ? IgnorePointer(
+                              key: ValueKey<String>(
+                                'seek-feedback-$_seekFeedbackRight',
+                              ),
+                              child: _SeekFeedbackPill(
+                                seconds: _seekFeedbackSeconds,
+                                isRight: _seekFeedbackRight,
+                              ),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey<String>('seek-feedback-hidden'),
+                            ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: SuhamaMotion.fast,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _fadeScaleTransition,
+                      child: _isSpeedBoostActive
+                          ? IgnorePointer(
+                              key: ValueKey<String>(
+                                'speed-boost-$_speedBoostRight',
+                              ),
+                              child: _SpeedBoostPill(isRight: _speedBoostRight),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey<String>('speed-boost-hidden'),
+                            ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: SuhamaMotion.medium,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _fadeScaleTransition,
+                      child: _showSkippedIntroNotice
+                          ? const IgnorePointer(
+                              key: ValueKey<String>('skipped-intro'),
+                              child: _SkippedIntroPill(),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey<String>('skipped-intro-hidden'),
+                            ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: SuhamaMotion.fast,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _fadeScaleTransition,
+                      child: _showGestureHud && _gestureKind != null
+                          ? IgnorePointer(
+                              key: ValueKey<_VerticalGestureKind>(
+                                _gestureKind!,
+                              ),
+                              child: _VerticalGestureHud(
+                                kind: _gestureKind!,
+                                value: _gestureCurrentValue,
+                              ),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey<String>('gesture-hidden'),
+                            ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: SuhamaMotion.medium,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _fadeScaleTransition,
+                      child: _errorMessage != null
+                          ? _PlayerErrorOverlay(
+                              key: const ValueKey<String>('player-error'),
+                              message: _errorMessage!,
+                              onRetry: _retryCurrentPlayback,
+                              onPickSource: () =>
+                                  _openPanel(_ActivePanel.source),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey<String>('player-error-hidden'),
+                            ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: SuhamaMotion.medium,
+                      switchInCurve: SuhamaMotion.enter,
+                      switchOutCurve: SuhamaMotion.exit,
+                      transitionBuilder: _fadeScaleTransition,
+                      child: _isLocked
+                          ? IgnorePointer(
+                              key: const ValueKey<String>('locked'),
+                              ignoring: !_isLocked,
+                              child: SafeArea(
+                                child: Align(
+                                  alignment: Alignment.topLeft,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: FilledButton.tonalIcon(
+                                      onPressed: () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() {
+                                          _isLocked = false;
+                                          _controlsVisible = true;
+                                        });
+                                        _scheduleAutoHide();
+                                      },
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: SuhamaColors.scrim
+                                            .withValues(alpha: 0.72),
+                                        foregroundColor: SuhamaColors.onMedia,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.lock_open_rounded,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Unlock'),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey<String>('unlocked'),
+                            ),
+                    ),
+                    IgnorePointer(
+                      ignoring: _isLocked || !_controlsVisible,
+                      child: AnimatedOpacity(
+                        opacity: _isLocked || !_controlsVisible ? 0 : 1,
+                        duration: SuhamaMotion.medium,
+                        curve: SuhamaMotion.enter,
+                        child: _buildControlsOverlay(
+                          context,
+                          hasMultipleAudio: realAudioTracks.length > 1,
+                        ),
+                      ),
+                    ),
+                    SafeArea(
+                      child: AnimatedSwitcher(
+                        duration: SuhamaMotion.medium,
+                        switchInCurve: SuhamaMotion.enter,
+                        switchOutCurve: SuhamaMotion.exit,
+                        transitionBuilder:
+                            (Widget child, Animation<double> animation) {
+                              final Animation<Offset> position =
+                                  Tween<Offset>(
+                                    begin: const Offset(0.12, 0),
+                                    end: Offset.zero,
+                                  ).animate(
+                                    CurvedAnimation(
+                                      parent: animation,
+                                      curve: SuhamaMotion.enter,
+                                      reverseCurve: SuhamaMotion.exit,
+                                    ),
+                                  );
+                              return FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: position,
+                                  child: child,
                                 ),
                               );
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: position,
-                              child: child,
-                            ),
-                          );
-                        },
-                    child: _activePanel == _ActivePanel.none
-                        ? const SizedBox.shrink(key: ValueKey<String>('none'))
-                        : KeyedSubtree(
-                            key: ValueKey<_ActivePanel>(_activePanel),
-                            child: Builder(
-                              builder: (BuildContext panelContext) => Theme(
-                                data: playerPanelTheme(
-                                  Theme.of(panelContext).colorScheme,
+                            },
+                        child: _activePanel == _ActivePanel.none
+                            ? const SizedBox.shrink(
+                                key: ValueKey<String>('none'),
+                              )
+                            : KeyedSubtree(
+                                key: ValueKey<_ActivePanel>(_activePanel),
+                                child: Builder(
+                                  builder: (BuildContext panelContext) => Theme(
+                                    data: playerPanelTheme(
+                                      Theme.of(panelContext).colorScheme,
+                                    ),
+                                    child: _buildActivePanel(settings),
+                                  ),
                                 ),
-                                child: _buildActivePanel(settings),
                               ),
-                            ),
-                          ),
-                  ),
-                ),
-              ],
-            );
-          },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

@@ -199,15 +199,18 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
       0.0,
       32.0,
     );
+    final MangaUpscaleModel loadedUpscale = MangaUpscaleModel.fromName(
+      prefs.getString(_keyUpscaleModel),
+    );
     state = ImageReaderSettings(
       direction: ReaderDirection.fromName(prefs.getString(_keyDirection)),
       layoutMode: ReaderLayoutMode.fromName(prefs.getString(_keyLayoutMode)),
       background: ReaderBackground.fromName(prefs.getString(_keyBackground)),
       fitMode: ReaderFitMode.fromName(prefs.getString(_keyFitMode)),
       invertColors: prefs.getBool(_keyInvertColors) ?? false,
-      upscaleModel: MangaUpscaleModel.fromName(
-        prefs.getString(_keyUpscaleModel),
-      ),
+      upscaleModel: loadedUpscale.isSupportedOnCurrentPlatform
+          ? loadedUpscale
+          : MangaUpscaleModel.off,
       doublePage: prefs.getBool(_keyDoublePage) ?? true,
       preloadCount: loadedPreload,
       pageGap: loadedGap,

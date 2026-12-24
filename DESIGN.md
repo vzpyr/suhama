@@ -121,8 +121,9 @@ Spacing scale (`SuhamaSpacing`): `xxs` 2, `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl`
 - Structural spacing (page gutters, section gaps, card/sheet padding, list row padding, control gaps) uses `SuhamaSpacing` tokens and `SuhamaSizes` constants.
 - `SuhamaSpacing` is the canonical 4-point rhythm; when a scale entry fits, use it.
 - Literal dimensions are allowed only for content geometry: poster widths/aspect ratios, custom painter coordinates, slider min/max, image cache widths, and one-off micro insets inside a component.
-- Repeated component dimensions belong in `SuhamaSizes`: search height 56, nav height 74, nav pill 64×32, rail width 120, rail item 76, rail pill 104×68, icon sizes 12/18/22/24, badges 40/36, hero height 360, settings row padding 14, player action 42, content widths 1280/960/880.
+- Repeated component dimensions belong in `SuhamaSizes`: search height 56, nav height 74, nav pill 64×32, rail width 120, rail item 76, rail pill 104×68, icon sizes 12/18/22/24, badges 40/36, hero height 360, settings row padding 14, player action 42, content widths 1280/960/880, sheet max width 560, desktop initial size 1280×800, and desktop minimum size 720×560.
 - Responsive layout switches at `SuhamaBreakpoints.wide` (720 logical pixels). Content caps live in `SuhamaAdaptiveContent` (`lib/widgets/suhama_adaptive.dart`) with `SuhamaSizes.goodContentMaxWidth` (1280), `narrowContentMaxWidth` (960), and `settingsContentMaxWidth` (880).
+- Desktop windows are titled `Suhama`, start at 1280×800, center on launch, and never shrink below 720×560. Mobile uses edge-to-edge system UI.
 
 ### 2.6 Copy
 
@@ -174,12 +175,25 @@ All user-facing strings follow `STRINGS.md` without exception.
 - All radius values come from the table in 2.2 only.
 
 ### Sheets, dialogs, bars
-- Bottom sheets: `showDragHandle: true`, radius `sheet`, background `surfaceContainerLow`, no surface tint.
-- Dialogs: radius `xxl`, background `surfaceContainerHigh`.
+- Bottom sheets: `showDragHandle: true`, radius `sheet`, background `surfaceContainerLow`, no surface tint, constrained to `SuhamaSizes.sheetMaxWidth` (560) and centered at the bottom edge on wider viewports. On desktop this keeps sheets as centered compact panels instead of full-width strips.
+- Dialogs: radius `xxl`, background `surfaceContainerHigh`, centered.
 - Snackbars: floating, radius `lg`, `inverseSurface`/`onInverseSurface`. `SuhamaScaffoldMessenger` wraps every snackbar content in `SuhamaSnackBarContent`, which slides and fades the surface in with `SuhamaMotion.enter`, holds, and slides and fades it out with `SuhamaMotion.exit` over the snackbar duration; the outer `SnackBar` animation is disabled so only the content surface animates.
 - Search/segmented/chips: `pill` or `md`, no default M3 chrome.
 - Chip selection state switches immediately with no select/enable animation, so the previous tag never lingers dark after a filter change.
 - Keep-alive tabs stop tickers and hero story progress while inactive or covered by another route; carousels never auto-advance offscreen.
+
+### Platform behavior and input
+- Global scroll behavior is `SuhamaScrollBehavior` (`lib/theme/suhama_scroll.dart`): iOS and macOS use `BouncingScrollPhysics`, all other platforms use `ClampingScrollPhysics`. Vertical scrollables show desktop scrollbars automatically. Horizontal rails, carousels, tabs, and chip strips use `SuhamaHorizontalScroll`, which maps vertical mouse-wheel input to horizontal scrolling and renders a desktop horizontal scrollbar; native horizontal gestures and trackpad motion stay intact.
+- Hover effects are pointer-only and never trigger for touch. Theme `hoverColor` is `onSurface` at 6% alpha, and `focusColor` is `primary` at 12% alpha. Pressable cards lift subtly on hover with `SuhamaMotion.fast` and `SuhamaMotion.press`/`enter` (`MediaCard` 1.02, PIN keypad 1.03) while press remains the stronger contraction. Clickable ink surfaces use the adaptive click cursor; custom tap surfaces (reader pages and the video canvas) declare `SystemMouseCursors.click` or hide the cursor while video controls are idle.
+- Fullscreen goes through `SuhamaFullscreen` (`lib/core/fullscreen.dart`): desktop toggles native window fullscreen, mobile toggles immersive mode and only locks landscape when explicitly requested. Video enters fullscreen on open and restores the previous desktop fullscreen state or mobile system UI and orientation on close.
+- Keyboard shortcuts:
+  - Shell: Ctrl/Cmd+1 through 5 select the five tabs, Ctrl/Cmd+, opens Settings, Ctrl/Cmd+F focuses the active Browse search field, and Escape unfocuses an active text field or pops the current route unless the app lock is engaged.
+  - Video: Space or K toggles play/pause, Left/Right seek, Up/Down change volume in 5% steps, M toggles mute, F or F11 toggles fullscreen, N/P or Shift+Left/Right switch episodes, and Escape closes the active panel or exits the player. Mouse movement reveals controls and schedules hiding; the cursor hides once controls time out while playing. Desktop primary click toggles play/pause; touch tap toggles the control chrome.
+  - Image reader: arrows, PageUp/PageDown, and Space turn pages in reading order (Shift+Space goes back), Home/End jump to the first/last page, + and - zoom, 0 resets zoom, F/F11 toggles fullscreen, and Escape closes a sheet or back out. Text reader uses the same page, edge, fullscreen, and Escape shortcuts.
+  - PIN: top-row and numpad digits enter digits, Backspace/Delete removes a digit, Enter triggers biometrics when available, and Escape backs out of setup/verify flows but does nothing on the unlock gate.
+  - Icon buttons, sheets, and dialogs keep Flutter focus traversal enabled, and desktop focus rings use the theme focus color.
+- Image saving uses the `me.suhama/gallery` channel: iOS writes to Photos through PhotoKit, Android writes through MediaStore into `Pictures/Suhama`, and Linux/Windows write into the user Pictures folder under `Suhama`.
+- Manga upscaling uses the `me.suhama/upscaler` channel with ncnn Waifu2x models on Android, iOS, and desktop. Models download from the shared model URLs, caches stay in the app temporary directory, and unsupported models fall back to `Off`. Anime4K uses bundled mpv GLSL shaders with copy-back hardware decoding (`mediacodec-copy` on Android, `videotoolbox-copy` on Apple platforms, `auto-copy` on desktop) and remains plug-and-play.
 
 ### Players and readers
 - Video player canvas is `SuhamaColors.canvas`; media controls use `SuhamaColors.onMedia` and alpha variants from token bases only.
@@ -189,6 +203,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Subtitles use `SuhamaPlayerColors.subtitleWhite/Yellow/Cyan`; subtitle font scaling stays inline in `video_player_screen.dart` because it is rendering geometry.
 - Text reader palettes use only `SuhamaReaderColors` and `ColorScheme.surface/onSurface` for `auto`. Book text font is reader-specific: `Reader font` in text reader settings opens `FontPickerScreen` in reader mode, offering the global app font or a Bunny Fonts family persisted under `text_reader_font_id`/`text_reader_font_name`; only the reading canvas applies the reader font.
 - Manga reader painter output uses only `SuhamaReaderColors` and `SuhamaRadii.rXxl`/`rPill`.
+- Keyboard focus for players and readers uses an autofocused `Focus` with `onKeyEvent`; icon-only controls stay focusable through default Flutter focus traversal and carry tooltips from `STRINGS.md`.
 
 ## 4. Enforcement workflow
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -10,7 +11,9 @@ import '../../ai/ai_chunking.dart';
 import '../../ai/ai_client.dart';
 import '../../ai/ai_job.dart';
 import '../../ai/ai_settings.dart';
+import '../../core/fullscreen.dart';
 import '../../core/network.dart';
+import '../../core/platform.dart';
 import '../../theme/custom_font.dart';
 import '../../widgets/state_views.dart';
 import 'text_ai_manager_sheet.dart';
@@ -18,6 +21,7 @@ import 'text_ai_settings_screen.dart';
 import 'text_page_model.dart';
 import 'text_reader_panels.dart';
 import 'text_reader_settings.dart';
+import '../../theme/suhama_scroll.dart';
 import '../../theme/suhama_tokens.dart';
 
 Widget _readerFadeScaleTransition(Widget child, Animation<double> animation) {
@@ -238,6 +242,112 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     setState(() {
       _chromeVisible = !_chromeVisible;
     });
+  }
+
+  void _animateToSpread(List<TextSpread> spreads, int spreadIndex) {
+    if (spreads.isEmpty || spreadIndex < 0 || spreadIndex >= spreads.length) {
+      return;
+    }
+    final int targetPage = spreads[spreadIndex].pageIndices.first;
+    setState(() {
+      _pendingProgress = null;
+      _currentPageIndex = targetPage;
+    });
+    _emitProgress();
+    if (_pageController.hasClients) {
+      unawaited(
+        _pageController.animateToPage(
+          spreadIndex,
+          duration: SuhamaMotion.slide,
+          curve: SuhamaMotion.enter,
+        ),
+      );
+    }
+  }
+
+  List<TextSpread> _textSpreads() {
+    final _PagedTextLayout? layout = _layout;
+    if (layout == null) {
+      return const [];
+    }
+    return buildTextSpreads(
+      pageCount: layout.pages.length,
+      twoColumns: layout.doubleColumns,
+    );
+  }
+
+  void _turnPage(int delta) {
+    final _PagedTextLayout? layout = _layout;
+    if (layout == null || layout.pages.isEmpty || delta == 0) {
+      return;
+    }
+    final List<TextSpread> spreads = _textSpreads();
+    if (spreads.isEmpty) {
+      return;
+    }
+    final int currentSpread = _spreadIndexForPage(spreads, _currentPageIndex);
+    _animateToSpread(
+      spreads,
+      (currentSpread + delta).clamp(0, spreads.length - 1),
+    );
+  }
+
+  void _jumpToEdge(bool end) {
+    final _PagedTextLayout? layout = _layout;
+    if (layout == null || layout.pages.isEmpty) {
+      return;
+    }
+    final List<TextSpread> spreads = _textSpreads();
+    if (spreads.isEmpty) {
+      return;
+    }
+    _animateToSpread(spreads, end ? spreads.length - 1 : 0);
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final LogicalKeyboardKey key = event.logicalKey;
+    final HardwareKeyboard keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      Navigator.of(context).maybePop();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11) {
+      unawaited(SuhamaFullscreen.toggle());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.space) {
+      _turnPage(keyboard.isShiftPressed ? -1 : 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.pageDown ||
+        key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.arrowDown) {
+      _turnPage(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.pageUp ||
+        key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowUp) {
+      _turnPage(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.home) {
+      _jumpToEdge(false);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.end) {
+      _jumpToEdge(true);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   void _onAiJobChanged() {
@@ -792,37 +902,42 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
   }) {
     final bool isContinuous =
         settings.layoutMode == TextReaderLayoutMode.continuous;
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: _toggleChrome,
-      child: PageView.builder(
-        controller: _pageController,
-        scrollDirection: settings.direction.axis,
-        reverse: settings.direction.isReversed,
-        pageSnapping: !isContinuous,
-        physics: isContinuous
-            ? const ClampingScrollPhysics()
-            : const PageScrollPhysics(),
-        itemCount: spreads.length,
-        onPageChanged: (int spreadIndex) {
-          if (spreadIndex < 0 || spreadIndex >= spreads.length) {
-            return;
-          }
-          final int firstPage = spreads[spreadIndex].pageIndices.first;
-          if (firstPage != _currentPageIndex) {
-            setState(() {
-              _currentPageIndex = firstPage;
-            });
-            _emitProgress();
-          }
-        },
-        itemBuilder: (BuildContext context, int spreadIndex) {
-          return _buildSpreadWidget(
-            spread: spreads[spreadIndex],
-            settings: settings,
-            layout: layout,
-          );
-        },
+    return MouseRegion(
+      cursor: suhamaIsDesktop(context)
+          ? SystemMouseCursors.click
+          : MouseCursor.defer,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: _toggleChrome,
+        child: PageView.builder(
+          controller: _pageController,
+          scrollDirection: settings.direction.axis,
+          reverse: settings.direction.isReversed,
+          pageSnapping: !isContinuous,
+          physics: isContinuous
+              ? suhamaScrollPhysics(context)
+              : PageScrollPhysics(parent: suhamaScrollPhysics(context)),
+          itemCount: spreads.length,
+          onPageChanged: (int spreadIndex) {
+            if (spreadIndex < 0 || spreadIndex >= spreads.length) {
+              return;
+            }
+            final int firstPage = spreads[spreadIndex].pageIndices.first;
+            if (firstPage != _currentPageIndex) {
+              setState(() {
+                _currentPageIndex = firstPage;
+              });
+              _emitProgress();
+            }
+          },
+          itemBuilder: (BuildContext context, int spreadIndex) {
+            return _buildSpreadWidget(
+              spread: spreads[spreadIndex],
+              settings: settings,
+              layout: layout,
+            );
+          },
+        ),
       ),
     );
   }
@@ -1381,179 +1496,183 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
         ? sourceContent
         : displayContent;
 
-    return Scaffold(
-      backgroundColor: palette.background,
-      body: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final double contentWidth = math.max(
-            0,
-            constraints.maxWidth -
-                safePadding.horizontal -
-                settings.textPadding * 2,
-          );
-          final double contentHeight = math.max(
-            0,
-            constraints.maxHeight -
-                safePadding.vertical -
-                settings.textPadding * 2,
-          );
-          final double contentLeft = safePadding.left + settings.textPadding;
-          final double contentTop = safePadding.top + settings.textPadding;
-          final bool doubleColumns =
-              settings.twoColumns &&
-              constraints.maxWidth >= 600 &&
-              contentWidth > 0;
-          const double gutter = 32;
-          final double columnWidth = doubleColumns
-              ? math.max(0, (contentWidth - gutter) / 2)
-              : contentWidth;
-          _lastLayoutContext = _TextLayoutContext(
-            sourceContent: sourceContent,
-            settings: settings,
-            baseStyle: baseStyle,
-            foreground: palette.foreground,
-            textScaler: textScaler,
-            columnWidth: columnWidth,
-            contentHeight: contentHeight,
-          );
-          final Object layoutKey = (
-            layoutContent,
-            settings.fontSize,
-            settings.lineHeight,
-            settings.textAlign,
-            settings.direction,
-            palette.foreground,
-            baseStyle.fontFamily,
-            textScaler.scale(100),
-            columnWidth,
-            contentHeight,
-            contentLeft,
-            contentTop,
-            doubleColumns,
-          );
-          if (_layout == null || _layout!.key != layoutKey) {
-            final _PagedTextLayout next = _buildLayout(
-              key: layoutKey,
-              content: layoutContent,
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double contentWidth = math.max(
+              0,
+              constraints.maxWidth -
+                  safePadding.horizontal -
+                  settings.textPadding * 2,
+            );
+            final double contentHeight = math.max(
+              0,
+              constraints.maxHeight -
+                  safePadding.vertical -
+                  settings.textPadding * 2,
+            );
+            final double contentLeft = safePadding.left + settings.textPadding;
+            final double contentTop = safePadding.top + settings.textPadding;
+            final bool doubleColumns =
+                settings.twoColumns &&
+                constraints.maxWidth >= 600 &&
+                contentWidth > 0;
+            const double gutter = 32;
+            final double columnWidth = doubleColumns
+                ? math.max(0, (contentWidth - gutter) / 2)
+                : contentWidth;
+            _lastLayoutContext = _TextLayoutContext(
+              sourceContent: sourceContent,
               settings: settings,
               baseStyle: baseStyle,
               foreground: palette.foreground,
               textScaler: textScaler,
               columnWidth: columnWidth,
               contentHeight: contentHeight,
-              doubleColumns: doubleColumns,
-              contentLeft: contentLeft,
-              contentTop: contentTop,
-              gutter: gutter,
             );
-            final _PagedTextLayout? previous = _layout;
-            _layout = next;
-            if (previous != null) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                previous.dispose();
-              });
+            final Object layoutKey = (
+              layoutContent,
+              settings.fontSize,
+              settings.lineHeight,
+              settings.textAlign,
+              settings.direction,
+              palette.foreground,
+              baseStyle.fontFamily,
+              textScaler.scale(100),
+              columnWidth,
+              contentHeight,
+              contentLeft,
+              contentTop,
+              doubleColumns,
+            );
+            if (_layout == null || _layout!.key != layoutKey) {
+              final _PagedTextLayout next = _buildLayout(
+                key: layoutKey,
+                content: layoutContent,
+                settings: settings,
+                baseStyle: baseStyle,
+                foreground: palette.foreground,
+                textScaler: textScaler,
+                columnWidth: columnWidth,
+                contentHeight: contentHeight,
+                doubleColumns: doubleColumns,
+                contentLeft: contentLeft,
+                contentTop: contentTop,
+                gutter: gutter,
+              );
+              final _PagedTextLayout? previous = _layout;
+              _layout = next;
+              if (previous != null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  previous.dispose();
+                });
+              }
             }
-          }
 
-          final _PagedTextLayout layout = _layout!;
-          final int pageCount = layout.pages.length;
-          if (_pendingProgress != null && layout.pages.isNotEmpty) {
-            final double progress = _pendingProgress!;
-            _pendingProgress = null;
-            final int target = (progress * math.max(0, layout.pages.length - 1))
-                .round();
-            _currentPageIndex = target.clamp(0, layout.pages.length - 1);
-          }
-          final List<TextSpread> spreads = buildTextSpreads(
-            pageCount: pageCount,
-            twoColumns: layout.doubleColumns,
-          );
-          final Object syncKey = (
-            layoutContent,
-            pageCount,
-            layout.doubleColumns,
-            settings.direction,
-            settings.layoutMode,
-            _activeSourceIndex,
-          );
-          final int safeCurrent = pageCount == 0
-              ? 0
-              : _currentPageIndex.clamp(0, pageCount - 1);
-          if (_syncKey != syncKey || safeCurrent != _currentPageIndex) {
-            _syncKey = syncKey;
-            _syncPageController();
-          }
-
-          final bool showPill =
-              !_chromeVisible &&
-              settings.showPageCounter &&
-              pageCount > 0 &&
-              aiStateWidget == null;
-
-          Widget body;
-          if (_loadingSource) {
-            body = const LoadingStateView(message: 'Loading chapter');
-          } else if (_sourceError != null) {
-            body = ErrorStateView(
-              title: 'Could not load chapter',
-              message: _sourceError!,
-              onRetry: _loadActiveSource,
+            final _PagedTextLayout layout = _layout!;
+            final int pageCount = layout.pages.length;
+            if (_pendingProgress != null && layout.pages.isNotEmpty) {
+              final double progress = _pendingProgress!;
+              _pendingProgress = null;
+              final int target =
+                  (progress * math.max(0, layout.pages.length - 1)).round();
+              _currentPageIndex = target.clamp(0, layout.pages.length - 1);
+            }
+            final List<TextSpread> spreads = buildTextSpreads(
+              pageCount: pageCount,
+              twoColumns: layout.doubleColumns,
             );
-          } else if (aiStateWidget != null) {
-            body = GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggleChrome,
-              child: aiStateWidget,
+            final Object syncKey = (
+              layoutContent,
+              pageCount,
+              layout.doubleColumns,
+              settings.direction,
+              settings.layoutMode,
+              _activeSourceIndex,
             );
-          } else if (pageCount == 0) {
-            body = GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggleChrome,
-              child: EmptyStateView(
-                icon: Icons.article_outlined,
-                title: 'No content',
-                subtitle: 'Choose a source to start reading',
-                actionLabel: 'Open source',
-                onAction: () => showTextReaderSourceSheet(
-                  context,
-                  sources: _sources,
-                  activeIndex: _activeSourceIndex,
-                  onSelectSource: _selectSource,
+            final int safeCurrent = pageCount == 0
+                ? 0
+                : _currentPageIndex.clamp(0, pageCount - 1);
+            if (_syncKey != syncKey || safeCurrent != _currentPageIndex) {
+              _syncKey = syncKey;
+              _syncPageController();
+            }
+
+            final bool showPill =
+                !_chromeVisible &&
+                settings.showPageCounter &&
+                pageCount > 0 &&
+                aiStateWidget == null;
+
+            Widget body;
+            if (_loadingSource) {
+              body = const LoadingStateView(message: 'Loading chapter');
+            } else if (_sourceError != null) {
+              body = ErrorStateView(
+                title: 'Could not load chapter',
+                message: _sourceError!,
+                onRetry: _loadActiveSource,
+              );
+            } else if (aiStateWidget != null) {
+              body = GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggleChrome,
+                child: aiStateWidget,
+              );
+            } else if (pageCount == 0) {
+              body = GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggleChrome,
+                child: EmptyStateView(
+                  icon: Icons.article_outlined,
+                  title: 'No content',
+                  subtitle: 'Choose a source to start reading',
+                  actionLabel: 'Open source',
+                  onAction: () => showTextReaderSourceSheet(
+                    context,
+                    sources: _sources,
+                    activeIndex: _activeSourceIndex,
+                    onSelectSource: _selectSource,
+                  ),
                 ),
-              ),
-            );
-          } else {
-            body = _buildPagedReader(
-              settings: settings,
-              layout: layout,
-              spreads: spreads,
-            );
-          }
+              );
+            } else {
+              body = _buildPagedReader(
+                settings: settings,
+                layout: layout,
+                spreads: spreads,
+              );
+            }
 
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              body,
-              _buildCounterPill(scheme, text, visible: showPill),
-              _buildFloatingHeader(scheme, text, aiActive: aiActive),
-              if (aiSettings.enabled)
-                _buildAiFloatingBar(
-                  scheme,
-                  aiSettings: aiSettings,
-                  aiJob: aiJob,
-                ),
-              if ((pageCount > 0 && aiStateWidget == null) ||
-                  _loadingSource ||
-                  _sourceError != null)
-                _buildFloatingFooter(
-                  scheme: scheme,
-                  text: text,
-                  settings: settings,
-                  spreads: spreads,
-                ),
-            ],
-          );
-        },
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                body,
+                _buildCounterPill(scheme, text, visible: showPill),
+                _buildFloatingHeader(scheme, text, aiActive: aiActive),
+                if (aiSettings.enabled)
+                  _buildAiFloatingBar(
+                    scheme,
+                    aiSettings: aiSettings,
+                    aiJob: aiJob,
+                  ),
+                if ((pageCount > 0 && aiStateWidget == null) ||
+                    _loadingSource ||
+                    _sourceError != null)
+                  _buildFloatingFooter(
+                    scheme: scheme,
+                    text: text,
+                    settings: settings,
+                    spreads: spreads,
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

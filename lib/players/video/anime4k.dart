@@ -93,6 +93,19 @@ enum Anime4kPreset {
   }
 }
 
+String anime4kHwdec(bool enabled) {
+  if (!enabled) {
+    return 'auto-safe';
+  }
+  if (Platform.isAndroid) {
+    return 'mediacodec-copy';
+  }
+  if (Platform.isIOS || Platform.isMacOS) {
+    return 'videotoolbox-copy';
+  }
+  return 'auto-copy';
+}
+
 class Anime4kShaderManager {
   Anime4kShaderManager._();
 
@@ -128,9 +141,7 @@ class Anime4kShaderManager {
     }
     if (preset == Anime4kPreset.off) {
       await platform.command(const ['change-list', 'glsl-shaders', 'clr', '']);
-      if (Platform.isAndroid) {
-        await platform.setProperty('hwdec', 'auto-safe');
-      }
+      await platform.setProperty('hwdec', anime4kHwdec(false));
       return;
     }
 
@@ -139,9 +150,7 @@ class Anime4kShaderManager {
       paths.add(await _ensureExtracted(fileName));
     }
     final String separator = Platform.isWindows ? ';' : ':';
-    if (Platform.isAndroid) {
-      await platform.setProperty('hwdec', 'mediacodec-copy');
-    }
+    await platform.setProperty('hwdec', anime4kHwdec(true));
     await platform.command([
       'change-list',
       'glsl-shaders',

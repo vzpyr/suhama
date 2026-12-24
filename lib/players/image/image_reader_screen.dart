@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/fullscreen.dart';
 import '../../core/network.dart';
+import '../../core/platform.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/state_views.dart';
 import 'image_gallery_saver.dart';
@@ -16,7 +19,17 @@ import 'image_page_model.dart';
 import 'image_reader_panels.dart';
 import 'image_reader_settings.dart';
 import 'manga_upscaler.dart';
+import '../../theme/suhama_scroll.dart';
 import '../../theme/suhama_tokens.dart';
+
+enum _ReaderZoomAction { zoomIn, zoomOut, reset }
+
+class _ReaderZoomRequest {
+  const _ReaderZoomRequest({required this.id, required this.action});
+
+  final int id;
+  final _ReaderZoomAction action;
+}
 
 const ColorFilter _invertColorFilter = ColorFilter.matrix(<double>[
   -1,
@@ -108,6 +121,10 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
 
   PageController _pageController = PageController();
   final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<_ReaderZoomRequest?> _zoomRequest =
+      ValueNotifier<_ReaderZoomRequest?>(null);
+  int _zoomRequestId = 0;
+  Size _lastViewportSize = Size.zero;
 
   List<MangaPageSource> get _pages {
     if (_sources.isEmpty) {
@@ -175,6 +192,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     WakelockPlus.disable();
     _pageController.dispose();
     _scrollController.dispose();
+    _zoomRequest.dispose();
     super.dispose();
   }
 
@@ -324,6 +342,150 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     setState(() {
       _chromeVisible = !_chromeVisible;
     });
+  }
+
+  void _sendZoom(_ReaderZoomAction action) {
+    _zoomRequestId += 1;
+    _zoomRequest.value = _ReaderZoomRequest(id: _zoomRequestId, action: action);
+  }
+
+  List<ReaderSpread> _spreadsFor(ImageReaderSettings settings) {
+    final bool doublePageActive =
+        settings.doublePage &&
+        settings.direction.isHorizontal &&
+        _lastViewportSize.width >= 600 &&
+        _lastViewportSize.width > _lastViewportSize.height;
+    return buildSpreads(
+      pageCount: _pages.length,
+      doublePage: doublePageActive,
+      aspectRatios: _aspectRatios,
+    );
+  }
+
+  void _animateToSpread(
+    ImageReaderSettings settings,
+    List<ReaderSpread> spreads,
+    int spreadIndex,
+  ) {
+    if (spreads.isEmpty || spreadIndex < 0 || spreadIndex >= spreads.length) {
+      return;
+    }
+    final int targetPage = spreads[spreadIndex].pageIndices.first;
+    setState(() {
+      _currentPageIndex = targetPage;
+      _isZoomed = false;
+      _zoomResetToken += 1;
+    });
+    _emitProgress();
+    if (_pageController.hasClients) {
+      unawaited(
+        _pageController.animateToPage(
+          spreadIndex,
+          duration: SuhamaMotion.slide,
+          curve: SuhamaMotion.enter,
+        ),
+      );
+    }
+  }
+
+  void _turnPage(int delta) {
+    if (_pages.isEmpty || delta == 0) {
+      return;
+    }
+    final ImageReaderSettings settings = ref.read(imageReaderSettingsProvider);
+    final List<ReaderSpread> spreads = _spreadsFor(settings);
+    if (settings.layoutMode == ReaderLayoutMode.paged) {
+      final int currentSpread = _spreadIndexForPage(spreads, _currentPageIndex);
+      _animateToSpread(
+        settings,
+        spreads,
+        (currentSpread + delta).clamp(0, spreads.length - 1),
+      );
+      return;
+    }
+    final int target = (_currentPageIndex + delta).clamp(0, _pages.length - 1);
+    if (target == _currentPageIndex) {
+      return;
+    }
+    _jumpToPage(target, settings, spreads, _lastViewportSize);
+  }
+
+  void _jumpToEdge(bool end) {
+    if (_pages.isEmpty) {
+      return;
+    }
+    final ImageReaderSettings settings = ref.read(imageReaderSettingsProvider);
+    final List<ReaderSpread> spreads = _spreadsFor(settings);
+    if (settings.layoutMode == ReaderLayoutMode.paged) {
+      _animateToSpread(settings, spreads, end ? spreads.length - 1 : 0);
+      return;
+    }
+    _jumpToPage(
+      end ? _pages.length - 1 : 0,
+      settings,
+      spreads,
+      _lastViewportSize,
+    );
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final LogicalKeyboardKey key = event.logicalKey;
+    final HardwareKeyboard keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      Navigator.of(context).maybePop();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11) {
+      unawaited(SuhamaFullscreen.toggle());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.equal ||
+        key == LogicalKeyboardKey.numpadAdd) {
+      _sendZoom(_ReaderZoomAction.zoomIn);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      _sendZoom(_ReaderZoomAction.zoomOut);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0) {
+      _sendZoom(_ReaderZoomAction.reset);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.space) {
+      _turnPage(keyboard.isShiftPressed ? -1 : 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.pageDown ||
+        key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.arrowDown) {
+      _turnPage(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.pageUp ||
+        key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowUp) {
+      _turnPage(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.home) {
+      _jumpToEdge(false);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.end) {
+      _jumpToEdge(true);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   int _spreadIndexForPage(List<ReaderSpread> spreads, int pageIndex) {
@@ -1124,7 +1286,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
         reverse: settings.direction.isReversed,
         physics: _isZoomed
             ? const NeverScrollableScrollPhysics()
-            : const PageScrollPhysics(),
+            : PageScrollPhysics(parent: suhamaScrollPhysics(context)),
         itemCount: spreads.length,
         onPageChanged: (int spreadIndex) {
           if (spreadIndex < 0 || spreadIndex >= spreads.length) {
@@ -1142,6 +1304,8 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           final ReaderSpread spread = spreads[spreadIndex];
           return _ZoomableViewport(
             resetToken: _zoomResetToken,
+            zoomRequest: _zoomRequest,
+            active: spread.pageIndices.contains(_currentPageIndex),
             onTap: _toggleChrome,
             onZoomChanged: (bool zoomed) {
               if (zoomed != _isZoomed && mounted) {
@@ -1168,6 +1332,8 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       builder: (BuildContext viewportContext, BoxConstraints constraints) {
         return _ZoomableViewport(
           resetToken: _zoomResetToken,
+          zoomRequest: _zoomRequest,
+          active: true,
           onTap: _toggleChrome,
           onZoomChanged: (bool zoomed) {
             if (zoomed != _isZoomed && mounted) {
@@ -1191,7 +1357,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
               reverse: settings.direction.isReversed,
               physics: _isZoomed
                   ? const NeverScrollableScrollPhysics()
-                  : const AlwaysScrollableScrollPhysics(),
+                  : suhamaAlwaysScrollablePhysics(context),
               padding: EdgeInsets.zero,
               itemCount: pages.length,
               itemBuilder: (BuildContext context, int index) {
@@ -1583,104 +1749,111 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     final bool showPill =
         !_chromeVisible && settings.showPageCounter && pages.isNotEmpty;
 
-    return Scaffold(
-      backgroundColor: settings.background.resolve(scheme),
-      body: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final Size viewportSize = Size(
-            constraints.maxWidth,
-            constraints.maxHeight,
-          );
-          final bool doublePageActive =
-              settings.doublePage &&
-              settings.direction.isHorizontal &&
-              constraints.maxWidth >= 600 &&
-              constraints.maxWidth > constraints.maxHeight;
-          final List<ReaderSpread> spreads = buildSpreads(
-            pageCount: pages.length,
-            doublePage: doublePageActive,
-            aspectRatios: _aspectRatios,
-          );
-          final int cacheWidth = _computeCacheWidth(
-            doublePageActive ? constraints.maxWidth / 2 : constraints.maxWidth,
-          );
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Scaffold(
+        backgroundColor: settings.background.resolve(scheme),
+        body: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final Size viewportSize = Size(
+              constraints.maxWidth,
+              constraints.maxHeight,
+            );
+            _lastViewportSize = viewportSize;
+            final bool doublePageActive =
+                settings.doublePage &&
+                settings.direction.isHorizontal &&
+                constraints.maxWidth >= 600 &&
+                constraints.maxWidth > constraints.maxHeight;
+            final List<ReaderSpread> spreads = buildSpreads(
+              pageCount: pages.length,
+              doublePage: doublePageActive,
+              aspectRatios: _aspectRatios,
+            );
+            final int cacheWidth = _computeCacheWidth(
+              doublePageActive
+                  ? constraints.maxWidth / 2
+                  : constraints.maxWidth,
+            );
 
-          if (pages.isNotEmpty) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                _precacheNearby(_currentPageIndex, settings, cacheWidth);
-                _maybeUpscaleNearby(_currentPageIndex, settings);
-              }
-            });
-          }
-
-          Widget body;
-          if (_loadingSource) {
-            body = const LoadingStateView(message: 'Loading chapter');
-          } else if (_sourceError != null) {
-            body = ErrorStateView(
-              title: 'Could not load pages',
-              message: _sourceError!,
-              onRetry: _loadActiveSource,
-            );
-          } else if (pages.isEmpty) {
-            body = GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggleChrome,
-              child: const EmptyStateView(
-                icon: Icons.menu_book_rounded,
-                title: 'No pages',
-                subtitle: 'No pages available for this chapter',
-              ),
-            );
-          } else if (settings.layoutMode == ReaderLayoutMode.paged) {
-            body = _buildPagedReader(
-              settings,
-              spreads,
-              doublePageActive,
-              cacheWidth,
-            );
-          } else {
-            if (!_didRestoreContinuousInitialPage && _currentPageIndex > 0) {
-              _didRestoreContinuousInitialPage = true;
-              final int restorePage = _currentPageIndex;
+            if (pages.isNotEmpty) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) {
-                  _jumpToPage(restorePage, settings, spreads, viewportSize);
+                  _precacheNearby(_currentPageIndex, settings, cacheWidth);
+                  _maybeUpscaleNearby(_currentPageIndex, settings);
                 }
               });
             }
-            body = _buildContinuousReader(settings, viewportSize, cacheWidth);
-          }
 
-          final bool isUpscalingCurrent =
-              settings.upscaleModel.isEnabled &&
-              pages.isNotEmpty &&
-              _upscalingKeys.contains(
-                _upscaleStateKey(
-                  pages[_currentPageIndex.clamp(0, pages.length - 1)],
-                  settings.upscaleModel,
+            Widget body;
+            if (_loadingSource) {
+              body = const LoadingStateView(message: 'Loading chapter');
+            } else if (_sourceError != null) {
+              body = ErrorStateView(
+                title: 'Could not load pages',
+                message: _sourceError!,
+                onRetry: _loadActiveSource,
+              );
+            } else if (pages.isEmpty) {
+              body = GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggleChrome,
+                child: const EmptyStateView(
+                  icon: Icons.menu_book_rounded,
+                  title: 'No pages',
+                  subtitle: 'No pages available for this chapter',
                 ),
               );
+            } else if (settings.layoutMode == ReaderLayoutMode.paged) {
+              body = _buildPagedReader(
+                settings,
+                spreads,
+                doublePageActive,
+                cacheWidth,
+              );
+            } else {
+              if (!_didRestoreContinuousInitialPage && _currentPageIndex > 0) {
+                _didRestoreContinuousInitialPage = true;
+                final int restorePage = _currentPageIndex;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    _jumpToPage(restorePage, settings, spreads, viewportSize);
+                  }
+                });
+              }
+              body = _buildContinuousReader(settings, viewportSize, cacheWidth);
+            }
 
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              body,
-              _buildUpscalingPill(scheme, text, visible: isUpscalingCurrent),
-              _buildCounterPill(scheme, text, visible: showPill),
-              _buildFloatingHeader(scheme, text, settings, spreads),
-              if (pages.isNotEmpty || _loadingSource || _sourceError != null)
-                _buildFloatingFooter(
-                  scheme,
-                  text,
-                  settings,
-                  spreads,
-                  viewportSize,
-                ),
-            ],
-          );
-        },
+            final bool isUpscalingCurrent =
+                settings.upscaleModel.isEnabled &&
+                pages.isNotEmpty &&
+                _upscalingKeys.contains(
+                  _upscaleStateKey(
+                    pages[_currentPageIndex.clamp(0, pages.length - 1)],
+                    settings.upscaleModel,
+                  ),
+                );
+
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                body,
+                _buildUpscalingPill(scheme, text, visible: isUpscalingCurrent),
+                _buildCounterPill(scheme, text, visible: showPill),
+                _buildFloatingHeader(scheme, text, settings, spreads),
+                if (pages.isNotEmpty || _loadingSource || _sourceError != null)
+                  _buildFloatingFooter(
+                    scheme,
+                    text,
+                    settings,
+                    spreads,
+                    viewportSize,
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -1706,12 +1879,16 @@ class _ReaderScaleGestureRecognizer extends ScaleGestureRecognizer {
 class _ZoomableViewport extends StatefulWidget {
   const _ZoomableViewport({
     required this.resetToken,
+    required this.zoomRequest,
+    required this.active,
     required this.onTap,
     required this.onZoomChanged,
     required this.child,
   });
 
   final int resetToken;
+  final ValueNotifier<_ReaderZoomRequest?> zoomRequest;
+  final bool active;
   final VoidCallback onTap;
   final ValueChanged<bool> onZoomChanged;
   final Widget child;
@@ -1729,6 +1906,7 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
   bool _reportedZoomed = false;
   double _scaleStart = 1.0;
   Offset _referenceFocalPoint = Offset.zero;
+  int _lastZoomRequestId = 0;
 
   static const double _minScale = 1.0;
   static const double _maxScale = 4.0;
@@ -1738,6 +1916,8 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
   @override
   void initState() {
     super.initState();
+    _lastZoomRequestId = widget.zoomRequest.value?.id ?? 0;
+    widget.zoomRequest.addListener(_handleZoomRequest);
     _animationController =
         AnimationController(vsync: this, duration: SuhamaMotion.medium)
           ..addListener(() {
@@ -1751,6 +1931,11 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
   @override
   void didUpdateWidget(covariant _ZoomableViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.zoomRequest != widget.zoomRequest) {
+      oldWidget.zoomRequest.removeListener(_handleZoomRequest);
+      widget.zoomRequest.addListener(_handleZoomRequest);
+      _lastZoomRequestId = widget.zoomRequest.value?.id ?? 0;
+    }
     if (oldWidget.resetToken != widget.resetToken) {
       _animationController.stop();
       _reportedZoomed = false;
@@ -1763,10 +1948,55 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
 
   @override
   void dispose() {
+    widget.zoomRequest.removeListener(_handleZoomRequest);
     _controller.removeListener(_handleTransformChange);
     _controller.dispose();
     _animationController.dispose();
     super.dispose();
+  }
+
+  void _handleZoomRequest() {
+    if (!widget.active) {
+      return;
+    }
+    final _ReaderZoomRequest? request = widget.zoomRequest.value;
+    if (request == null || request.id <= _lastZoomRequestId) {
+      return;
+    }
+    _lastZoomRequestId = request.id;
+    switch (request.action) {
+      case _ReaderZoomAction.zoomIn:
+        _zoomBy(1.5);
+      case _ReaderZoomAction.zoomOut:
+        _zoomBy(1 / 1.5);
+      case _ReaderZoomAction.reset:
+        _animateTo(Matrix4.identity());
+    }
+  }
+
+  void _zoomBy(double factor) {
+    final double currentScale = _controller.value.getMaxScaleOnAxis();
+    final double targetScale = (currentScale * factor).clamp(
+      _minScale,
+      _maxScale,
+    );
+    if (targetScale <= _zoomThreshold) {
+      _animateTo(Matrix4.identity());
+      return;
+    }
+    final RenderBox? box = context.findRenderObject() as RenderBox?;
+    final Size size = box?.size ?? Size.zero;
+    final Offset focalScene = _controller.toScene(size.center(Offset.zero));
+    final double rawX = size.width / 2 - focalScene.dx * targetScale;
+    final double rawY = size.height / 2 - focalScene.dy * targetScale;
+    final double minX = size.width * (1 - targetScale);
+    final double minY = size.height * (1 - targetScale);
+    final double clampedX = size.width > 0 ? rawX.clamp(minX, 0.0) : rawX;
+    final double clampedY = size.height > 0 ? rawY.clamp(minY, 0.0) : rawY;
+    final Matrix4 target = Matrix4.identity()
+      ..translateByDouble(clampedX, clampedY, 0, 1)
+      ..scaleByDouble(targetScale, targetScale, 1, 1);
+    _animateTo(target);
   }
 
   void _handleTransformChange() {
@@ -1871,38 +2101,43 @@ class _ZoomableViewportState extends State<_ZoomableViewport>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: widget.onTap,
-      onDoubleTapDown: (TapDownDetails details) {
-        _doubleTapDetails = details;
-      },
-      onDoubleTap: _handleDoubleTap,
-      child: RawGestureDetector(
+    return MouseRegion(
+      cursor: suhamaIsDesktop(context)
+          ? SystemMouseCursors.click
+          : MouseCursor.defer,
+      child: GestureDetector(
         behavior: HitTestBehavior.translucent,
-        gestures: <Type, GestureRecognizerFactory>{
-          _ReaderScaleGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<
-                _ReaderScaleGestureRecognizer
-              >(
-                () => _ReaderScaleGestureRecognizer(
-                  allowSinglePointerPan: () => _reportedZoomed,
-                ),
-                (_ReaderScaleGestureRecognizer instance) {
-                  instance
-                    ..onStart = _handleScaleStart
-                    ..onUpdate = _handleScaleUpdate
-                    ..onEnd = _handleScaleEnd;
-                },
-              ),
+        onTap: widget.onTap,
+        onDoubleTapDown: (TapDownDetails details) {
+          _doubleTapDetails = details;
         },
-        child: ClipRect(
-          child: ValueListenableBuilder<Matrix4>(
-            valueListenable: _controller,
-            builder: (BuildContext context, Matrix4 matrix, Widget? child) {
-              return Transform(transform: matrix, child: child);
-            },
-            child: widget.child,
+        onDoubleTap: _handleDoubleTap,
+        child: RawGestureDetector(
+          behavior: HitTestBehavior.translucent,
+          gestures: <Type, GestureRecognizerFactory>{
+            _ReaderScaleGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  _ReaderScaleGestureRecognizer
+                >(
+                  () => _ReaderScaleGestureRecognizer(
+                    allowSinglePointerPan: () => _reportedZoomed,
+                  ),
+                  (_ReaderScaleGestureRecognizer instance) {
+                    instance
+                      ..onStart = _handleScaleStart
+                      ..onUpdate = _handleScaleUpdate
+                      ..onEnd = _handleScaleEnd;
+                  },
+                ),
+          },
+          child: ClipRect(
+            child: ValueListenableBuilder<Matrix4>(
+              valueListenable: _controller,
+              builder: (BuildContext context, Matrix4 matrix, Widget? child) {
+                return Transform(transform: matrix, child: child);
+              },
+              child: widget.child,
+            ),
           ),
         ),
       ),

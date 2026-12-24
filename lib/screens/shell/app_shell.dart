@@ -20,11 +20,16 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
   late final PageController _pageController;
+  late final List<GlobalKey<BrowseScreenState>> _browseKeys;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    _browseKeys = List<GlobalKey<BrowseScreenState>>.generate(
+      MediaDomain.values.length,
+      (_) => GlobalKey<BrowseScreenState>(),
+    );
   }
 
   @override
@@ -60,6 +65,37 @@ class _AppShellState extends State<AppShell> {
       duration: SuhamaMotion.slide,
       curve: SuhamaMotion.enter,
     );
+  }
+
+  void _focusSearch() {
+    if (_selectedIndex >= MediaDomain.values.length) {
+      return;
+    }
+    _browseKeys[_selectedIndex].currentState?.focusSearch();
+  }
+
+  Map<ShortcutActivator, VoidCallback> _shortcutBindings() {
+    final Map<ShortcutActivator, VoidCallback> bindings = {};
+    for (int i = 0; i < MediaDomain.values.length + 1; i++) {
+      final LogicalKeyboardKey digit = switch (i) {
+        0 => LogicalKeyboardKey.digit1,
+        1 => LogicalKeyboardKey.digit2,
+        2 => LogicalKeyboardKey.digit3,
+        3 => LogicalKeyboardKey.digit4,
+        _ => LogicalKeyboardKey.digit5,
+      };
+      bindings[SingleActivator(digit, control: true)] = () => _selectTab(i);
+      bindings[SingleActivator(digit, meta: true)] = () => _selectTab(i);
+    }
+    bindings[const SingleActivator(LogicalKeyboardKey.keyF, control: true)] =
+        _focusSearch;
+    bindings[const SingleActivator(LogicalKeyboardKey.keyF, meta: true)] =
+        _focusSearch;
+    bindings[const SingleActivator(LogicalKeyboardKey.comma, control: true)] =
+        _openSettings;
+    bindings[const SingleActivator(LogicalKeyboardKey.comma, meta: true)] =
+        _openSettings;
+    return bindings;
   }
 
   IconData _iconFor(MediaDomain domain, {required bool selected}) {
@@ -101,6 +137,7 @@ class _AppShellState extends State<AppShell> {
           _KeepAlivePage(
             active: index == _selectedIndex,
             child: BrowseScreen(
+              key: _browseKeys[index],
               domain: MediaDomain.values[index],
               active: index == _selectedIndex,
               onOpenHistory: _openHistory,
@@ -119,8 +156,9 @@ class _AppShellState extends State<AppShell> {
       ],
     );
 
+    final Widget shell;
     if (suhamaIsWide(context)) {
-      return Scaffold(
+      shell = Scaffold(
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -134,16 +172,21 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
       );
+    } else {
+      shell = Scaffold(
+        body: pageView,
+        bottomNavigationBar: _AnimatedBottomNavBar(
+          key: const ValueKey<String>('bottom_nav_bar'),
+          selectedIndex: _selectedIndex,
+          destinations: destinations,
+          onSelected: _selectTab,
+        ),
+      );
     }
 
-    return Scaffold(
-      body: pageView,
-      bottomNavigationBar: _AnimatedBottomNavBar(
-        key: const ValueKey<String>('bottom_nav_bar'),
-        selectedIndex: _selectedIndex,
-        destinations: destinations,
-        onSelected: _selectTab,
-      ),
+    return CallbackShortcuts(
+      bindings: _shortcutBindings(),
+      child: Focus(autofocus: true, child: shell),
     );
   }
 }

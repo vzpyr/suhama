@@ -114,6 +114,58 @@ class _PinScreenState extends ConsumerState<PinScreen> {
     });
   }
 
+  String? _digitForKey(LogicalKeyboardKey key) {
+    return switch (key) {
+      LogicalKeyboardKey.digit0 || LogicalKeyboardKey.numpad0 => '0',
+      LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => '1',
+      LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => '2',
+      LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => '3',
+      LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => '4',
+      LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => '5',
+      LogicalKeyboardKey.digit6 || LogicalKeyboardKey.numpad6 => '6',
+      LogicalKeyboardKey.digit7 || LogicalKeyboardKey.numpad7 => '7',
+      LogicalKeyboardKey.digit8 || LogicalKeyboardKey.numpad8 => '8',
+      LogicalKeyboardKey.digit9 || LogicalKeyboardKey.numpad9 => '9',
+      _ => null,
+    };
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final LogicalKeyboardKey key = event.logicalKey;
+    final String? digit = _digitForKey(key);
+    if (digit != null) {
+      _onDigit(digit);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.backspace ||
+        key == LogicalKeyboardKey.delete) {
+      _onBackspace();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      final AppLockState lockState = ref.read(appLockProvider);
+      final bool showBiometric =
+          (widget.mode == PinScreenMode.unlock ||
+              widget.mode == PinScreenMode.verify) &&
+          lockState.canUseBiometrics;
+      if (showBiometric) {
+        unawaited(_triggerBiometrics());
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      if (widget.mode != PinScreenMode.unlock) {
+        Navigator.of(context).maybePop();
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   Future<void> _handleComplete(String entered) async {
     if (_isSetupLike) {
       if (!_isConfirming) {
@@ -269,107 +321,110 @@ class _PinScreenState extends ConsumerState<PinScreen> {
 
     return PopScope(
       canPop: canPop,
-      child: Scaffold(
-        backgroundColor: scheme.surface,
-        appBar: canPop
-            ? AppBar(
-                leading: IconButton(
-                  tooltip: 'Back',
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              )
-            : null,
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final double minHeight =
-                  constraints.maxHeight > SuhamaSpacing.lg * 2
-                  ? constraints.maxHeight - SuhamaSpacing.lg * 2
-                  : 0;
-              return SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SuhamaSpacing.xxl,
-                  vertical: SuhamaSpacing.lg,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: minHeight),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      ExpressivePinBadge(icon: _badgeIcon, isError: _isError),
-                      const SizedBox(height: SuhamaSpacing.md),
-                      AnimatedSwitcher(
-                        duration: SuhamaMotion.label,
-                        switchInCurve: SuhamaMotion.enter,
-                        switchOutCurve: SuhamaMotion.exit,
-                        child: Column(
-                          key: ValueKey<String>('$_title-$_subtitle'),
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _title,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.headlineSmall,
-                            ),
-                            const SizedBox(height: SuhamaSpacing.xs),
-                            Text(
-                              _subtitle,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _handleKeyEvent,
+        child: Scaffold(
+          backgroundColor: scheme.surface,
+          appBar: canPop
+              ? AppBar(
+                  leading: IconButton(
+                    tooltip: 'Back',
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                )
+              : null,
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final double minHeight =
+                    constraints.maxHeight > SuhamaSpacing.lg * 2
+                    ? constraints.maxHeight - SuhamaSpacing.lg * 2
+                    : 0;
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SuhamaSpacing.xxl,
+                    vertical: SuhamaSpacing.lg,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: minHeight),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ExpressivePinBadge(icon: _badgeIcon, isError: _isError),
+                        const SizedBox(height: SuhamaSpacing.md),
+                        AnimatedSwitcher(
+                          duration: SuhamaMotion.label,
+                          switchInCurve: SuhamaMotion.enter,
+                          switchOutCurve: SuhamaMotion.exit,
+                          child: Column(
+                            key: ValueKey<String>('$_title-$_subtitle'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _title,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.headlineSmall,
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: SuhamaSpacing.lg),
-                      ExpressivePinIndicator(
-                        length: AppLockSettings.pinLength,
-                        filledCount: _pin.length,
-                        isError: _isError,
-                        errorCount: _errorCount,
-                        shapes: _enteredShapes,
-                      ),
-                      const SizedBox(height: SuhamaSpacing.sm),
-                      SizedBox(
-                        height: SuhamaSpacing.xl,
-                        child: Center(
-                          child: AnimatedSwitcher(
-                            duration: SuhamaMotion.fast,
-                            switchInCurve: SuhamaMotion.enter,
-                            switchOutCurve: SuhamaMotion.exit,
-                            child: _errorMessage == null
-                                ? const SizedBox.shrink()
-                                : Text(
-                                    _errorMessage!,
-                                    key: ValueKey<String>(
-                                      '$_errorMessage-$_errorCount',
-                                    ),
-                                    textAlign: TextAlign.center,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.error,
-                                    ),
-                                  ),
+                              const SizedBox(height: SuhamaSpacing.xs),
+                              Text(
+                                _subtitle,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: SuhamaSpacing.md),
-                      ExpressivePinKeypad(
-                        onDigit: _onDigit,
-                        onBackspace: _onBackspace,
-                        onClear: _onClear,
-                        canBackspace: _pin.isNotEmpty,
-                        enabled: !_busy && !_isError,
-                        onBiometric: showBiometric
-                            ? () => unawaited(_triggerBiometrics())
-                            : null,
-                      ),
-                    ],
+                        const SizedBox(height: SuhamaSpacing.lg),
+                        ExpressivePinIndicator(
+                          length: AppLockSettings.pinLength,
+                          filledCount: _pin.length,
+                          isError: _isError,
+                          errorCount: _errorCount,
+                          shapes: _enteredShapes,
+                        ),
+                        const SizedBox(height: SuhamaSpacing.sm),
+                        SizedBox(
+                          height: SuhamaSpacing.xl,
+                          child: Center(
+                            child: AnimatedSwitcher(
+                              duration: SuhamaMotion.fast,
+                              switchInCurve: SuhamaMotion.enter,
+                              switchOutCurve: SuhamaMotion.exit,
+                              child: _errorMessage == null
+                                  ? const SizedBox.shrink()
+                                  : Text(
+                                      _errorMessage!,
+                                      key: ValueKey<String>(
+                                        '$_errorMessage-$_errorCount',
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: scheme.error),
+                                    ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: SuhamaSpacing.md),
+                        ExpressivePinKeypad(
+                          onDigit: _onDigit,
+                          onBackspace: _onBackspace,
+                          onClear: _onClear,
+                          canBackspace: _pin.isNotEmpty,
+                          enabled: !_busy && !_isError,
+                          onBiometric: showBiometric
+                              ? () => unawaited(_triggerBiometrics())
+                              : null,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),

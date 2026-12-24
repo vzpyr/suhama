@@ -29,6 +29,7 @@ import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/suhama_adaptive.dart';
 import '../../widgets/suhama_tab_header.dart';
+import '../../theme/suhama_scroll.dart';
 import '../../theme/suhama_tokens.dart';
 import '../detail/detail_screen.dart';
 import '../settings/trackers_screen.dart';
@@ -368,9 +369,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         onRefresh: _refresh,
         child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
+          physics: suhamaAlwaysScrollablePhysics(context),
           slivers: [
             SuhamaTabHeader(
               onOpenHistory: widget.onOpenHistory,
@@ -488,35 +487,40 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               SliverToBoxAdapter(
                 child: SizedBox(
                   height: 48,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    itemCount: statusOptions.length + 1,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (BuildContext context, int index) {
-                      final LibraryStatusOption? option = index == 0
-                          ? null
-                          : statusOptions[index - 1];
-                      final String? key = option?.key;
-                      final bool selected = key == activeStatusKey;
-                      final String label = option?.label ?? 'All';
-                      return ChoiceChip(
-                        label: Text(label),
-                        selected: selected,
-                        showCheckmark: false,
-                        chipAnimationStyle: SuhamaMotion.instant,
-                        onSelected: (_) {
-                          if (key == _statusFilterKey) {
-                            return;
-                          }
-                          HapticFeedback.selectionClick();
-                          _statusFilterChosen = true;
-                          setState(() => _statusFilterKey = key);
-                          _saveStringPref(_statusFilterPrefKey, key);
+                  child: SuhamaHorizontalScroll(
+                    builder: (BuildContext context, ScrollController scroll) {
+                      return ListView.separated(
+                        controller: scroll,
+                        scrollDirection: Axis.horizontal,
+                        physics: suhamaScrollPhysics(context),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        itemCount: statusOptions.length + 1,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (BuildContext context, int index) {
+                          final LibraryStatusOption? option = index == 0
+                              ? null
+                              : statusOptions[index - 1];
+                          final String? key = option?.key;
+                          final bool selected = key == activeStatusKey;
+                          final String label = option?.label ?? 'All';
+                          return ChoiceChip(
+                            label: Text(label),
+                            selected: selected,
+                            showCheckmark: false,
+                            chipAnimationStyle: SuhamaMotion.instant,
+                            onSelected: (_) {
+                              if (key == _statusFilterKey) {
+                                return;
+                              }
+                              HapticFeedback.selectionClick();
+                              _statusFilterChosen = true;
+                              setState(() => _statusFilterKey = key);
+                              _saveStringPref(_statusFilterPrefKey, key);
+                            },
+                          );
                         },
                       );
                     },

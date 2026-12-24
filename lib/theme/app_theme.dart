@@ -323,6 +323,8 @@ abstract final class AppTheme {
       colorScheme: scheme,
       textTheme: tunedText,
       scaffoldBackgroundColor: scheme.surface,
+      hoverColor: scheme.onSurface.withValues(alpha: 0.06),
+      focusColor: scheme.primary.withValues(alpha: 0.12),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
@@ -425,6 +427,7 @@ abstract final class AppTheme {
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
+        constraints: const BoxConstraints(maxWidth: SuhamaSizes.sheetMaxWidth),
         shape: const RoundedRectangleBorder(borderRadius: SuhamaRadii.sheet),
       ),
       dialogTheme: DialogThemeData(

@@ -1,21 +1,49 @@
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/config.dart';
 import 'core/navigation.dart';
 import 'screens/lock/app_lock_gate.dart';
 import 'screens/shell/app_shell.dart';
+import 'security/app_lock_models.dart';
+import 'security/app_lock_providers.dart';
 import 'theme/app_theme.dart';
 import 'theme/suhama_dynamic_color.dart';
+import 'theme/suhama_scroll.dart';
 import 'widgets/suhama_messenger.dart';
 
-class SuhamaApp extends ConsumerWidget {
+class SuhamaApp extends ConsumerStatefulWidget {
   const SuhamaApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SuhamaApp> createState() => _SuhamaAppState();
+}
+
+class _SuhamaAppState extends ConsumerState<SuhamaApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  void _handleEscape() {
+    final AppLockState lockState = ref.read(appLockProvider);
+    if (lockState.settings.enabled && lockState.isLocked) {
+      return;
+    }
+    final FocusNode? focus = FocusManager.instance.primaryFocus;
+    final BuildContext? focusContext = focus?.context;
+    if (focusContext != null &&
+        focusContext.findAncestorStateOfType<EditableTextState>() != null) {
+      focus?.unfocus();
+      return;
+    }
+    final NavigatorState? navigator = _navigatorKey.currentState;
+    if (navigator != null && navigator.canPop()) {
+      navigator.maybePop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ThemeSettings themeSettings = ref.watch(themeSettingsProvider);
 
     return SuhamaDynamicColorBuilder(
@@ -43,7 +71,9 @@ class SuhamaApp extends ConsumerWidget {
         return MaterialApp(
           title: AppConfig.appName,
           debugShowCheckedModeBanner: false,
+          navigatorKey: _navigatorKey,
           navigatorObservers: [appRouteObserver],
+          scrollBehavior: const SuhamaScrollBehavior(),
           themeMode: themeSettings.mode,
           theme: AppTheme.build(
             lightScheme,
@@ -68,7 +98,15 @@ class SuhamaApp extends ConsumerWidget {
                 systemNavigationBarContrastEnforced: false,
               ),
               child: SuhamaScaffoldMessenger(
-                child: AppLockGate(child: child ?? const SizedBox.shrink()),
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(
+                      LogicalKeyboardKey.escape,
+                      includeRepeats: false,
+                    ): _handleEscape,
+                  },
+                  child: AppLockGate(child: child ?? const SizedBox.shrink()),
+                ),
               ),
             );
           },

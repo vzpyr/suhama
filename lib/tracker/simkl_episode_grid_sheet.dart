@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
+import '../theme/suhama_scroll.dart';
 import '../theme/suhama_tokens.dart';
 
 Future<Map<int, Set<int>>?> showSimklEpisodeGridSheet(
@@ -164,26 +165,33 @@ class _SimklEpisodeGridSheetState extends State<SimklEpisodeGridSheet> {
         if (_seasons.length > 1)
           SizedBox(
             height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: SuhamaSpacing.xl),
-              itemCount: _seasons.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(width: SuhamaSpacing.sm),
-              itemBuilder: (BuildContext context, int index) {
-                final int season = _seasons[index];
-                final bool selected = season == _selectedSeason;
-                return ChoiceChip(
-                  label: Text(_seasonLabel(season)),
-                  selected: selected,
-                  showCheckmark: false,
-                  chipAnimationStyle: SuhamaMotion.instant,
-                  onSelected: (_) {
-                    if (!selected) {
-                      HapticFeedback.selectionClick();
-                      setState(() => _selectedSeason = season);
-                    }
+            child: SuhamaHorizontalScroll(
+              builder: (BuildContext context, ScrollController scroll) {
+                return ListView.separated(
+                  controller: scroll,
+                  scrollDirection: Axis.horizontal,
+                  physics: suhamaScrollPhysics(context),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SuhamaSpacing.xl,
+                  ),
+                  itemCount: _seasons.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: SuhamaSpacing.sm),
+                  itemBuilder: (BuildContext context, int index) {
+                    final int season = _seasons[index];
+                    final bool selected = season == _selectedSeason;
+                    return ChoiceChip(
+                      label: Text(_seasonLabel(season)),
+                      selected: selected,
+                      showCheckmark: false,
+                      chipAnimationStyle: SuhamaMotion.instant,
+                      onSelected: (_) {
+                        if (!selected) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedSeason = season);
+                        }
+                      },
+                    );
                   },
                 );
               },
@@ -223,7 +231,7 @@ class _SimklEpisodeGridSheetState extends State<SimklEpisodeGridSheet> {
         Flexible(
           child: GridView.builder(
             padding: const EdgeInsets.all(SuhamaSpacing.xl),
-            physics: const BouncingScrollPhysics(),
+            physics: suhamaScrollPhysics(context),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 5,
               crossAxisSpacing: SuhamaSpacing.sm,

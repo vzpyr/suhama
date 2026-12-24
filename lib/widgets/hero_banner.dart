@@ -5,6 +5,7 @@ import '../core/enums.dart';
 import '../core/formatters.dart';
 import '../core/models.dart';
 import '../core/navigation.dart';
+import '../theme/suhama_scroll.dart';
 import '../theme/suhama_tokens.dart';
 import 'media_image.dart';
 
@@ -199,7 +200,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel>
               onPointerCancel: _resumeStory,
               child: PageView.builder(
                 controller: _controller,
-                physics: const BouncingScrollPhysics(),
+                physics: suhamaScrollPhysics(context),
                 onPageChanged: _handlePageChanged,
                 itemBuilder: (context, index) {
                   final MediaSummary item = featured[index % featured.length];

@@ -36,12 +36,20 @@ class MediaCard extends StatefulWidget {
 
 class _MediaCardState extends State<MediaCard> {
   bool _pressed = false;
+  bool _hovered = false;
 
   void _setPressed(bool value) {
     if (_pressed == value) {
       return;
     }
     setState(() => _pressed = value);
+  }
+
+  void _setHovered(bool value) {
+    if (_hovered == value) {
+      return;
+    }
+    setState(() => _hovered = value);
   }
 
   String _subtitleText() {
@@ -198,7 +206,11 @@ class _MediaCardState extends State<MediaCard> {
       child: Stack(
         children: [
           AnimatedScale(
-            scale: _pressed ? 0.96 : 1,
+            scale: _pressed
+                ? 0.96
+                : _hovered
+                ? 1.02
+                : 1,
             duration: SuhamaMotion.fast,
             curve: _pressed ? SuhamaMotion.enter : SuhamaMotion.press,
             child: Column(
@@ -246,6 +258,7 @@ class _MediaCardState extends State<MediaCard> {
               child: InkWell(
                 borderRadius: SuhamaRadii.lg,
                 onHighlightChanged: _setPressed,
+                onHover: _setHovered,
                 onTap: () {
                   HapticFeedback.selectionClick();
                   widget.onTap();

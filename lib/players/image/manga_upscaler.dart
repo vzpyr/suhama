@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as image;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -67,6 +68,9 @@ enum MangaUpscaleModel {
   final int approxBytes;
 
   bool get isEnabled => modelDir != null && filePrefix != null;
+
+  bool get isSupportedOnCurrentPlatform =>
+      this == MangaUpscaleModel.off || isEnabled;
 
   String? get paramFileName => isEnabled ? '${name}_$filePrefix.param' : null;
   String? get binFileName => isEnabled ? '${name}_$filePrefix.bin' : null;
@@ -179,7 +183,10 @@ class MangaUpscalerService {
   }
 
   Future<bool> isModelDownloaded(MangaUpscaleModel model) async {
-    if (!model.isEnabled) {
+    if (!model.isSupportedOnCurrentPlatform) {
+      return false;
+    }
+    if (model == MangaUpscaleModel.off) {
       return true;
     }
     final File param = await paramFile(model);
@@ -218,6 +225,10 @@ class MangaUpscalerService {
     void Function(double progress)? onProgress,
     Dio? dio,
   }) async {
+    if (!model.isSupportedOnCurrentPlatform) {
+      return;
+    }
+    final Dio client = dio ?? createAppDio();
     final String? pUrl = model.paramUrl;
     final String? bUrl = model.binUrl;
     if (pUrl == null || bUrl == null) {
@@ -226,7 +237,6 @@ class MangaUpscalerService {
     final File targetParam = await paramFile(model);
     final File targetBin = await binFile(model);
     await targetParam.parent.create(recursive: true);
-    final Dio client = dio ?? createAppDio();
     await _downloadFile(
       client: client,
       url: pUrl,
@@ -371,9 +381,11 @@ class MangaUpscalerService {
     required String key,
   }) async {
     final int generation = _cacheGeneration;
-    if (!await isModelDownloaded(model)) {
+    if (!model.isSupportedOnCurrentPlatform ||
+        !await isModelDownloaded(model)) {
       return null;
     }
+    final bool useRawPixels = !Platform.isAndroid;
     final File modelParam = await paramFile(model);
     final File modelBin = await binFile(model);
     final Directory cacheDir = await _cacheDir();
@@ -381,7 +393,9 @@ class MangaUpscalerService {
     if (generation != _cacheGeneration) {
       return null;
     }
-    final File outputFile = File('${cacheDir.path}/$key.webp');
+    final File outputFile = File(
+      '${cacheDir.path}/$key.${Platform.isAndroid ? 'webp' : 'png'}',
+    );
     if (await outputFile.exists() && (await outputFile.length()) > 0) {
       return outputFile.path;
     }
@@ -405,16 +419,40 @@ class MangaUpscalerService {
         inputPath = tempInput.path;
       }
 
-      final bool? didUpscale = await _upscalerChannel.invokeMethod<bool>(
+      Uint8List? pixels;
+      int pixelWidth = 0;
+      int pixelHeight = 0;
+      if (useRawPixels) {
+        try {
+          final image.Image? decoded = image.decodeImage(
+            await File(inputPath).readAsBytes(),
+          );
+          if (decoded != null) {
+            pixelWidth = decoded.width;
+            pixelHeight = decoded.height;
+            pixels = decoded.getBytes(order: image.ChannelOrder.rgba);
+          }
+        } catch (_) {}
+      }
+
+      final Map<String, Object?> arguments = <String, Object?>{
+        'inputPath': inputPath,
+        'outputPath': outputFile.path,
+        'paramPath': modelParam.path,
+        'binPath': modelBin.path,
+        'prepadding': model.prepadding,
+        'tileSize': model == MangaUpscaleModel.upconv7Fast ? 448 : 256,
+      };
+      if (useRawPixels && pixels != null) {
+        arguments.addAll(<String, Object?>{
+          'pixels': pixels,
+          'width': pixelWidth,
+          'height': pixelHeight,
+        });
+      }
+      final dynamic result = await _upscalerChannel.invokeMethod<dynamic>(
         'upscaleImage',
-        <String, Object>{
-          'inputPath': inputPath,
-          'outputPath': outputFile.path,
-          'paramPath': modelParam.path,
-          'binPath': modelBin.path,
-          'prepadding': model.prepadding,
-          'tileSize': model == MangaUpscaleModel.upconv7Fast ? 448 : 256,
-        },
+        arguments,
       );
       if (generation != _cacheGeneration) {
         if (await outputFile.exists()) {
@@ -422,7 +460,27 @@ class MangaUpscalerService {
         }
         return null;
       }
-      if (didUpscale == true &&
+      if (useRawPixels &&
+          pixels != null &&
+          result is Uint8List &&
+          result.isNotEmpty) {
+        final int outWidth = pixelWidth * 2;
+        final int outHeight = pixelHeight * 2;
+        if (result.length >= outWidth * outHeight * 4) {
+          final image.Image output = image.Image.fromBytes(
+            width: outWidth,
+            height: outHeight,
+            bytes: result.buffer,
+            bytesOffset: result.offsetInBytes,
+            order: image.ChannelOrder.rgba,
+            numChannels: 4,
+          );
+          final Uint8List encoded = image.encodePng(output);
+          await outputFile.writeAsBytes(encoded, flush: true);
+          return outputFile.path;
+        }
+      }
+      if (result == true &&
           await outputFile.exists() &&
           (await outputFile.length()) > 0) {
         return outputFile.path;

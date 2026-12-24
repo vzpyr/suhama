@@ -7,6 +7,7 @@ import '../../core/network.dart';
 import '../../theme/app_theme.dart';
 import '../../players/text/text_reader_settings.dart';
 import '../../theme/custom_font.dart';
+import '../../theme/suhama_scroll.dart';
 import '../../theme/suhama_tokens.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/suhama_search_field.dart';
@@ -135,9 +136,7 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
       embedded: widget.embedded,
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
+        physics: suhamaAlwaysScrollablePhysics(context),
         slivers: [
           SliverToBoxAdapter(
             child: Padding(

@@ -12,6 +12,7 @@ import '../../extensions/extension_repo_models.dart';
 import '../../extensions/extension_repo_providers.dart';
 import '../../extensions/extension_service.dart';
 import '../../extensions/mangayomi_translator.dart';
+import '../../theme/suhama_scroll.dart';
 import '../../theme/suhama_tokens.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
@@ -1005,7 +1006,7 @@ class _DownloadableDomainTab extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: suhamaAlwaysScrollablePhysics(context),
         padding: const EdgeInsets.fromLTRB(
           SuhamaSpacing.lg,
           SuhamaSpacing.lg,
@@ -1025,30 +1026,36 @@ class _DownloadableDomainTab extends StatelessWidget {
             const SizedBox(height: SuhamaSpacing.md),
             SizedBox(
               height: 40,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: languages.length + 1,
-                separatorBuilder: (BuildContext context, int index) =>
-                    const SizedBox(width: SuhamaSpacing.sm),
-                itemBuilder: (BuildContext context, int index) {
-                  if (index == 0) {
-                    return ChoiceChip(
-                      label: const Text('All'),
-                      selected: activeLanguage == null,
-                      chipAnimationStyle: SuhamaMotion.instant,
-                      shape: const StadiumBorder(),
-                      onSelected: (_) => onLanguageChanged(null),
-                    );
-                  }
-                  final String language = languages[index - 1];
-                  return ChoiceChip(
-                    label: Text(language),
-                    selected: activeLanguage == language,
-                    chipAnimationStyle: SuhamaMotion.instant,
-                    shape: const StadiumBorder(),
-                    onSelected: (_) => onLanguageChanged(
-                      activeLanguage == language ? null : language,
-                    ),
+              child: SuhamaHorizontalScroll(
+                builder: (BuildContext context, ScrollController scroll) {
+                  return ListView.separated(
+                    controller: scroll,
+                    scrollDirection: Axis.horizontal,
+                    physics: suhamaScrollPhysics(context),
+                    itemCount: languages.length + 1,
+                    separatorBuilder: (BuildContext context, int index) =>
+                        const SizedBox(width: SuhamaSpacing.sm),
+                    itemBuilder: (BuildContext context, int index) {
+                      if (index == 0) {
+                        return ChoiceChip(
+                          label: const Text('All'),
+                          selected: activeLanguage == null,
+                          chipAnimationStyle: SuhamaMotion.instant,
+                          shape: const StadiumBorder(),
+                          onSelected: (_) => onLanguageChanged(null),
+                        );
+                      }
+                      final String language = languages[index - 1];
+                      return ChoiceChip(
+                        label: Text(language),
+                        selected: activeLanguage == language,
+                        chipAnimationStyle: SuhamaMotion.instant,
+                        shape: const StadiumBorder(),
+                        onSelected: (_) => onLanguageChanged(
+                          activeLanguage == language ? null : language,
+                        ),
+                      );
+                    },
                   );
                 },
               ),

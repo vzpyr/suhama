@@ -22,6 +22,7 @@ import '../../widgets/suhama_tab_header.dart';
 import '../../widgets/suhama_adaptive.dart';
 import '../detail/detail_screen.dart';
 import '../settings/trackers_screen.dart';
+import '../../theme/suhama_scroll.dart';
 import '../../theme/suhama_tokens.dart';
 
 Widget _browseFadeTransition(Widget child, Animation<double> animation) {
@@ -45,10 +46,10 @@ class BrowseScreen extends ConsumerStatefulWidget {
   final VoidCallback onOpenSettings;
 
   @override
-  ConsumerState<BrowseScreen> createState() => _BrowseScreenState();
+  ConsumerState<BrowseScreen> createState() => BrowseScreenState();
 }
 
-class _BrowseScreenState extends ConsumerState<BrowseScreen> {
+class BrowseScreenState extends ConsumerState<BrowseScreen> {
   static const String _catalogPrefKey = 'books_catalog';
 
   final TextEditingController _searchController = TextEditingController();
@@ -107,6 +108,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     _searchMoreError = null;
     _searchNextPage = 2;
     _searchRequestToken += 1;
+  }
+
+  void focusSearch() {
+    _searchFocusNode.requestFocus();
   }
 
   void _setSearchQuery(String query) {
@@ -249,9 +254,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             onRefresh: () => _refresh(activeFilter, providerName),
             child: CustomScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
+              physics: suhamaAlwaysScrollablePhysics(context),
               slivers: [
                 SuhamaTabHeader(
                   onOpenHistory: widget.onOpenHistory,
@@ -275,26 +278,34 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   SliverToBoxAdapter(
                     child: SizedBox(
                       height: 48,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
-                        ),
-                        itemCount: providerOptions.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (context, index) {
-                          final String option = providerOptions[index];
-                          final bool selected = option == providerName;
-                          return ChoiceChip(
-                            label: Text(option),
-                            selected: selected,
-                            showCheckmark: false,
-                            chipAnimationStyle: SuhamaMotion.instant,
-                            onSelected: (_) => _selectCatalogProvider(option),
-                          );
-                        },
+                      child: SuhamaHorizontalScroll(
+                        builder:
+                            (BuildContext context, ScrollController scroll) {
+                              return ListView.separated(
+                                controller: scroll,
+                                scrollDirection: Axis.horizontal,
+                                physics: suhamaScrollPhysics(context),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                itemCount: providerOptions.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 8),
+                                itemBuilder: (context, index) {
+                                  final String option = providerOptions[index];
+                                  final bool selected = option == providerName;
+                                  return ChoiceChip(
+                                    label: Text(option),
+                                    selected: selected,
+                                    showCheckmark: false,
+                                    chipAnimationStyle: SuhamaMotion.instant,
+                                    onSelected: (_) =>
+                                        _selectCatalogProvider(option),
+                                  );
+                                },
+                              );
+                            },
                       ),
                     ),
                   ),
@@ -302,35 +313,42 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   SliverToBoxAdapter(
                     child: SizedBox(
                       height: 48,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
-                        ),
-                        itemCount: filters.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (context, index) {
-                          final CatalogFilter filter = filters[index];
-                          final bool selected = filter == activeFilter;
-                          return ChoiceChip(
-                            label: Text(filter.label),
-                            selected: selected,
-                            showCheckmark: false,
-                            chipAnimationStyle: SuhamaMotion.instant,
-                            onSelected: (_) {
-                              if (selected) {
-                                return;
-                              }
-                              HapticFeedback.selectionClick();
-                              setState(() {
-                                _selectedFilter = filter;
-                                _resetSearchPagination();
-                              });
+                      child: SuhamaHorizontalScroll(
+                        builder:
+                            (BuildContext context, ScrollController scroll) {
+                              return ListView.separated(
+                                controller: scroll,
+                                scrollDirection: Axis.horizontal,
+                                physics: suhamaScrollPhysics(context),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                itemCount: filters.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 8),
+                                itemBuilder: (context, index) {
+                                  final CatalogFilter filter = filters[index];
+                                  final bool selected = filter == activeFilter;
+                                  return ChoiceChip(
+                                    label: Text(filter.label),
+                                    selected: selected,
+                                    showCheckmark: false,
+                                    chipAnimationStyle: SuhamaMotion.instant,
+                                    onSelected: (_) {
+                                      if (selected) {
+                                        return;
+                                      }
+                                      HapticFeedback.selectionClick();
+                                      setState(() {
+                                        _selectedFilter = filter;
+                                        _resetSearchPagination();
+                                      });
+                                    },
+                                  );
+                                },
+                              );
                             },
-                          );
-                        },
                       ),
                     ),
                   ),
