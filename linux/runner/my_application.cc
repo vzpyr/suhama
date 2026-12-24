@@ -1,3 +1,5 @@
+#include <gdk-pixbuf/gdk-pixbuf.h>
+
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
@@ -35,6 +37,11 @@ static void my_application_activate(GApplication* application) {
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   gtk_window_set_title(window, "Suhama");
+  g_autoptr(GdkPixbuf) icon =
+      gdk_pixbuf_new_from_resource("/me/suhama/app_icon.png", nullptr);
+  if (icon != nullptr) {
+    gtk_window_set_icon(window, icon);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
