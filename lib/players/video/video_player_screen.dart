@@ -94,6 +94,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   int _seekFeedbackSeconds = 0;
   bool _seekFeedbackRight = true;
+  bool _isSpeedBoostActive = false;
+  bool _speedBoostRight = true;
+  double _speedBoostRestoreRate = 1.0;
 
   _VerticalGestureKind? _gestureKind;
   double _gestureStartValue = 0;
@@ -104,6 +107,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   bool _isPlaying = false;
   bool _isBuffering = true;
   bool _loadingEpisodeSources = false;
+  bool _closing = false;
+  bool _allowPop = false;
+  bool _playerDisposed = false;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   Duration _buffer = Duration.zero;
@@ -200,9 +206,61 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   }
 
   Future<void> _exitFullscreen() async {
-    await ScreenBrightness.instance.resetApplicationScreenBrightness();
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    await SystemChrome.setPreferredOrientations(const []);
+    try {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    } catch (_) {}
+    try {
+      await SystemChrome.setPreferredOrientations(const []);
+    } catch (_) {}
+    try {
+      unawaited(
+        ScreenBrightness.instance.resetApplicationScreenBrightness().catchError(
+          (_) {},
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _stopPlayer() async {
+    try {
+      await _player.stop();
+    } catch (_) {}
+  }
+
+  Future<void> _disposePlayer() async {
+    if (_playerDisposed) {
+      return;
+    }
+    _playerDisposed = true;
+    try {
+      await _player.dispose();
+    } catch (_) {}
+  }
+
+  Future<void> _closePlayer() async {
+    if (_closing) {
+      return;
+    }
+    _closing = true;
+    _hideTimer?.cancel();
+    _seekFeedbackTimer?.cancel();
+    _skipNoticeTimer?.cancel();
+    _gestureHudTimer?.cancel();
+    _progressTimer?.cancel();
+    if (!_playerDisposed) {
+      await _stopPlayer();
+    }
+    unawaited(_disposePlayer());
+    await _exitFullscreen();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    });
   }
 
   void _attachStreams() {
@@ -662,6 +720,52 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
   }
 
+  Future<void> _startSpeedBoost(
+    LongPressStartDetails details,
+    double width,
+  ) async {
+    if (_isLocked ||
+        _activePanel != _ActivePanel.none ||
+        _errorMessage != null ||
+        _isPlaybackLoading ||
+        _isSpeedBoostActive) {
+      return;
+    }
+    _speedBoostRestoreRate = ref.read(playerSettingsProvider).playbackSpeed;
+    _hideTimer?.cancel();
+    _seekFeedbackTimer?.cancel();
+    HapticFeedback.selectionClick();
+    setState(() {
+      _isSpeedBoostActive = true;
+      _speedBoostRight = details.localPosition.dx >= width / 2;
+      _seekFeedbackSeconds = 0;
+    });
+    try {
+      await _player.setRate(2.0);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isSpeedBoostActive = false);
+      }
+    }
+  }
+
+  Future<void> _endSpeedBoost() async {
+    if (!_isSpeedBoostActive) {
+      return;
+    }
+    final double restoreRate = _speedBoostRestoreRate;
+    _isSpeedBoostActive = false;
+    if (mounted) {
+      setState(() => _isSpeedBoostActive = false);
+    }
+    try {
+      await _player.setRate(restoreRate);
+    } catch (_) {}
+    if (mounted && _controlsVisible) {
+      _scheduleAutoHide();
+    }
+  }
+
   Future<void> _onVerticalDragStart(
     DragStartDetails details,
     double width,
@@ -756,7 +860,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   @override
   void dispose() {
-    _emitProgress();
+    try {
+      _emitProgress();
+    } catch (_) {}
     _hideTimer?.cancel();
     _seekFeedbackTimer?.cancel();
     _skipNoticeTimer?.cancel();
@@ -766,8 +872,11 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       sub.cancel();
     }
     VolumeController.instance.showSystemUI = true;
-    _exitFullscreen();
-    _player.dispose();
+    unawaited(_exitFullscreen());
+    if (!_playerDisposed) {
+      unawaited(_stopPlayer());
+      unawaited(_disposePlayer());
+    }
     super.dispose();
   }
 
@@ -779,12 +888,17 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         .toList();
 
     return PopScope(
-      canPop: _activePanel == _ActivePanel.none,
+      canPop: _allowPop,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _activePanel != _ActivePanel.none) {
+        if (didPop) {
+          return;
+        }
+        if (_activePanel != _ActivePanel.none) {
           setState(() => _activePanel = _ActivePanel.none);
           _scheduleAutoHide();
+          return;
         }
+        unawaited(_closePlayer());
       },
       child: Scaffold(
         backgroundColor: SuhamaColors.canvas,
@@ -841,6 +955,10 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   onDoubleTap: () {},
                   onDoubleTapDown: (details) =>
                       _handleDoubleTap(details, constraints.maxWidth),
+                  onLongPressStart: (details) =>
+                      _startSpeedBoost(details, constraints.maxWidth),
+                  onLongPressEnd: (_) => _endSpeedBoost(),
+                  onLongPressCancel: _endSpeedBoost,
                   onVerticalDragStart: settings.volumeBrightnessGestures
                       ? (details) =>
                             _onVerticalDragStart(details, constraints.maxWidth)
@@ -896,6 +1014,22 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                         )
                       : const SizedBox.shrink(
                           key: ValueKey<String>('seek-feedback-hidden'),
+                        ),
+                ),
+                AnimatedSwitcher(
+                  duration: SuhamaMotion.fast,
+                  switchInCurve: SuhamaMotion.enter,
+                  switchOutCurve: SuhamaMotion.exit,
+                  transitionBuilder: _fadeScaleTransition,
+                  child: _isSpeedBoostActive
+                      ? IgnorePointer(
+                          key: ValueKey<String>(
+                            'speed-boost-$_speedBoostRight',
+                          ),
+                          child: _SpeedBoostPill(isRight: _speedBoostRight),
+                        )
+                      : const SizedBox.shrink(
+                          key: ValueKey<String>('speed-boost-hidden'),
                         ),
                 ),
                 AnimatedSwitcher(
@@ -1070,246 +1204,267 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Column(
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Back',
-                  color: SuhamaColors.onMedia,
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(color: SuhamaColors.onMedia),
-                      ),
-                      Text(
-                        epSubtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: SuhamaColors.onMedia.withValues(alpha: 0.70),
+            Align(
+              alignment: Alignment.topCenter,
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Back',
+                    color: SuhamaColors.onMedia,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(color: SuhamaColors.onMedia),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Lock controls',
-                  color: SuhamaColors.onMedia,
-                  icon: const Icon(Icons.lock_outline_rounded),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    _hideTimer?.cancel();
-                    setState(() {
-                      _isLocked = true;
-                      _activePanel = _ActivePanel.none;
-                    });
-                  },
-                ),
-                IconButton(
-                  tooltip: 'Source',
-                  color: SuhamaColors.onMedia,
-                  icon: const Icon(Icons.dns_outlined),
-                  onPressed: () => _openPanel(_ActivePanel.source),
-                ),
-                IconButton(
-                  tooltip: 'Subtitles',
-                  color: SuhamaColors.onMedia,
-                  icon: const Icon(Icons.subtitles_outlined),
-                  onPressed: () => _openPanel(_ActivePanel.subtitles),
-                ),
-                if (hasMultipleAudio)
-                  IconButton(
-                    tooltip: 'Audio',
-                    color: SuhamaColors.onMedia,
-                    icon: const Icon(Icons.audiotrack_outlined),
-                    onPressed: () => _openPanel(_ActivePanel.audio),
-                  ),
-                IconButton(
-                  tooltip: 'Settings',
-                  color: SuhamaColors.onMedia,
-                  icon: const Icon(Icons.settings_outlined),
-                  onPressed: () => _openPanel(_ActivePanel.settings),
-                ),
-              ],
-            ),
-            const Spacer(),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (_hasPreviousEpisode)
-                  IconButton(
-                    tooltip: 'Previous episode',
-                    iconSize: 34,
-                    color: SuhamaColors.onMedia,
-                    onPressed: () => _switchEpisode(_episodeIndex - 1),
-                    icon: const Icon(Icons.skip_previous_rounded),
-                  ),
-                const SizedBox(width: 24),
-                AnimatedSwitcher(
-                  duration: SuhamaMotion.label,
-                  switchInCurve: SuhamaMotion.enter,
-                  switchOutCurve: SuhamaMotion.exit,
-                  transitionBuilder: _fadeScaleTransition,
-                  child: _isPlaybackLoading
-                      ? const SizedBox(
-                          key: ValueKey<String>('center-placeholder'),
-                          width: 72,
-                          height: 72,
-                        )
-                      : Tooltip(
-                          key: const ValueKey<String>('center-play-toggle'),
-                          message: _isPlaying ? 'Pause' : 'Play',
-                          child: Semantics(
-                            button: true,
-                            label: _isPlaying ? 'Pause' : 'Play',
-                            excludeSemantics: true,
-                            onTap: () async {
-                              HapticFeedback.selectionClick();
-                              await _player.playOrPause();
-                              _scheduleAutoHide();
-                            },
-                            child: Material(
-                              color: SuhamaColors.onMedia.withValues(
-                                alpha: 0.18,
+                        Text(
+                          epSubtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: SuhamaColors.onMedia.withValues(
+                                  alpha: 0.70,
+                                ),
                               ),
-                              shape: const CircleBorder(),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: () async {
-                                  HapticFeedback.selectionClick();
-                                  await _player.playOrPause();
-                                  _scheduleAutoHide();
-                                },
-                                child: SizedBox(
-                                  width: 72,
-                                  height: 72,
-                                  child: AnimatedSwitcher(
-                                    duration: SuhamaMotion.label,
-                                    switchInCurve: SuhamaMotion.enter,
-                                    switchOutCurve: SuhamaMotion.exit,
-                                    transitionBuilder: _fadeScaleTransition,
-                                    child: Icon(
-                                      _isPlaying
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                      key: ValueKey<bool>(_isPlaying),
-                                      size: 42,
-                                      color: SuhamaColors.onMedia,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Lock controls',
+                    color: SuhamaColors.onMedia,
+                    icon: const Icon(Icons.lock_outline_rounded),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      _hideTimer?.cancel();
+                      setState(() {
+                        _isLocked = true;
+                        _activePanel = _ActivePanel.none;
+                      });
+                    },
+                  ),
+                  IconButton(
+                    tooltip: 'Source',
+                    color: SuhamaColors.onMedia,
+                    icon: const Icon(Icons.dns_outlined),
+                    onPressed: () => _openPanel(_ActivePanel.source),
+                  ),
+                  IconButton(
+                    tooltip: 'Subtitles',
+                    color: SuhamaColors.onMedia,
+                    icon: const Icon(Icons.subtitles_outlined),
+                    onPressed: () => _openPanel(_ActivePanel.subtitles),
+                  ),
+                  if (hasMultipleAudio)
+                    IconButton(
+                      tooltip: 'Audio',
+                      color: SuhamaColors.onMedia,
+                      icon: const Icon(Icons.audiotrack_outlined),
+                      onPressed: () => _openPanel(_ActivePanel.audio),
+                    ),
+                  IconButton(
+                    tooltip: 'Settings',
+                    color: SuhamaColors.onMedia,
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: () => _openPanel(_ActivePanel.settings),
+                  ),
+                ],
+              ),
+            ),
+            Center(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (_hasPreviousEpisode)
+                    IconButton(
+                      tooltip: 'Previous episode',
+                      iconSize: 34,
+                      color: SuhamaColors.onMedia,
+                      onPressed: () => _switchEpisode(_episodeIndex - 1),
+                      icon: const Icon(Icons.skip_previous_rounded),
+                    ),
+                  const SizedBox(width: 24),
+                  AnimatedSwitcher(
+                    duration: SuhamaMotion.label,
+                    switchInCurve: SuhamaMotion.enter,
+                    switchOutCurve: SuhamaMotion.exit,
+                    transitionBuilder: _fadeScaleTransition,
+                    child: _isPlaybackLoading
+                        ? const SizedBox(
+                            key: ValueKey<String>('center-placeholder'),
+                            width: 72,
+                            height: 72,
+                          )
+                        : Tooltip(
+                            key: const ValueKey<String>('center-play-toggle'),
+                            message: _isPlaying ? 'Pause' : 'Play',
+                            child: Semantics(
+                              button: true,
+                              label: _isPlaying ? 'Pause' : 'Play',
+                              excludeSemantics: true,
+                              onTap: () async {
+                                HapticFeedback.selectionClick();
+                                await _player.playOrPause();
+                                _scheduleAutoHide();
+                              },
+                              child: Material(
+                                color: SuhamaColors.onMedia.withValues(
+                                  alpha: 0.18,
+                                ),
+                                shape: const CircleBorder(),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () async {
+                                    HapticFeedback.selectionClick();
+                                    await _player.playOrPause();
+                                    _scheduleAutoHide();
+                                  },
+                                  child: SizedBox(
+                                    width: 72,
+                                    height: 72,
+                                    child: AnimatedSwitcher(
+                                      duration: SuhamaMotion.label,
+                                      switchInCurve: SuhamaMotion.enter,
+                                      switchOutCurve: SuhamaMotion.exit,
+                                      transitionBuilder: _fadeScaleTransition,
+                                      child: Icon(
+                                        _isPlaying
+                                            ? Icons.pause_rounded
+                                            : Icons.play_arrow_rounded,
+                                        key: ValueKey<bool>(_isPlaying),
+                                        size: 42,
+                                        color: SuhamaColors.onMedia,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                ),
-                const SizedBox(width: 24),
-                if (_hasNextEpisode)
-                  IconButton(
-                    tooltip: 'Next episode',
-                    iconSize: 34,
-                    color: SuhamaColors.onMedia,
-                    onPressed: () => _switchEpisode(_episodeIndex + 1),
-                    icon: const Icon(Icons.skip_next_rounded),
                   ),
-              ],
-            ),
-            const Spacer(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.isAnime)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: FilledButton.tonalIcon(
-                          onPressed: _skipIntroOr85Seconds,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: SuhamaColors.scrim.withValues(
-                              alpha: 0.72,
-                            ),
-                            foregroundColor: SuhamaColors.onMedia,
-                          ),
-                          icon: const Icon(
-                            Icons.fast_forward_rounded,
-                            size: 18,
-                          ),
-                          label: Text(_isInsideIntro ? 'Skip intro' : '+85 s'),
-                        ),
-                      ),
+                  const SizedBox(width: 24),
+                  if (_hasNextEpisode)
+                    IconButton(
+                      tooltip: 'Next episode',
+                      iconSize: 34,
+                      color: SuhamaColors.onMedia,
+                      onPressed: () => _switchEpisode(_episodeIndex + 1),
+                      icon: const Icon(Icons.skip_next_rounded),
                     ),
-                  Row(
-                    children: [
-                      Text(
-                        _formatDuration(
-                          Duration(milliseconds: currentMs.round()),
-                        ),
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: SuhamaColors.onMedia,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      Expanded(
-                        child: SliderTheme(
-                          data: SuhamaPlayerColors.sliderTheme,
-                          child: Slider(
-                            value: maxMs > 0 ? currentMs.clamp(0, maxMs) : 0,
-                            secondaryTrackValue: maxMs > 0
-                                ? bufferFraction * maxMs
-                                : 0,
-                            min: 0,
-                            max: maxMs > 0 ? maxMs : 1,
-                            onChangeStart: (value) {
-                              _hideTimer?.cancel();
-                              setState(() {
-                                _isSeeking = true;
-                                _seekDraftMs = value;
-                              });
-                            },
-                            onChanged: (value) {
-                              setState(() => _seekDraftMs = value);
-                            },
-                            onChangeEnd: (value) async {
-                              final Duration target = Duration(
-                                milliseconds: value.round(),
-                              );
-                              await _player.seek(target);
-                              if (!mounted) return;
-                              _pendingResumePosition = null;
-                              setState(() {
-                                _isSeeking = false;
-                                _position = target;
-                              });
-                              _emitProgress();
-                              _scheduleAutoHide();
-                            },
+                ],
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.isAnime)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: FilledButton.tonalIcon(
+                            onPressed: _skipIntroOr85Seconds,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: SuhamaColors.scrim.withValues(
+                                alpha: 0.72,
+                              ),
+                              foregroundColor: SuhamaColors.onMedia,
+                            ),
+                            icon: const Icon(
+                              Icons.fast_forward_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _isInsideIntro ? 'Skip intro' : '+85 s',
+                            ),
                           ),
                         ),
                       ),
-                      Text(
-                        _formatDuration(_duration),
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: SuhamaColors.onMedia.withValues(alpha: 0.70),
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                    Row(
+                      children: [
+                        Text(
+                          _formatDuration(
+                            Duration(milliseconds: currentMs.round()),
+                          ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: SuhamaColors.onMedia,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        Expanded(
+                          child: SliderTheme(
+                            data: SuhamaPlayerColors.sliderTheme,
+                            child: Slider(
+                              value: maxMs > 0 ? currentMs.clamp(0, maxMs) : 0,
+                              secondaryTrackValue: maxMs > 0
+                                  ? bufferFraction * maxMs
+                                  : 0,
+                              min: 0,
+                              max: maxMs > 0 ? maxMs : 1,
+                              onChangeStart: (value) {
+                                _hideTimer?.cancel();
+                                setState(() {
+                                  _isSeeking = true;
+                                  _seekDraftMs = value;
+                                });
+                              },
+                              onChanged: (value) {
+                                setState(() => _seekDraftMs = value);
+                              },
+                              onChangeEnd: (value) async {
+                                final Duration target = Duration(
+                                  milliseconds: value.round(),
+                                );
+                                await _player.seek(target);
+                                if (!mounted) return;
+                                _pendingResumePosition = null;
+                                setState(() {
+                                  _isSeeking = false;
+                                  _position = target;
+                                });
+                                _emitProgress();
+                                _scheduleAutoHide();
+                              },
+                            ),
+                          ),
+                        ),
+                        Text(
+                          _formatDuration(_duration),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: SuhamaColors.onMedia.withValues(
+                                  alpha: 0.70,
+                                ),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -1534,6 +1689,48 @@ class _SeekFeedbackPill extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SpeedBoostPill extends StatelessWidget {
+  const _SpeedBoostPill({required this.isRight});
+
+  final bool isRight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: isRight ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 56),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          decoration: BoxDecoration(
+            color: SuhamaColors.canvas.withValues(alpha: 0.65),
+            borderRadius: SuhamaRadii.pill,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.fast_forward_rounded,
+                color: SuhamaColors.onMedia,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '2× speed',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: SuhamaColors.onMedia,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
