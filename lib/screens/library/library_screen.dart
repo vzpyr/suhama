@@ -78,6 +78,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   bool get _isBooksDomain => _domain == MediaDomain.books;
 
   LibrarySource _effectiveSource({
+    required MediaDomain domain,
     required bool nativeConnected,
     required bool hardcoverConnected,
     required bool yamtrackConnected,
@@ -87,7 +88,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     }
     if (_source == LibrarySource.hardcover &&
         hardcoverConnected &&
-        _isBooksDomain) {
+        domain == MediaDomain.books) {
       return LibrarySource.hardcover;
     }
     if (_source == LibrarySource.yamtrack && yamtrackConnected) {
@@ -229,6 +230,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       if (yamtrackAuth.isLoggedIn) LibrarySource.yamtrack,
     ];
     final LibrarySource activeSource = _effectiveSource(
+      domain: _domain,
       nativeConnected: nativeConnected,
       hardcoverConnected: hardcoverConnected,
       yamtrackConnected: yamtrackAuth.isLoggedIn,
@@ -334,13 +336,30 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     }
                     HapticFeedback.selectionClick();
                     _domainChosen = true;
+                    final bool nextSimklDomain = next == MediaDomain.tv;
+                    final LibrarySource nextSource = _effectiveSource(
+                      domain: next,
+                      nativeConnected: nextSimklDomain
+                          ? simklAuth.isLoggedIn
+                          : anilistAuth.isLoggedIn,
+                      hardcoverConnected:
+                          next == MediaDomain.books && hardcoverAuth.isLoggedIn,
+                      yamtrackConnected: yamtrackAuth.isLoggedIn,
+                    );
+                    final String? nextStatusKey = mapLibraryStatusFilterKey(
+                      key: _statusFilterKey,
+                      fromSource: activeSource,
+                      fromDomain: _domain,
+                      toSource: nextSource,
+                      toDomain: next,
+                    );
                     setState(() {
                       _slideDirection = index > _domain.index ? 1 : -1;
                       _domain = next;
-                      _statusFilterKey = null;
+                      _statusFilterKey = nextStatusKey;
                     });
                     _saveStringPref(_domainPrefKey, next.name);
-                    _saveStringPref(_statusFilterPrefKey, null);
+                    _saveStringPref(_statusFilterPrefKey, nextStatusKey);
                   },
                 ),
               ),
@@ -369,13 +388,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       activeSource,
                     );
                     final int nextIndex = availableSources.indexOf(next);
+                    final String? nextStatusKey = mapLibraryStatusFilterKey(
+                      key: _statusFilterKey,
+                      fromSource: activeSource,
+                      fromDomain: _domain,
+                      toSource: next,
+                      toDomain: _domain,
+                    );
                     setState(() {
                       _slideDirection = nextIndex >= prevIndex ? 1 : -1;
                       _source = next;
-                      _statusFilterKey = null;
+                      _statusFilterKey = nextStatusKey;
                     });
                     _saveStringPref(_sourcePrefKey, next.name);
-                    _saveStringPref(_statusFilterPrefKey, null);
+                    _saveStringPref(_statusFilterPrefKey, nextStatusKey);
                   },
                 ),
               ),
@@ -558,6 +584,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         _isBooksDomain &&
         (ref.read(hardcoverAuthProvider).value?.isLoggedIn ?? false);
     final LibrarySource activeSource = _effectiveSource(
+      domain: _domain,
       nativeConnected: nativeConnected,
       hardcoverConnected: hardcoverConnected,
       yamtrackConnected: yamtrackConnected,

@@ -877,4 +877,166 @@ void main() {
       }
     },
   );
+
+  test(
+    'maps selected status filter to the closest status in the new source',
+    () {
+      String? map({
+        required String? key,
+        required LibrarySource fromSource,
+        required MediaDomain fromDomain,
+        required LibrarySource toSource,
+        required MediaDomain toDomain,
+      }) {
+        return mapLibraryStatusFilterKey(
+          key: key,
+          fromSource: fromSource,
+          fromDomain: fromDomain,
+          toSource: toSource,
+          toDomain: toDomain,
+        );
+      }
+
+      expect(
+        map(
+          key: null,
+          fromSource: LibrarySource.local,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.hardcover,
+          toDomain: MediaDomain.books,
+        ),
+        isNull,
+      );
+      expect(
+        map(
+          key: 'repeating',
+          fromSource: LibrarySource.local,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.native,
+          toDomain: MediaDomain.books,
+        ),
+        'repeating',
+      );
+      expect(
+        map(
+          key: 'repeating',
+          fromSource: LibrarySource.local,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.hardcover,
+          toDomain: MediaDomain.books,
+        ),
+        'currentlyReading',
+      );
+      expect(
+        map(
+          key: 'repeating',
+          fromSource: LibrarySource.local,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.yamtrack,
+          toDomain: MediaDomain.books,
+        ),
+        'inProgress',
+      );
+      expect(
+        map(
+          key: 'current',
+          fromSource: LibrarySource.native,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.hardcover,
+          toDomain: MediaDomain.books,
+        ),
+        'currentlyReading',
+      );
+      expect(
+        map(
+          key: 'watching',
+          fromSource: LibrarySource.native,
+          fromDomain: MediaDomain.tv,
+          toSource: LibrarySource.local,
+          toDomain: MediaDomain.tv,
+        ),
+        'inProgress',
+      );
+      expect(
+        map(
+          key: 'hold',
+          fromSource: LibrarySource.native,
+          fromDomain: MediaDomain.tv,
+          toSource: LibrarySource.native,
+          toDomain: MediaDomain.anime,
+        ),
+        'paused',
+      );
+      expect(
+        map(
+          key: 'didNotFinish',
+          fromSource: LibrarySource.hardcover,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.yamtrack,
+          toDomain: MediaDomain.books,
+        ),
+        'dropped',
+      );
+      expect(
+        map(
+          key: 'ignored',
+          fromSource: LibrarySource.hardcover,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.local,
+          toDomain: MediaDomain.books,
+        ),
+        'dropped',
+      );
+      expect(
+        map(
+          key: 'read',
+          fromSource: LibrarySource.hardcover,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.native,
+          toDomain: MediaDomain.books,
+        ),
+        'completed',
+      );
+      expect(
+        map(
+          key: 'dropped',
+          fromSource: LibrarySource.yamtrack,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.hardcover,
+          toDomain: MediaDomain.books,
+        ),
+        'didNotFinish',
+      );
+      expect(
+        map(
+          key: 'planning',
+          fromSource: LibrarySource.yamtrack,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.native,
+          toDomain: MediaDomain.books,
+        ),
+        'planning',
+      );
+      expect(
+        map(
+          key: 'planned',
+          fromSource: LibrarySource.local,
+          fromDomain: MediaDomain.tv,
+          toSource: LibrarySource.native,
+          toDomain: MediaDomain.tv,
+        ),
+        'plantowatch',
+      );
+      expect(
+        map(
+          key: 'notAStatus',
+          fromSource: LibrarySource.local,
+          fromDomain: MediaDomain.books,
+          toSource: LibrarySource.hardcover,
+          toDomain: MediaDomain.books,
+        ),
+        isNull,
+      );
+    },
+  );
 }

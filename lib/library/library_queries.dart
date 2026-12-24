@@ -60,6 +60,181 @@ List<LibraryStatusOption> libraryStatusOptionsFor(
   };
 }
 
+enum _LibraryStatusKind {
+  planned,
+  inProgress,
+  paused,
+  completed,
+  dropped,
+  repeating,
+}
+
+String? mapLibraryStatusFilterKey({
+  required String? key,
+  required LibrarySource fromSource,
+  required MediaDomain fromDomain,
+  required LibrarySource toSource,
+  required MediaDomain toDomain,
+}) {
+  if (key == null) {
+    return null;
+  }
+  final _LibraryStatusKind? kind = switch (fromSource) {
+    LibrarySource.local => _localStatusKind(key),
+    LibrarySource.native =>
+      fromDomain == MediaDomain.tv
+          ? _simklStatusKind(key)
+          : _anilistStatusKind(key),
+    LibrarySource.hardcover => _hardcoverStatusKind(key),
+    LibrarySource.yamtrack => _yamtrackStatusKind(key),
+  };
+  if (kind == null) {
+    return null;
+  }
+  return _statusKeyForKind(kind, toSource, toDomain) ??
+      (kind == _LibraryStatusKind.repeating
+          ? _statusKeyForKind(_LibraryStatusKind.inProgress, toSource, toDomain)
+          : null);
+}
+
+_LibraryStatusKind? _localStatusKind(String key) {
+  for (final LibraryTrackingStatus status in LibraryTrackingStatus.values) {
+    if (status.name == key) {
+      return switch (status) {
+        LibraryTrackingStatus.planned => _LibraryStatusKind.planned,
+        LibraryTrackingStatus.inProgress => _LibraryStatusKind.inProgress,
+        LibraryTrackingStatus.paused => _LibraryStatusKind.paused,
+        LibraryTrackingStatus.completed => _LibraryStatusKind.completed,
+        LibraryTrackingStatus.dropped => _LibraryStatusKind.dropped,
+        LibraryTrackingStatus.repeating => _LibraryStatusKind.repeating,
+      };
+    }
+  }
+  return null;
+}
+
+_LibraryStatusKind? _anilistStatusKind(String key) {
+  for (final AniListListStatus status in AniListListStatus.values) {
+    if (status.name == key) {
+      return switch (status) {
+        AniListListStatus.planning => _LibraryStatusKind.planned,
+        AniListListStatus.current => _LibraryStatusKind.inProgress,
+        AniListListStatus.paused => _LibraryStatusKind.paused,
+        AniListListStatus.completed => _LibraryStatusKind.completed,
+        AniListListStatus.dropped => _LibraryStatusKind.dropped,
+        AniListListStatus.repeating => _LibraryStatusKind.repeating,
+      };
+    }
+  }
+  return null;
+}
+
+_LibraryStatusKind? _simklStatusKind(String key) {
+  for (final SimklListStatus status in SimklListStatus.values) {
+    if (status.name == key) {
+      return switch (status) {
+        SimklListStatus.plantowatch => _LibraryStatusKind.planned,
+        SimklListStatus.watching => _LibraryStatusKind.inProgress,
+        SimklListStatus.hold => _LibraryStatusKind.paused,
+        SimklListStatus.completed => _LibraryStatusKind.completed,
+        SimklListStatus.dropped => _LibraryStatusKind.dropped,
+      };
+    }
+  }
+  return null;
+}
+
+_LibraryStatusKind? _hardcoverStatusKind(String key) {
+  for (final HardcoverListStatus status in HardcoverListStatus.values) {
+    if (status.name == key) {
+      return switch (status) {
+        HardcoverListStatus.wantToRead => _LibraryStatusKind.planned,
+        HardcoverListStatus.currentlyReading => _LibraryStatusKind.inProgress,
+        HardcoverListStatus.read => _LibraryStatusKind.completed,
+        HardcoverListStatus.paused => _LibraryStatusKind.paused,
+        HardcoverListStatus.didNotFinish => _LibraryStatusKind.dropped,
+        HardcoverListStatus.ignored => _LibraryStatusKind.dropped,
+      };
+    }
+  }
+  return null;
+}
+
+_LibraryStatusKind? _yamtrackStatusKind(String key) {
+  for (final YamtrackListStatus status in YamtrackListStatus.values) {
+    if (status.name == key) {
+      return switch (status) {
+        YamtrackListStatus.planning => _LibraryStatusKind.planned,
+        YamtrackListStatus.inProgress => _LibraryStatusKind.inProgress,
+        YamtrackListStatus.paused => _LibraryStatusKind.paused,
+        YamtrackListStatus.completed => _LibraryStatusKind.completed,
+        YamtrackListStatus.dropped => _LibraryStatusKind.dropped,
+      };
+    }
+  }
+  return null;
+}
+
+String? _statusKeyForKind(
+  _LibraryStatusKind kind,
+  LibrarySource source,
+  MediaDomain domain,
+) {
+  switch (source) {
+    case LibrarySource.local:
+      final LibraryTrackingStatus status = switch (kind) {
+        _LibraryStatusKind.planned => LibraryTrackingStatus.planned,
+        _LibraryStatusKind.inProgress => LibraryTrackingStatus.inProgress,
+        _LibraryStatusKind.paused => LibraryTrackingStatus.paused,
+        _LibraryStatusKind.completed => LibraryTrackingStatus.completed,
+        _LibraryStatusKind.dropped => LibraryTrackingStatus.dropped,
+        _LibraryStatusKind.repeating => LibraryTrackingStatus.repeating,
+      };
+      return status.name;
+    case LibrarySource.native:
+      if (domain == MediaDomain.tv) {
+        final SimklListStatus? status = switch (kind) {
+          _LibraryStatusKind.planned => SimklListStatus.plantowatch,
+          _LibraryStatusKind.inProgress => SimklListStatus.watching,
+          _LibraryStatusKind.paused => SimklListStatus.hold,
+          _LibraryStatusKind.completed => SimklListStatus.completed,
+          _LibraryStatusKind.dropped => SimklListStatus.dropped,
+          _LibraryStatusKind.repeating => null,
+        };
+        return status?.name;
+      }
+      final AniListListStatus status = switch (kind) {
+        _LibraryStatusKind.planned => AniListListStatus.planning,
+        _LibraryStatusKind.inProgress => AniListListStatus.current,
+        _LibraryStatusKind.paused => AniListListStatus.paused,
+        _LibraryStatusKind.completed => AniListListStatus.completed,
+        _LibraryStatusKind.dropped => AniListListStatus.dropped,
+        _LibraryStatusKind.repeating => AniListListStatus.repeating,
+      };
+      return status.name;
+    case LibrarySource.hardcover:
+      final HardcoverListStatus? status = switch (kind) {
+        _LibraryStatusKind.planned => HardcoverListStatus.wantToRead,
+        _LibraryStatusKind.inProgress => HardcoverListStatus.currentlyReading,
+        _LibraryStatusKind.paused => HardcoverListStatus.paused,
+        _LibraryStatusKind.completed => HardcoverListStatus.read,
+        _LibraryStatusKind.dropped => HardcoverListStatus.didNotFinish,
+        _LibraryStatusKind.repeating => null,
+      };
+      return status?.name;
+    case LibrarySource.yamtrack:
+      final YamtrackListStatus? status = switch (kind) {
+        _LibraryStatusKind.planned => YamtrackListStatus.planning,
+        _LibraryStatusKind.inProgress => YamtrackListStatus.inProgress,
+        _LibraryStatusKind.paused => YamtrackListStatus.paused,
+        _LibraryStatusKind.completed => YamtrackListStatus.completed,
+        _LibraryStatusKind.dropped => YamtrackListStatus.dropped,
+        _LibraryStatusKind.repeating => null,
+      };
+      return status?.name;
+  }
+}
+
 enum LibrarySort {
   updated,
   added,
