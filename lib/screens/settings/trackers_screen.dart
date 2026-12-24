@@ -171,10 +171,22 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
               : yamtrackAuth.errorMessage ?? 'Connected')
         : yamtrackAuth.errorMessage ?? 'Not connected';
 
-    final bool showPrimaryTracker =
-        yamtrackAuth.isLoggedIn &&
-        (anilistAuth.isLoggedIn || simklAuth.isLoggedIn);
-    final PrimaryTracker primaryTracker = ref.watch(primaryTrackerProvider);
+    final PrimaryTracker storedPrimaryTracker = ref.watch(
+      primaryTrackerProvider,
+    );
+    final List<PrimaryTracker> primaryOptions = [
+      PrimaryTracker.local,
+      if (anilistAuth.isLoggedIn ||
+          simklAuth.isLoggedIn ||
+          hardcoverAuth.isLoggedIn)
+        PrimaryTracker.native,
+      if (yamtrackAuth.isLoggedIn) PrimaryTracker.yamtrack,
+    ];
+    final PrimaryTracker primaryTracker =
+        primaryOptions.contains(storedPrimaryTracker)
+        ? storedPrimaryTracker
+        : PrimaryTracker.local;
+    final bool showPrimaryTracker = primaryOptions.length > 1;
 
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Scaffold(
@@ -273,6 +285,7 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
                             onTap: () => _pickPrimaryTracker(
                               context,
                               current: primaryTracker,
+                              options: primaryOptions,
                             ),
                           ),
                         ],
@@ -365,6 +378,7 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
   Future<void> _pickPrimaryTracker(
     BuildContext context, {
     required PrimaryTracker current,
+    required List<PrimaryTracker> options,
   }) async {
     final PrimaryTracker? next = await showDialog<PrimaryTracker>(
       context: context,
@@ -374,7 +388,7 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final PrimaryTracker option in PrimaryTracker.values)
+              for (final PrimaryTracker option in options)
                 ListTile(
                   leading: Icon(
                     option == current

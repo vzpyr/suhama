@@ -133,7 +133,7 @@ class PrimaryTrackerNotifier extends Notifier<PrimaryTracker> {
   PrimaryTracker build() {
     final int version = _mutationVersion;
     Future<void>.microtask(() => _load(version));
-    return PrimaryTracker.anilistAndSimkl;
+    return PrimaryTracker.native;
   }
 
   Future<void> _load(int version) async {

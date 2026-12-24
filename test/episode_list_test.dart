@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:suhama/catalogs/anilist_provider.dart';
 import 'package:suhama/core/enums.dart';
 import 'package:suhama/core/models.dart';
@@ -297,9 +298,7 @@ void main() {
 
     await tester.pumpWidget(_wrapTab(detail: detail));
     await tester.pumpAndSettle();
-    expect(find.text('Continue'), findsNothing);
-    expect(find.text('Library'), findsNothing);
-    expect(find.text('AniList'), findsNothing);
+    expect(find.textContaining('Continue from'), findsNothing);
     expect(find.text('Pilot'), findsOneWidget);
     expect(find.text('Dawn'), findsOneWidget);
 
@@ -307,7 +306,7 @@ void main() {
       _wrapTab(detail: detail, libraryEntries: [_libraryEntry(progress: 1)]),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Continue from Local'), findsOneWidget);
     expect(find.text('Episode 2 · Dawn'), findsOneWidget);
     expect(find.text('Up next'), findsOneWidget);
 
@@ -326,9 +325,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Continue'), findsOneWidget);
-    expect(find.text('Library'), findsNothing);
-    expect(find.text('AniList'), findsNothing);
+    expect(find.text('Continue from AniList'), findsOneWidget);
+    expect(find.text('Continue from Local'), findsNothing);
+    expect(find.text('Up next'), findsOneWidget);
 
     await tester.pumpWidget(
       _wrapTab(
@@ -338,11 +337,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Library'), findsOneWidget);
-    expect(find.text('Ep 2'), findsOneWidget);
-    expect(find.text('AniList'), findsOneWidget);
-    expect(find.text('Ep 4'), findsOneWidget);
-    expect(find.text('Up next'), findsNWidgets(2));
+    expect(find.text('Continue from AniList'), findsOneWidget);
+    expect(find.text('Continue from Local'), findsNothing);
+    expect(find.text('Episode 4 · Horizon'), findsOneWidget);
+    expect(find.text('Episode 2 · Dawn'), findsNothing);
+    expect(find.text('Up next'), findsOneWidget);
   });
 
   testWidgets('sort toggle reverses episode order', (
@@ -385,8 +384,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Continue'), findsNothing);
-    expect(find.text('Library'), findsNothing);
+    expect(find.textContaining('Continue from'), findsNothing);
+    expect(find.text('Local'), findsNothing);
     expect(find.text('AniList'), findsNothing);
   });
 
@@ -415,9 +414,10 @@ void main() {
     expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
   });
 
-  testWidgets('Simkl watched checkmarks prefer local library progress', (
+  testWidgets('Simkl watched checkmarks follow local primary progress', (
     WidgetTester tester,
   ) async {
+    SharedPreferences.setMockInitialValues({'primary_tracker': 'local'});
     final MediaDetail detail = _simklDetail(
       episodes: const [
         EpisodeInfo(number: 1, title: 'One', season: 1),
@@ -450,10 +450,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Library'), findsOneWidget);
-    expect(find.text('Ep 2'), findsOneWidget);
-    expect(find.text('Simkl'), findsOneWidget);
-    expect(find.text('Ep 4'), findsOneWidget);
+    expect(find.text('Continue from Local'), findsOneWidget);
+    expect(find.text('Episode 2 · Two'), findsOneWidget);
+    expect(find.text('Continue from Simkl'), findsNothing);
+    expect(find.text('Episode 4 · Four'), findsNothing);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
   });
 
@@ -538,10 +538,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Continue'), findsOneWidget);
+      expect(find.text('Continue from Local'), findsOneWidget);
       expect(find.byType(ExpressiveLoader), findsNothing);
 
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Continue from Local'));
       await tester.pump();
       expect(find.byType(ExpressiveLoader), findsNWidgets(2));
 

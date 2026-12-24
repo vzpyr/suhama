@@ -113,16 +113,19 @@ class _TrackerEntrySheetHostState extends ConsumerState<TrackerEntrySheetHost> {
     ];
 
     _EntryTab defaultTab() {
-      if (nativeConnected && yamtrackAvailable) {
-        return primary == PrimaryTracker.yamtrack
-            ? _EntryTab.yamtrack
-            : _EntryTab.native;
-      }
-      if (nativeConnected) {
-        return _EntryTab.native;
-      }
-      if (yamtrackAvailable) {
-        return _EntryTab.yamtrack;
+      for (final PrimaryTracker tracker in primary.priorityOrder) {
+        switch (tracker) {
+          case PrimaryTracker.local:
+            return _EntryTab.local;
+          case PrimaryTracker.native:
+            if (nativeConnected) {
+              return _EntryTab.native;
+            }
+          case PrimaryTracker.yamtrack:
+            if (yamtrackAvailable) {
+              return _EntryTab.yamtrack;
+            }
+        }
       }
       return _EntryTab.local;
     }

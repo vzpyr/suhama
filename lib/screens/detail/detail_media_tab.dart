@@ -318,7 +318,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
         summary.isMovie || localProgress == null
         ? null
         : _findLinearNextTarget(
-            label: 'Library',
+            label: 'Local',
             entries: sortedEntries,
             progress: localProgress,
             hasMultipleSeasons: hasMultipleSeasons,
@@ -366,24 +366,45 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   hasMultipleSeasons: hasMultipleSeasons,
                 )
               : null);
-    final _ContinueTarget? trackerTarget =
-        primaryTracker == PrimaryTracker.yamtrack
-        ? (yamtrackTrackerTarget ?? nativeTrackerTarget)
-        : (nativeTrackerTarget ?? yamtrackTrackerTarget);
-    final bool movieWatched =
-        summary.isMovie &&
-        (savedEntry != null
+    final _ContinueTarget? continueTarget = _selectContinueTarget(
+      primaryTracker,
+      {
+        PrimaryTracker.local: localTarget,
+        PrimaryTracker.native: nativeTrackerTarget,
+        PrimaryTracker.yamtrack: yamtrackTrackerTarget,
+      },
+    );
+    bool movieWatched = false;
+    if (summary.isMovie) {
+      final Map<PrimaryTracker, bool?> movieStates = {
+        PrimaryTracker.local: savedEntry != null
             ? savedEntry.tracking.status == LibraryTrackingStatus.completed
-            : primaryTracker == PrimaryTracker.yamtrack
-            ? (yamtrackEntry?.status == YamtrackListStatus.completed ||
-                  (yamtrackEntry == null &&
-                      simklEntry?.status == SimklListStatus.completed))
-            : (simklEntry?.status == SimklListStatus.completed ||
-                  (simklEntry == null &&
-                      yamtrackEntry?.status == YamtrackListStatus.completed)));
+            : null,
+        PrimaryTracker.native: switch (nativeService) {
+          NativeTrackerService.simkl =>
+            simklEntry != null
+                ? simklEntry.status == SimklListStatus.completed
+                : null,
+          NativeTrackerService.anilist =>
+            anilistEntry != null
+                ? anilistEntry.status == AniListListStatus.completed
+                : null,
+          NativeTrackerService.hardcover => null,
+        },
+        PrimaryTracker.yamtrack: yamtrackEntry != null
+            ? yamtrackEntry.status == YamtrackListStatus.completed
+            : null,
+      };
+      for (final PrimaryTracker tracker in primaryTracker.priorityOrder) {
+        final bool? state = movieStates[tracker];
+        if (state != null) {
+          movieWatched = state;
+          break;
+        }
+      }
+    }
     final Set<String> upNextKeys = {
-      if (localTarget != null) localTarget.display.key,
-      if (trackerTarget != null) trackerTarget.display.key,
+      if (continueTarget != null) continueTarget.display.key,
     };
     final Map<String, int> entryIndices = {
       for (int i = 0; i < sortedEntries.length; i++) sortedEntries[i].key: i,
@@ -440,8 +461,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                 seasons,
                 activeSeason,
                 isExtensionContent: true,
-                localTarget: localTarget,
-                trackerTarget: trackerTarget,
+                continueTarget: continueTarget,
                 upNextKeys: upNextKeys,
                 entryIndices: entryIndices,
                 hasMultipleSeasons: hasMultipleSeasons,
@@ -473,8 +493,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               seasons,
               activeSeason,
               isExtensionContent: false,
-              localTarget: localTarget,
-              trackerTarget: trackerTarget,
+              continueTarget: continueTarget,
               upNextKeys: upNextKeys,
               entryIndices: entryIndices,
               hasMultipleSeasons: hasMultipleSeasons,
@@ -518,8 +537,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     List<int> seasons,
     int? activeSeason, {
     required bool isExtensionContent,
-    required _ContinueTarget? localTarget,
-    required _ContinueTarget? trackerTarget,
+    required _ContinueTarget? continueTarget,
     required Set<String> upNextKeys,
     required Map<String, int> entryIndices,
     required bool hasMultipleSeasons,
@@ -534,7 +552,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     required bool movieWatched,
   }) {
     final bool isVideo = domain.medium == MediaMedium.video;
-    final bool hasContinue = localTarget != null || trackerTarget != null;
+    final bool hasContinue = continueTarget != null;
     final String countLabel = isMovie
         ? (orderedEntries.length == 1
               ? 'Movie'
@@ -568,8 +586,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                   padding: const EdgeInsets.only(bottom: SuhamaSpacing.lg),
                   child: _ContinueBar(
                     domain: domain,
-                    localTarget: localTarget,
-                    trackerTarget: trackerTarget,
+                    target: continueTarget,
                     hasMultipleSeasons: hasMultipleSeasons,
                     loadingEntryId: isExtensionContent ? _loadingEntryId : null,
                     onTapTarget: openTarget,
@@ -803,11 +820,15 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     required Map<int, Set<int>> yamtrackWatched,
     required PrimaryTracker primaryTracker,
   }) {
-    if (localProgress != null && localProgress > 0) {
+    bool? checkLocal() {
+      if (localProgress == null || localProgress <= 0) {
+        return null;
+      }
       return hasMultipleSeasons
           ? entryIndex < localProgress
           : item.episode.number <= localProgress;
     }
+
     bool? checkSimkl() {
       if (simklEntry == null || simklEntry.watchedEpisodeCount <= 0) {
         return null;
@@ -847,10 +868,19 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       return null;
     }
 
-    if (primaryTracker == PrimaryTracker.yamtrack) {
-      return checkYamtrack() ?? checkSimkl() ?? checkAniList() ?? false;
+    bool? checkNative() => checkSimkl() ?? checkAniList();
+    final Map<PrimaryTracker, bool? Function()> checks = {
+      PrimaryTracker.local: checkLocal,
+      PrimaryTracker.native: checkNative,
+      PrimaryTracker.yamtrack: checkYamtrack,
+    };
+    for (final PrimaryTracker tracker in primaryTracker.priorityOrder) {
+      final bool? result = checks[tracker]!();
+      if (result != null) {
+        return result;
+      }
     }
-    return checkSimkl() ?? checkAniList() ?? checkYamtrack() ?? false;
+    return false;
   }
 
   EpisodeInfo _mergeCatalogEpisode(
@@ -1511,81 +1541,49 @@ class _ReadyToPlayCard extends StatelessWidget {
   }
 }
 
+_ContinueTarget? _selectContinueTarget(
+  PrimaryTracker primary,
+  Map<PrimaryTracker, _ContinueTarget?> targets,
+) {
+  for (final PrimaryTracker tracker in primary.priorityOrder) {
+    final _ContinueTarget? target = targets[tracker];
+    if (target != null) {
+      return target;
+    }
+  }
+  return null;
+}
+
 class _ContinueBar extends StatelessWidget {
   const _ContinueBar({
     required this.domain,
-    required this.localTarget,
-    required this.trackerTarget,
+    required this.target,
     required this.hasMultipleSeasons,
     required this.loadingEntryId,
     required this.onTapTarget,
   });
 
   final MediaDomain domain;
-  final _ContinueTarget? localTarget;
-  final _ContinueTarget? trackerTarget;
+  final _ContinueTarget target;
   final bool hasMultipleSeasons;
   final String? loadingEntryId;
   final ValueChanged<_DisplayEntry> onTapTarget;
 
-  bool _isLoading(_ContinueTarget target) {
+  bool get _isLoading {
     final String? id = target.display.entry?.id;
     return loadingEntryId != null && id != null && id == loadingEntryId;
   }
 
   @override
   Widget build(BuildContext context) {
-    final _ContinueTarget? local = localTarget;
-    final _ContinueTarget? tracker = trackerTarget;
-    if (local == null && tracker == null) {
-      return const SizedBox.shrink();
-    }
-    if (local != null &&
-        tracker != null &&
-        local.display.key != tracker.display.key) {
-      return Row(
-        children: [
-          Expanded(
-            child: _ContinueCard(
-              domain: domain,
-              eyebrow: local.label,
-              episode: local.display.episode,
-              hasMultipleSeasons: hasMultipleSeasons,
-              compact: true,
-              emphasized: true,
-              isLoading: _isLoading(local),
-              onTap: () => onTapTarget(local.display),
-            ),
-          ),
-          const SizedBox(width: SuhamaSpacing.sm),
-          Expanded(
-            child: _ContinueCard(
-              domain: domain,
-              eyebrow: tracker.label,
-              episode: tracker.display.episode,
-              hasMultipleSeasons: hasMultipleSeasons,
-              compact: true,
-              emphasized: false,
-              isLoading: _isLoading(tracker),
-              onTap: () => onTapTarget(tracker.display),
-            ),
-          ),
-        ],
-      );
-    }
-    final _ContinueTarget single = local ?? tracker!;
-    final String eyebrow = local != null
-        ? 'Continue'
-        : 'Continue from ${tracker!.label}';
     return _ContinueCard(
       domain: domain,
-      eyebrow: eyebrow,
-      episode: single.display.episode,
+      eyebrow: 'Continue from ${target.label}',
+      episode: target.display.episode,
       hasMultipleSeasons: hasMultipleSeasons,
-      compact: false,
       emphasized: true,
-      isLoading: _isLoading(single),
-      onTap: () => onTapTarget(single.display),
+      isLoading: _isLoading,
+      onTap: () => onTapTarget(target.display),
     );
   }
 }
@@ -1596,7 +1594,6 @@ class _ContinueCard extends StatelessWidget {
     required this.eyebrow,
     required this.episode,
     required this.hasMultipleSeasons,
-    required this.compact,
     required this.emphasized,
     required this.isLoading,
     required this.onTap,
@@ -1606,7 +1603,6 @@ class _ContinueCard extends StatelessWidget {
   final String eyebrow;
   final EpisodeInfo episode;
   final bool hasMultipleSeasons;
-  final bool compact;
   final bool emphasized;
   final bool isLoading;
   final VoidCallback onTap;
@@ -1627,7 +1623,7 @@ class _ContinueCard extends StatelessWidget {
       episode,
       isVideo: isVideo,
       hasMultipleSeasons: hasMultipleSeasons,
-      full: !compact,
+      full: true,
     );
     final String rawTitle = episode.title.trim();
     final String badge = episode.season != null
@@ -1636,7 +1632,6 @@ class _ContinueCard extends StatelessWidget {
               : 'S${episode.season} Ch${episode.number}')
         : (isVideo ? 'Ep ${episode.number}' : 'Ch ${episode.number}');
     final bool showTitle =
-        !compact &&
         rawTitle.isNotEmpty &&
         !_isRedundantEpisodeTitle(rawTitle, episode.number, badge);
     final String headline = showTitle ? '$unitLabel · $rawTitle' : unitLabel;
@@ -1649,8 +1644,8 @@ class _ContinueCard extends StatelessWidget {
         onTap: isLoading ? null : onTap,
         borderRadius: SuhamaRadii.xl,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? SuhamaSpacing.md : SuhamaSpacing.lg,
+          padding: const EdgeInsets.symmetric(
+            horizontal: SuhamaSpacing.lg,
             vertical: SuhamaSpacing.md,
           ),
           child: Row(

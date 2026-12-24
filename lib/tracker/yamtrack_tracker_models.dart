@@ -2,13 +2,19 @@ import '../core/enums.dart';
 import '../core/models.dart';
 
 enum PrimaryTracker {
-  anilistAndSimkl,
-  yamtrack;
+  local('Local'),
+  native('AniList, Simkl, and Hardcover'),
+  yamtrack('Yamtrack');
 
-  String get label => switch (this) {
-    PrimaryTracker.anilistAndSimkl => 'AniList and Simkl',
-    PrimaryTracker.yamtrack => 'Yamtrack',
-  };
+  const PrimaryTracker(this.label);
+
+  final String label;
+
+  List<PrimaryTracker> get priorityOrder => [
+    this,
+    for (final PrimaryTracker tracker in PrimaryTracker.values)
+      if (tracker != this) tracker,
+  ];
 }
 
 enum YamtrackListStatus {

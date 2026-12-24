@@ -681,7 +681,12 @@ void main() {
         expect(find.text('Yamtrack'), findsOneWidget);
         expect(find.text('yamtrack.local · 0.24.0'), findsOneWidget);
         expect(find.text('Primary tracker'), findsOneWidget);
-        expect(find.text('AniList and Simkl'), findsOneWidget);
+        expect(find.text('AniList, Simkl, and Hardcover'), findsOneWidget);
+        await tester.tap(find.text('Primary tracker'));
+        await tester.pumpAndSettle();
+        expect(find.text('Local'), findsOneWidget);
+        expect(find.text('AniList, Simkl, and Hardcover'), findsNWidgets(2));
+        expect(find.text('Yamtrack'), findsWidgets);
       },
     );
 
@@ -858,9 +863,7 @@ void main() {
     testWidgets(
       'TrackerEntrySheetHost uses primary tracker even when only Yamtrack has an entry',
       (WidgetTester tester) async {
-        SharedPreferences.setMockInitialValues({
-          'primary_tracker': 'anilistAndSimkl',
-        });
+        SharedPreferences.setMockInitialValues({'primary_tracker': 'native'});
         final _MemoryYamtrackStore yamStore = _MemoryYamtrackStore(testCreds);
         final _MemoryAniListStore aniStore = _MemoryAniListStore('ani-token');
         final Dio dio = _mockDio((RequestOptions options) async {
