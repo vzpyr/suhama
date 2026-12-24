@@ -8,7 +8,9 @@ import '../lock/pin_screen.dart';
 import 'settings_widgets.dart';
 
 class AppLockScreen extends ConsumerWidget {
-  const AppLockScreen({super.key});
+  const AppLockScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,9 +23,10 @@ class AppLockScreen extends ConsumerWidget {
         ? 'No biometrics available on this device'
         : 'Use fingerprint or face unlock';
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('App lock')),
-      body: ListView(
+    return SettingsPage(
+      title: 'App lock',
+      embedded: embedded,
+      child: ListView(
         padding: const EdgeInsets.fromLTRB(
           SuhamaSpacing.lg,
           SuhamaSpacing.sm,

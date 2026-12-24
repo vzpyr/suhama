@@ -6,16 +6,19 @@ import '../../theme/suhama_tokens.dart';
 import 'settings_widgets.dart';
 
 class ColorAndThemeScreen extends ConsumerWidget {
-  const ColorAndThemeScreen({super.key});
+  const ColorAndThemeScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeSettings settings = ref.watch(themeSettingsProvider);
     final bool dynamicColor = settings.useDynamicColor;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Color and theme')),
-      body: ListView(
+    return SettingsPage(
+      title: 'Color and theme',
+      embedded: embedded,
+      child: ListView(
         padding: const EdgeInsets.fromLTRB(
           SuhamaSpacing.lg,
           SuhamaSpacing.sm,

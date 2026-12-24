@@ -17,7 +17,9 @@ Widget _networkFadeScaleTransition(Widget child, Animation<double> animation) {
 }
 
 class NetworkScreen extends ConsumerStatefulWidget {
-  const NetworkScreen({super.key});
+  const NetworkScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<NetworkScreen> createState() => _NetworkScreenState();
@@ -48,9 +50,10 @@ class _NetworkScreenState extends ConsumerState<NetworkScreen> {
                   ? 'Verify resolution through the active server'
                   : 'Select a DNS over HTTPS server first');
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('DNS and user agent')),
-      body: ListView(
+    return SettingsPage(
+      title: 'DNS and user agent',
+      embedded: widget.embedded,
+      child: ListView(
         padding: const EdgeInsets.fromLTRB(
           SuhamaSpacing.lg,
           SuhamaSpacing.sm,

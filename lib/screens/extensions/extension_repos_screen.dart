@@ -8,6 +8,7 @@ import '../../extensions/extension_repo_models.dart';
 import '../../extensions/extension_repo_providers.dart';
 import '../../theme/suhama_tokens.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/suhama_adaptive.dart';
 import '../settings/settings_widgets.dart';
 
 Widget _reposFadeScaleTransition(Widget child, Animation<double> animation) {
@@ -72,52 +73,56 @@ class _ExtensionReposScreenState extends ConsumerState<ExtensionReposScreen> {
           const SizedBox(width: SuhamaSpacing.xs),
         ],
       ),
-      body: reposAsync.when(
-        loading: () => const LoadingStateView(message: 'Loading repositories'),
-        error: (Object error, StackTrace stackTrace) => ErrorStateView(
-          title: 'Could not load repositories',
-          message: describeAppError(error),
-          onRetry: () => ref.invalidate(extensionReposProvider),
-        ),
-        data: (List<ExtensionRepoRecord> items) {
-          if (items.isEmpty) {
-            return EmptyStateView(
-              icon: Icons.inventory_2_outlined,
-              title: 'Repositories appear here',
-              subtitle: 'Add a raw JSON repository URL to browse downloadable extensions',
-              actionLabel: 'Add repository',
-              onAction: _showAddDialog,
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: _refreshAll,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                SuhamaSpacing.lg,
-                SuhamaSpacing.md,
-                SuhamaSpacing.lg,
-                SuhamaSpacing.xxxl,
-              ),
-              children: [
-                SettingsGroup(
-                  children: [
-                    for (int i = 0; i < items.length; i++) ...[
-                      if (i > 0) const Divider(indent: 70, endIndent: 16),
-                      _RepoRow(
-                        repo: items[i],
-                        refreshing:
-                            _refreshingAll ||
-                            _refreshingUrls.contains(items[i].url),
-                        onRefresh: () => _refreshOne(items[i]),
-                        onRemove: () => _confirmRemove(items[i]),
-                      ),
-                    ],
-                  ],
+      body: SuhamaAdaptiveContent(
+        maxWidth: SuhamaSizes.narrowContentMaxWidth,
+        child: reposAsync.when(
+          loading: () =>
+              const LoadingStateView(message: 'Loading repositories'),
+          error: (Object error, StackTrace stackTrace) => ErrorStateView(
+            title: 'Could not load repositories',
+            message: describeAppError(error),
+            onRetry: () => ref.invalidate(extensionReposProvider),
+          ),
+          data: (List<ExtensionRepoRecord> items) {
+            if (items.isEmpty) {
+              return EmptyStateView(
+                icon: Icons.inventory_2_outlined,
+                title: 'Repositories appear here',
+                subtitle: 'Add a raw JSON repository URL to browse downloadable extensions',
+                actionLabel: 'Add repository',
+                onAction: _showAddDialog,
+              );
+            }
+            return RefreshIndicator(
+              onRefresh: _refreshAll,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  SuhamaSpacing.lg,
+                  SuhamaSpacing.md,
+                  SuhamaSpacing.lg,
+                  SuhamaSpacing.xxxl,
                 ),
-              ],
-            ),
-          );
-        },
+                children: [
+                  SettingsGroup(
+                    children: [
+                      for (int i = 0; i < items.length; i++) ...[
+                        if (i > 0) const Divider(indent: 70, endIndent: 16),
+                        _RepoRow(
+                          repo: items[i],
+                          refreshing:
+                              _refreshingAll ||
+                              _refreshingUrls.contains(items[i].url),
+                          onRefresh: () => _refreshOne(items[i]),
+                          onRemove: () => _confirmRemove(items[i]),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

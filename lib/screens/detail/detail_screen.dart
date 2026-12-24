@@ -24,6 +24,7 @@ import '../../tracker/yamtrack_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/suhama_adaptive.dart';
 import '../../theme/suhama_tokens.dart';
 import 'detail_details_tab.dart';
 import 'detail_media_tab.dart';
@@ -52,6 +53,8 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
   late final TabController _tabController;
   final DetailDetailsTabState _detailsTabState = DetailDetailsTabState();
   final DetailMediaTabState _mediaTabState = DetailMediaTabState();
+  final ScrollController _wideDetailsController = ScrollController();
+  final ScrollController _wideMediaController = ScrollController();
 
   @override
   void initState() {
@@ -70,6 +73,8 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _wideDetailsController.dispose();
+    _wideMediaController.dispose();
     _mediaTabState.dispose();
     super.dispose();
   }
@@ -166,6 +171,20 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
         ? Icons.fact_check_rounded
         : Icons.fact_check_outlined;
     final int actionCount = 1 + (browserUrl != null ? 1 : 0);
+
+    if (suhamaIsWide(context)) {
+      return _buildWide(
+        context: context,
+        summary: summary,
+        detail: detail,
+        detailAsync: detailAsync,
+        browserUrl: browserUrl,
+        entryTooltip: entryTooltip,
+        entryIcon: entryIcon,
+        savedEntry: savedEntry,
+        onRetry: () => ref.invalidate(mediaDetailProvider(record)),
+      );
+    }
 
     return Scaffold(
       body: NestedScrollView(
@@ -359,6 +378,174 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  void _scrollToMedia() {
+    if (!_wideMediaController.hasClients) {
+      return;
+    }
+    _wideMediaController.animateTo(
+      0,
+      duration: SuhamaMotion.medium,
+      curve: SuhamaMotion.enter,
+    );
+  }
+
+  Widget _overlayIconButton({
+    required ColorScheme scheme,
+    required String tooltip,
+    required Widget icon,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.surface.withValues(alpha: 0.72),
+        foregroundColor: scheme.onSurface,
+      ),
+      icon: icon,
+      onPressed: onPressed,
+    );
+  }
+
+  Widget _buildWide({
+    required BuildContext context,
+    required MediaSummary summary,
+    required MediaDetail? detail,
+    required AsyncValue<MediaDetail> detailAsync,
+    required String? browserUrl,
+    required String entryTooltip,
+    required IconData entryIcon,
+    required LibraryEntry? savedEntry,
+    required VoidCallback onRetry,
+  }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final double headerHeight = (MediaQuery.sizeOf(context).height * 0.36)
+        .clamp(
+          SuhamaSizes.detailWideHeaderMinHeight,
+          SuhamaSizes.detailWideHeaderHeight,
+        );
+    final Widget header = SizedBox(
+      height: headerHeight,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _HeroBannerHeader(summary: summary, detail: detail),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                child: Row(
+                  children: [
+                    _overlayIconButton(
+                      scheme: scheme,
+                      tooltip: 'Back',
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    const Spacer(),
+                    if (browserUrl != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _overlayIconButton(
+                          scheme: scheme,
+                          tooltip: 'Open in browser',
+                          icon: const Icon(Icons.open_in_new_rounded, size: 20),
+                          onPressed: () => _openUrl(context, browserUrl),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: _overlayIconButton(
+                        scheme: scheme,
+                        tooltip: entryTooltip,
+                        icon: Icon(entryIcon, size: 20),
+                        onPressed: () => _openEntrySheet(
+                          context,
+                          summary,
+                          detail,
+                          savedEntry,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          SuhamaAdaptiveContent(
+            maxWidth: SuhamaSizes.detailActionMaxWidth,
+            expand: false,
+            child: _ActionButtonsRow(
+              summary: summary,
+              trailerUrl: detail?.trailerUrl,
+              onPrimaryTap: _scrollToMedia,
+              onTrailerTap: detail?.trailerUrl != null
+                  ? () => _openUrl(context, detail!.trailerUrl!)
+                  : null,
+            ),
+          ),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+          Expanded(
+            child: detailAsync.when(
+              loading: () => const LoadingStateView(message: 'Loading details'),
+              error: (Object error, StackTrace stackTrace) => ErrorStateView(
+                title: 'Could not load details',
+                message: describeAppError(error),
+                onRetry: onRetry,
+              ),
+              data: (MediaDetail loaded) => Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _DetailWidePane(
+                      title: 'Details',
+                      child: DetailDetailsTab(
+                        detail: loaded,
+                        state: _detailsTabState,
+                        controller: _wideDetailsController,
+                      ),
+                    ),
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: scheme.outlineVariant.withValues(alpha: 0.4),
+                  ),
+                  Expanded(
+                    child: _DetailWidePane(
+                      title: summary.domain.actionLabel,
+                      child: DetailMediaTab(
+                        detail: loaded,
+                        state: _mediaTabState,
+                        controller: _wideMediaController,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1027,6 +1214,44 @@ class _ActionButtonsRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DetailWidePane extends StatelessWidget {
+  const _DetailWidePane({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SuhamaSpacing.lg,
+            SuhamaSpacing.md,
+            SuhamaSpacing.lg,
+            SuhamaSpacing.sm,
+          ),
+          child: Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: scheme.outlineVariant.withValues(alpha: 0.3),
+        ),
+        Expanded(child: child),
+      ],
     );
   }
 }

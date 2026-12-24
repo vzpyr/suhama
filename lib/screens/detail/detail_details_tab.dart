@@ -19,10 +19,16 @@ class DetailDetailsTabState {
 }
 
 class DetailDetailsTab extends StatefulWidget {
-  const DetailDetailsTab({super.key, required this.detail, this.state});
+  const DetailDetailsTab({
+    super.key,
+    required this.detail,
+    this.state,
+    this.controller,
+  });
 
   final MediaDetail detail;
   final DetailDetailsTabState? state;
+  final ScrollController? controller;
 
   @override
   State<DetailDetailsTab> createState() => _DetailDetailsTabState();
@@ -75,6 +81,7 @@ class _DetailDetailsTabState extends State<DetailDetailsTab> {
 
     return SuhamaReveal(
       child: ListView(
+        controller: widget.controller,
         key: PageStorageKey<String>('detail_details_${detail.summary.heroTag}'),
         padding: const EdgeInsets.fromLTRB(0, 16, 0, 40),
         children: [

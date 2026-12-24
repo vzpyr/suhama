@@ -33,11 +33,13 @@ class TrackersScreen extends ConsumerStatefulWidget {
     this.oauthLauncher,
     this.simklLauncher,
     this.hardcoverLauncher,
+    this.embedded = false,
   });
 
   final AniListOAuthLauncher? oauthLauncher;
   final SimklOAuthLauncher? simklLauncher;
   final HardcoverApiKeyLauncher? hardcoverLauncher;
+  final bool embedded;
 
   @override
   ConsumerState<TrackersScreen> createState() => _TrackersScreenState();
@@ -190,9 +192,10 @@ class _TrackersScreenState extends ConsumerState<TrackersScreen> {
     final bool showPrimaryTracker = primaryOptions.length > 1;
 
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Trackers')),
-      body: ListView(
+    return SettingsPage(
+      title: 'Trackers',
+      embedded: widget.embedded,
+      child: ListView(
         padding: const EdgeInsets.fromLTRB(
           SuhamaSpacing.lg,
           SuhamaSpacing.sm,

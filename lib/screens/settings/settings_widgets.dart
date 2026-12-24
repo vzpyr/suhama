@@ -1,6 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/suhama_tokens.dart';
+import '../../widgets/suhama_adaptive.dart';
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({
+    super.key,
+    required this.title,
+    required this.child,
+    this.embedded = false,
+  });
+
+  final String title;
+  final Widget child;
+  final bool embedded;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget content = SuhamaAdaptiveContent(
+      maxWidth: SuhamaSizes.settingsContentMaxWidth,
+      child: child,
+    );
+    if (embedded) {
+      return content;
+    }
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: content,
+    );
+  }
+}
 
 class SettingsSectionHeader extends StatelessWidget {
   const SettingsSectionHeader({super.key, required this.title});
@@ -55,6 +84,7 @@ class SettingsRow extends StatelessWidget {
     this.badgeForeground,
     this.trailing,
     this.onTap,
+    this.selected = false,
   }) : assert(icon != null || iconWidget != null);
 
   final IconData? icon;
@@ -65,12 +95,19 @@ class SettingsRow extends StatelessWidget {
   final Color? badgeForeground;
   final Widget? trailing;
   final VoidCallback? onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
+    final Color foreground = selected
+        ? scheme.onSecondaryContainer
+        : scheme.onSurface;
+    final Color muted = selected
+        ? scheme.onSecondaryContainer.withValues(alpha: 0.8)
+        : scheme.onSurfaceVariant;
     final Widget content = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: SuhamaSpacing.lg,
@@ -89,14 +126,15 @@ class SettingsRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: text.titleMedium),
+                Text(
+                  title,
+                  style: text.titleMedium?.copyWith(color: foreground),
+                ),
                 if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: text.bodySmall?.copyWith(color: muted),
                   ),
                 ],
               ],
@@ -105,10 +143,7 @@ class SettingsRow extends StatelessWidget {
           if (trailing != null) ...[
             const SizedBox(width: SuhamaSpacing.md),
             IconTheme(
-              data: IconThemeData(
-                color: scheme.onSurfaceVariant,
-                size: SuhamaSizes.icon,
-              ),
+              data: IconThemeData(color: muted, size: SuhamaSizes.icon),
               child: trailing!,
             ),
           ],
@@ -116,9 +151,14 @@ class SettingsRow extends StatelessWidget {
       ),
     );
     if (onTap == null) {
-      return content;
+      return selected
+          ? Material(color: scheme.secondaryContainer, child: content)
+          : content;
     }
-    return InkWell(onTap: onTap, child: content);
+    return Material(
+      color: selected ? scheme.secondaryContainer : Colors.transparent,
+      child: InkWell(onTap: onTap, child: content),
+    );
   }
 }
 

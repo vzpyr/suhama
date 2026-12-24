@@ -10,6 +10,8 @@ import 'package:suhama/core/models.dart';
 import 'package:suhama/library/library_models.dart';
 import 'package:suhama/library/library_providers.dart';
 import 'package:suhama/library/library_storage.dart';
+import 'package:suhama/screens/detail/detail_details_tab.dart';
+import 'package:suhama/screens/detail/detail_media_tab.dart';
 import 'package:suhama/screens/detail/detail_screen.dart';
 import 'package:suhama/screens/library/library_screen.dart';
 
@@ -360,6 +362,58 @@ void main() {
       expect(find.text('Removed from library'), findsOneWidget);
       expect(find.byTooltip('Add to library'), findsOneWidget);
       expect(await storage.load(), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'detail screen shows details and media panes side by side on wide screens',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final _MemoryLibraryStorage storage = _MemoryLibraryStorage();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            libraryStorageProvider.overrideWith((ref) async => storage),
+            mediaDetailProvider.overrideWith(
+              (ref, args) async => MediaDetail(
+                summary: _summary,
+                description: List<String>.filled(
+                  24,
+                  'A long synopsis sentence about a quiet harbor and distant islands.',
+                ).join(' '),
+                genres: const ['Action', 'Adventure'],
+                stats: const [MediaStat(label: 'Episodes', value: '12')],
+              ),
+            ),
+          ],
+          child: _app(const DetailScreen(summary: _summary)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DetailDetailsTab), findsOneWidget);
+      expect(find.byType(DetailMediaTab), findsOneWidget);
+      expect(find.byType(TabBar), findsNothing);
+      expect(find.text('Details'), findsOneWidget);
+      expect(find.text('Watch'), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      await tester.drag(find.byType(DetailDetailsTab), const Offset(0, -240));
+      await tester.pumpAndSettle();
+
+      final ScrollableState mediaScrollable = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(DetailMediaTab),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(mediaScrollable.position.pixels, 0);
+      expect(tester.takeException(), isNull);
     },
   );
 

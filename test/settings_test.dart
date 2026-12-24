@@ -10,16 +10,26 @@ import 'package:suhama/catalogs/catalog_registry.dart';
 import 'package:suhama/core/catalog_provider.dart';
 import 'package:suhama/core/config.dart';
 import 'package:suhama/screens/settings/about_screen.dart';
+import 'package:suhama/screens/settings/color_and_theme_screen.dart';
+import 'package:suhama/screens/settings/network_screen.dart';
 import 'package:suhama/screens/settings/settings_screen.dart';
 import 'package:suhama/theme/app_theme.dart';
 import 'package:suhama/theme/custom_font.dart';
 import 'package:suhama/theme/suhama_tokens.dart';
 import 'package:suhama/widgets/suhama_logo.dart';
 
+void _setCompactSize(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
   testWidgets('settings opens about screen and logo spins on tap', (
     WidgetTester tester,
   ) async {
+    _setCompactSize(tester);
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       ProviderScope(
@@ -81,6 +91,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(rotation.turns.value, 2);
   });
+
+  testWidgets(
+    'settings keeps destinations in a master-detail layout on wide screens',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.build(
+              ColorScheme.fromSeed(seedColor: SuhamaPaletteSwatch.purple.color),
+            ),
+            home: const SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ColorAndThemeScreen), findsOneWidget);
+      expect(find.byType(NetworkScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('DNS and user agent'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NetworkScreen), findsOneWidget);
+      expect(find.byType(ColorAndThemeScreen), findsNothing);
+      expect(find.text('DNS and user agent'), findsNWidgets(2));
+
+      await tester.tap(find.text('Color and theme'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ColorAndThemeScreen), findsOneWidget);
+      expect(find.byType(NetworkScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('about screen stays scrollable in a compact viewport', (
     WidgetTester tester,

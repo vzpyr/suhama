@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/enums.dart';
 import '../../theme/suhama_tokens.dart';
+import '../../widgets/suhama_adaptive.dart';
 import '../browse/browse_screen.dart';
 import '../history/history_screen.dart';
 import '../library/library_screen.dart';
@@ -92,33 +93,52 @@ class _AppShellState extends State<AppShell> {
       ),
     ];
 
-    return Scaffold(
-      body: PageView(
-        controller: _pageController,
-        physics: const NeverScrollableScrollPhysics(),
-        children: [
-          for (int index = 0; index < MediaDomain.values.length; index++)
-            _KeepAlivePage(
-              active: index == _selectedIndex,
-              child: BrowseScreen(
-                domain: MediaDomain.values[index],
-                active: index == _selectedIndex,
-                onOpenHistory: _openHistory,
-                onOpenExtensions: _openExtensions,
-                onOpenSettings: _openSettings,
-              ),
-            ),
+    final Widget pageView = PageView(
+      controller: _pageController,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        for (int index = 0; index < MediaDomain.values.length; index++)
           _KeepAlivePage(
-            active: _selectedIndex == MediaDomain.values.length,
-            child: LibraryScreen(
+            active: index == _selectedIndex,
+            child: BrowseScreen(
+              domain: MediaDomain.values[index],
+              active: index == _selectedIndex,
               onOpenHistory: _openHistory,
               onOpenExtensions: _openExtensions,
               onOpenSettings: _openSettings,
             ),
           ),
-        ],
-      ),
+        _KeepAlivePage(
+          active: _selectedIndex == MediaDomain.values.length,
+          child: LibraryScreen(
+            onOpenHistory: _openHistory,
+            onOpenExtensions: _openExtensions,
+            onOpenSettings: _openSettings,
+          ),
+        ),
+      ],
+    );
+
+    if (suhamaIsWide(context)) {
+      return Scaffold(
+        body: Row(
+          children: [
+            _AnimatedSideNavRail(
+              key: const ValueKey<String>('side_nav_rail'),
+              selectedIndex: _selectedIndex,
+              destinations: destinations,
+              onSelected: _selectTab,
+            ),
+            Expanded(child: pageView),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: pageView,
       bottomNavigationBar: _AnimatedBottomNavBar(
+        key: const ValueKey<String>('bottom_nav_bar'),
         selectedIndex: _selectedIndex,
         destinations: destinations,
         onSelected: _selectTab,
@@ -161,8 +181,131 @@ class _NavDestinationData {
   final String label;
 }
 
+class _AnimatedSideNavRail extends StatelessWidget {
+  const _AnimatedSideNavRail({
+    super.key,
+    required this.selectedIndex,
+    required this.destinations,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final List<_NavDestinationData> destinations;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme text = theme.textTheme;
+    final int safeIndex = selectedIndex.clamp(0, destinations.length - 1);
+    const double itemHeight = SuhamaSizes.railItemHeight;
+    const double pillWidth = SuhamaSizes.railPillWidth;
+    const double pillHeight = SuhamaSizes.railPillHeight;
+    final double pillTop =
+        safeIndex * itemHeight + (itemHeight - pillHeight) / 2;
+    final double pillLeft = (SuhamaSizes.railWidth - pillWidth) / 2;
+
+    return Material(
+      color: scheme.surfaceContainer,
+      child: SafeArea(
+        right: false,
+        child: SizedBox(
+          width: SuhamaSizes.railWidth,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: SuhamaSpacing.lg),
+            child: SizedBox(
+              height: itemHeight * destinations.length,
+              child: Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: SuhamaMotion.nav,
+                    curve: SuhamaMotion.enter,
+                    top: pillTop,
+                    left: pillLeft,
+                    width: pillWidth,
+                    height: pillHeight,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.secondaryContainer,
+                        borderRadius: SuhamaRadii.xl,
+                      ),
+                    ),
+                  ),
+                  Column(
+                    children: [
+                      for (int i = 0; i < destinations.length; i++)
+                        SizedBox(
+                          height: itemHeight,
+                          child: Semantics(
+                            button: true,
+                            selected: i == safeIndex,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                borderRadius: SuhamaRadii.xl,
+                                onTap: () => onSelected(i),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      width: pillWidth,
+                                      height: pillHeight,
+                                      child: AnimatedSwitcher(
+                                        duration: SuhamaMotion.label,
+                                        switchInCurve: SuhamaMotion.enter,
+                                        switchOutCurve: SuhamaMotion.exit,
+                                        child: Icon(
+                                          i == safeIndex
+                                              ? destinations[i].selectedIcon
+                                              : destinations[i].icon,
+                                          key: ValueKey<bool>(i == safeIndex),
+                                          size: SuhamaSizes.navIcon,
+                                          color: i == safeIndex
+                                              ? scheme.onSecondaryContainer
+                                              : scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: SuhamaSpacing.xs),
+                                    AnimatedDefaultTextStyle(
+                                      duration: SuhamaMotion.label,
+                                      curve: SuhamaMotion.enter,
+                                      style: text.labelMedium!.copyWith(
+                                        fontWeight: i == safeIndex
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: i == safeIndex
+                                            ? scheme.onSurface
+                                            : scheme.onSurfaceVariant,
+                                      ),
+                                      child: Text(
+                                        destinations[i].label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AnimatedBottomNavBar extends StatelessWidget {
   const _AnimatedBottomNavBar({
+    super.key,
     required this.selectedIndex,
     required this.destinations,
     required this.onSelected,

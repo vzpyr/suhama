@@ -27,10 +27,86 @@ import '../../widgets/media_card.dart';
 import '../../widgets/media_carousel.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/suhama_adaptive.dart';
 import '../../widgets/suhama_tab_header.dart';
 import '../../theme/suhama_tokens.dart';
 import '../detail/detail_screen.dart';
 import '../settings/trackers_screen.dart';
+
+class _PosterGridMetrics {
+  const _PosterGridMetrics({
+    required this.crossAxisCount,
+    required this.cardWidth,
+    required this.childAspectRatio,
+  });
+
+  static const double aspectRatio = 0.68;
+
+  final int crossAxisCount;
+  final double cardWidth;
+  final double childAspectRatio;
+}
+
+_PosterGridMetrics _posterGridMetrics(
+  BuildContext context,
+  double availableWidth,
+) {
+  const double horizontalPadding = 16;
+  const double crossAxisSpacing = 12;
+  final int count = availableWidth >= 1200
+      ? 6
+      : availableWidth >= 900
+      ? 5
+      : availableWidth >= 640
+      ? 4
+      : 3;
+  final double contentWidth =
+      availableWidth -
+      (horizontalPadding * 2) -
+      ((count - 1) * crossAxisSpacing);
+  final double cardWidth = contentWidth / count;
+  final double posterHeight = cardWidth / _PosterGridMetrics.aspectRatio;
+  final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
+  final double itemHeight = posterHeight + textHeight;
+  return _PosterGridMetrics(
+    crossAxisCount: count,
+    cardWidth: cardWidth,
+    childAspectRatio: cardWidth / itemHeight,
+  );
+}
+
+Widget _buildPosterGrid({
+  required int itemCount,
+  required Widget Function(
+    BuildContext context,
+    int index,
+    _PosterGridMetrics metrics,
+  )
+  itemBuilder,
+}) {
+  return LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints constraints) {
+      final _PosterGridMetrics metrics = _posterGridMetrics(
+        context,
+        constraints.maxWidth,
+      );
+      return GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: metrics.crossAxisCount,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 16,
+          childAspectRatio: metrics.childAspectRatio,
+        ),
+        itemCount: itemCount,
+        itemBuilder: (BuildContext context, int index) =>
+            itemBuilder(context, index, metrics),
+      );
+    },
+  );
+}
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({
@@ -283,293 +359,296 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         ? ref.watch(yamtrackCollectionProvider(_domain))
         : null;
 
-    return RefreshIndicator(
-      color: scheme.primary,
-      backgroundColor: scheme.surfaceContainerHigh,
-      edgeOffset: topInset,
-      displacement: 32,
-      onRefresh: _refresh,
-      child: CustomScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        slivers: [
-          SuhamaTabHeader(
-            onOpenHistory: widget.onOpenHistory,
-            onOpenExtensions: widget.onOpenExtensions,
-            onOpenSettings: widget.onOpenSettings,
+    return SuhamaAdaptiveContent(
+      child: RefreshIndicator(
+        color: scheme.primary,
+        backgroundColor: scheme.surfaceContainerHigh,
+        edgeOffset: topInset,
+        displacement: 32,
+        onRefresh: _refresh,
+        child: CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                4,
-                16,
-                availableSources.length > 1 ? 8 : 12,
-              ),
-              child: Container(
-                height: 46,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: SuhamaRadii.pill,
+          slivers: [
+            SuhamaTabHeader(
+              onOpenHistory: widget.onOpenHistory,
+              onOpenExtensions: widget.onOpenExtensions,
+              onOpenSettings: widget.onOpenSettings,
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  4,
+                  16,
+                  availableSources.length > 1 ? 8 : 12,
                 ),
-                child: TabBar(
-                  controller: _tabController,
-                  indicator: BoxDecoration(
-                    color: scheme.secondaryContainer,
+                child: Container(
+                  height: 46,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
                     borderRadius: SuhamaRadii.pill,
                   ),
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  dividerColor: Colors.transparent,
-                  labelColor: scheme.onSecondaryContainer,
-                  unselectedLabelColor: scheme.onSurfaceVariant,
-                  tabs: [
-                    for (final MediaDomain domain in MediaDomain.values)
-                      Tab(text: domain.label),
-                  ],
-                  onTap: (int index) {
-                    final MediaDomain next = MediaDomain.values[index];
-                    if (next == _domain) {
-                      return;
-                    }
-                    HapticFeedback.selectionClick();
-                    _domainChosen = true;
-                    final bool nextSimklDomain = next == MediaDomain.tv;
-                    final LibrarySource nextSource = _effectiveSource(
-                      domain: next,
-                      nativeConnected: nextSimklDomain
-                          ? simklAuth.isLoggedIn
-                          : anilistAuth.isLoggedIn,
-                      hardcoverConnected:
-                          next == MediaDomain.books && hardcoverAuth.isLoggedIn,
-                      yamtrackConnected: yamtrackAuth.isLoggedIn,
-                    );
-                    final String? nextStatusKey = mapLibraryStatusFilterKey(
-                      key: _statusFilterKey,
-                      fromSource: activeSource,
-                      fromDomain: _domain,
-                      toSource: nextSource,
-                      toDomain: next,
-                    );
-                    setState(() {
-                      _slideDirection = index > _domain.index ? 1 : -1;
-                      _domain = next;
-                      _statusFilterKey = nextStatusKey;
-                    });
-                    _saveStringPref(_domainPrefKey, next.name);
-                    _saveStringPref(_statusFilterPrefKey, nextStatusKey);
-                  },
-                ),
-              ),
-            ),
-          ),
-          if (availableSources.length > 1)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  SuhamaSpacing.lg,
-                  0,
-                  SuhamaSpacing.lg,
-                  SuhamaSpacing.md,
-                ),
-                child: _SourceSwitcher(
-                  domain: _domain,
-                  sources: availableSources,
-                  selected: activeSource,
-                  onChanged: (LibrarySource next) {
-                    if (next == activeSource) {
-                      return;
-                    }
-                    HapticFeedback.selectionClick();
-                    _sourceChosen = true;
-                    final int prevIndex = availableSources.indexOf(
-                      activeSource,
-                    );
-                    final int nextIndex = availableSources.indexOf(next);
-                    final String? nextStatusKey = mapLibraryStatusFilterKey(
-                      key: _statusFilterKey,
-                      fromSource: activeSource,
-                      fromDomain: _domain,
-                      toSource: next,
-                      toDomain: _domain,
-                    );
-                    setState(() {
-                      _slideDirection = nextIndex >= prevIndex ? 1 : -1;
-                      _source = next;
-                      _statusFilterKey = nextStatusKey;
-                    });
-                    _saveStringPref(_sourcePrefKey, next.name);
-                    _saveStringPref(_statusFilterPrefKey, nextStatusKey);
-                  },
-                ),
-              ),
-            ),
-          if (showControls) ...[
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 48,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
+                  child: TabBar(
+                    controller: _tabController,
+                    indicator: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: SuhamaRadii.pill,
+                    ),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    dividerColor: Colors.transparent,
+                    labelColor: scheme.onSecondaryContainer,
+                    unselectedLabelColor: scheme.onSurfaceVariant,
+                    tabs: [
+                      for (final MediaDomain domain in MediaDomain.values)
+                        Tab(text: domain.label),
+                    ],
+                    onTap: (int index) {
+                      final MediaDomain next = MediaDomain.values[index];
+                      if (next == _domain) {
+                        return;
+                      }
+                      HapticFeedback.selectionClick();
+                      _domainChosen = true;
+                      final bool nextSimklDomain = next == MediaDomain.tv;
+                      final LibrarySource nextSource = _effectiveSource(
+                        domain: next,
+                        nativeConnected: nextSimklDomain
+                            ? simklAuth.isLoggedIn
+                            : anilistAuth.isLoggedIn,
+                        hardcoverConnected:
+                            next == MediaDomain.books &&
+                            hardcoverAuth.isLoggedIn,
+                        yamtrackConnected: yamtrackAuth.isLoggedIn,
+                      );
+                      final String? nextStatusKey = mapLibraryStatusFilterKey(
+                        key: _statusFilterKey,
+                        fromSource: activeSource,
+                        fromDomain: _domain,
+                        toSource: nextSource,
+                        toDomain: next,
+                      );
+                      setState(() {
+                        _slideDirection = index > _domain.index ? 1 : -1;
+                        _domain = next;
+                        _statusFilterKey = nextStatusKey;
+                      });
+                      _saveStringPref(_domainPrefKey, next.name);
+                      _saveStringPref(_statusFilterPrefKey, nextStatusKey);
+                    },
                   ),
-                  itemCount: statusOptions.length + 1,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (BuildContext context, int index) {
-                    final LibraryStatusOption? option = index == 0
-                        ? null
-                        : statusOptions[index - 1];
-                    final String? key = option?.key;
-                    final bool selected = key == activeStatusKey;
-                    final String label = option?.label ?? 'All';
-                    return ChoiceChip(
-                      label: Text(label),
-                      selected: selected,
-                      showCheckmark: false,
-                      chipAnimationStyle: SuhamaMotion.instant,
-                      onSelected: (_) {
-                        if (key == _statusFilterKey) {
-                          return;
-                        }
-                        HapticFeedback.selectionClick();
-                        _statusFilterChosen = true;
-                        setState(() => _statusFilterKey = key);
-                        _saveStringPref(_statusFilterPrefKey, key);
-                      },
-                    );
-                  },
                 ),
               ),
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: PopupMenuButton<LibrarySort>(
-                        initialValue: _sort,
-                        tooltip: '',
-                        onSelected: (LibrarySort sort) {
+            if (availableSources.length > 1)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    SuhamaSpacing.lg,
+                    0,
+                    SuhamaSpacing.lg,
+                    SuhamaSpacing.md,
+                  ),
+                  child: _SourceSwitcher(
+                    domain: _domain,
+                    sources: availableSources,
+                    selected: activeSource,
+                    onChanged: (LibrarySource next) {
+                      if (next == activeSource) {
+                        return;
+                      }
+                      HapticFeedback.selectionClick();
+                      _sourceChosen = true;
+                      final int prevIndex = availableSources.indexOf(
+                        activeSource,
+                      );
+                      final int nextIndex = availableSources.indexOf(next);
+                      final String? nextStatusKey = mapLibraryStatusFilterKey(
+                        key: _statusFilterKey,
+                        fromSource: activeSource,
+                        fromDomain: _domain,
+                        toSource: next,
+                        toDomain: _domain,
+                      );
+                      setState(() {
+                        _slideDirection = nextIndex >= prevIndex ? 1 : -1;
+                        _source = next;
+                        _statusFilterKey = nextStatusKey;
+                      });
+                      _saveStringPref(_sourcePrefKey, next.name);
+                      _saveStringPref(_statusFilterPrefKey, nextStatusKey);
+                    },
+                  ),
+                ),
+              ),
+            if (showControls) ...[
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 48,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    itemCount: statusOptions.length + 1,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (BuildContext context, int index) {
+                      final LibraryStatusOption? option = index == 0
+                          ? null
+                          : statusOptions[index - 1];
+                      final String? key = option?.key;
+                      final bool selected = key == activeStatusKey;
+                      final String label = option?.label ?? 'All';
+                      return ChoiceChip(
+                        label: Text(label),
+                        selected: selected,
+                        showCheckmark: false,
+                        chipAnimationStyle: SuhamaMotion.instant,
+                        onSelected: (_) {
+                          if (key == _statusFilterKey) {
+                            return;
+                          }
                           HapticFeedback.selectionClick();
-                          _sortChosen = true;
-                          setState(() => _sort = sort);
-                          _saveStringPref(_sortPrefKey, sort.name);
+                          _statusFilterChosen = true;
+                          setState(() => _statusFilterKey = key);
+                          _saveStringPref(_statusFilterPrefKey, key);
                         },
-                        itemBuilder: (BuildContext context) => [
-                          for (final LibrarySort sort in LibrarySort.values)
-                            PopupMenuItem<LibrarySort>(
-                              value: sort,
-                              child: Text(sort.label),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: PopupMenuButton<LibrarySort>(
+                          initialValue: _sort,
+                          tooltip: '',
+                          onSelected: (LibrarySort sort) {
+                            HapticFeedback.selectionClick();
+                            _sortChosen = true;
+                            setState(() => _sort = sort);
+                            _saveStringPref(_sortPrefKey, sort.name);
+                          },
+                          itemBuilder: (BuildContext context) => [
+                            for (final LibrarySort sort in LibrarySort.values)
+                              PopupMenuItem<LibrarySort>(
+                                value: sort,
+                                child: Text(sort.label),
+                              ),
+                          ],
+                          child: Container(
+                            height: SuhamaSizes.controlHeight,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHigh,
+                              borderRadius: SuhamaRadii.md,
                             ),
-                        ],
-                        child: Container(
-                          height: SuhamaSizes.controlHeight,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHigh,
-                            borderRadius: SuhamaRadii.md,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.sort_rounded,
-                                size: 18,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _sort.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelLarge,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.sort_rounded,
+                                  size: 18,
+                                  color: scheme.onSurfaceVariant,
                                 ),
-                              ),
-                              Icon(
-                                Icons.expand_more_rounded,
-                                size: 18,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _sort.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelLarge,
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.expand_more_rounded,
+                                  size: 18,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    _ViewModeSwitcher(
-                      selected: _viewMode,
-                      onChanged: (LibraryViewMode mode) {
-                        HapticFeedback.selectionClick();
-                        _viewModeChosen = true;
-                        setState(() => _viewMode = mode);
-                        _saveStringPref(_viewModePrefKey, mode.name);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          SliverToBoxAdapter(
-            child: AnimatedSwitcher(
-              duration: SuhamaMotion.slide,
-              switchInCurve: SuhamaMotion.enter,
-              switchOutCurve: SuhamaMotion.exit,
-              layoutBuilder:
-                  (Widget? currentChild, List<Widget> previousChildren) =>
-                      Stack(
-                        alignment: Alignment.topCenter,
-                        children: [...previousChildren, ?currentChild],
+                      const SizedBox(width: 10),
+                      _ViewModeSwitcher(
+                        selected: _viewMode,
+                        onChanged: (LibraryViewMode mode) {
+                          HapticFeedback.selectionClick();
+                          _viewModeChosen = true;
+                          setState(() => _viewMode = mode);
+                          _saveStringPref(_viewModePrefKey, mode.name);
+                        },
                       ),
-              transitionBuilder: (Widget child, Animation<double> animation) {
-                final Animation<Offset> slide = Tween<Offset>(
-                  begin: Offset(0.14 * _slideDirection, 0),
-                  end: Offset.zero,
-                ).animate(animation);
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(position: slide, child: child),
-                );
-              },
-              child: KeyedSubtree(
-                key: ValueKey<String>(
-                  '${activeSource.name}|${_domain.name}|${activeStatusKey ?? 'all'}|${_sort.name}|${_viewMode.name}',
+                    ],
+                  ),
                 ),
-                child: isRemote
-                    ? (isYamtrackRemote
-                          ? _buildYamtrackRemoteContent(
-                              context,
-                              yamtrackAuthAsync,
-                              yamtrackRemoteAsync,
-                            )
-                          : isHardcoverRemote
-                          ? _buildHardcoverRemoteContent(
-                              context,
-                              hardcoverAuthAsync,
-                              hardcoverRemoteAsync,
-                            )
-                          : isSimklRemote
-                          ? _buildSimklRemoteContent(
-                              context,
-                              simklAuthAsync,
-                              simklRemoteAsync,
-                            )
-                          : _buildRemoteContent(
-                              context,
-                              anilistAuthAsync,
-                              anilistRemoteAsync,
-                            ))
-                    : _buildContent(context, libraryAsync),
+              ),
+            ],
+            SliverToBoxAdapter(
+              child: AnimatedSwitcher(
+                duration: SuhamaMotion.slide,
+                switchInCurve: SuhamaMotion.enter,
+                switchOutCurve: SuhamaMotion.exit,
+                layoutBuilder:
+                    (Widget? currentChild, List<Widget> previousChildren) =>
+                        Stack(
+                          alignment: Alignment.topCenter,
+                          children: [...previousChildren, ?currentChild],
+                        ),
+                transitionBuilder: (Widget child, Animation<double> animation) {
+                  final Animation<Offset> slide = Tween<Offset>(
+                    begin: Offset(0.14 * _slideDirection, 0),
+                    end: Offset.zero,
+                  ).animate(animation);
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(position: slide, child: child),
+                  );
+                },
+                child: KeyedSubtree(
+                  key: ValueKey<String>(
+                    '${activeSource.name}|${_domain.name}|${activeStatusKey ?? 'all'}|${_sort.name}|${_viewMode.name}',
+                  ),
+                  child: isRemote
+                      ? (isYamtrackRemote
+                            ? _buildYamtrackRemoteContent(
+                                context,
+                                yamtrackAuthAsync,
+                                yamtrackRemoteAsync,
+                              )
+                            : isHardcoverRemote
+                            ? _buildHardcoverRemoteContent(
+                                context,
+                                hardcoverAuthAsync,
+                                hardcoverRemoteAsync,
+                              )
+                            : isSimklRemote
+                            ? _buildSimklRemoteContent(
+                                context,
+                                simklAuthAsync,
+                                simklRemoteAsync,
+                              )
+                            : _buildRemoteContent(
+                                context,
+                                anilistAuthAsync,
+                                anilistRemoteAsync,
+                              ))
+                      : _buildContent(context, libraryAsync),
+                ),
               ),
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 28)),
-        ],
+            const SliverToBoxAdapter(child: SizedBox(height: 28)),
+          ],
+        ),
       ),
     );
   }
@@ -957,54 +1036,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     List<AniListCollectionItem> items,
     AniListScoreFormat scoreFormat,
   ) {
-    final double screenWidth = MediaQuery.sizeOf(context).width;
-    final int crossAxisCount = screenWidth >= 900
-        ? 5
-        : screenWidth >= 640
-        ? 4
-        : 3;
-    const double horizontalPadding = 16;
-    const double crossAxisSpacing = 12;
-    const double mainAxisSpacing = 16;
-    const double aspectRatio = 0.68;
-    final double availableWidth =
-        screenWidth -
-        (horizontalPadding * 2) -
-        ((crossAxisCount - 1) * crossAxisSpacing);
-    final double cardWidth = availableWidth / crossAxisCount;
-    final double posterHeight = cardWidth / aspectRatio;
-    final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
-    final double itemHeight = posterHeight + textHeight;
-    final double childAspectRatio = cardWidth / itemHeight;
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        horizontalPadding,
-        4,
-        horizontalPadding,
-        8,
-      ),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        crossAxisSpacing: crossAxisSpacing,
-        mainAxisSpacing: mainAxisSpacing,
-        childAspectRatio: childAspectRatio,
-      ),
+    return _buildPosterGrid(
       itemCount: items.length,
-      itemBuilder: (BuildContext context, int index) {
-        final AniListCollectionItem item = items[index];
-        return MediaCard(
-          item: item.summary,
-          scoreText: scoreFormat.formatScoreBadge(item.entry.score),
-          badgeText: _aniListProgressLabel(item),
-          width: cardWidth,
-          aspectRatio: aspectRatio,
-          enableHero: false,
-          onTap: () => _openSummary(item.summary),
-        );
-      },
+      itemBuilder:
+          (BuildContext context, int index, _PosterGridMetrics metrics) {
+            final AniListCollectionItem item = items[index];
+            return MediaCard(
+              item: item.summary,
+              scoreText: scoreFormat.formatScoreBadge(item.entry.score),
+              badgeText: _aniListProgressLabel(item),
+              width: metrics.cardWidth,
+              aspectRatio: _PosterGridMetrics.aspectRatio,
+              enableHero: false,
+              onTap: () => _openSummary(item.summary),
+            );
+          },
     );
   }
 
@@ -1164,56 +1210,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     BuildContext context,
     List<SimklCollectionItem> items,
   ) {
-    final double screenWidth = MediaQuery.sizeOf(context).width;
-    final int crossAxisCount = screenWidth >= 900
-        ? 5
-        : screenWidth >= 640
-        ? 4
-        : 3;
-    const double horizontalPadding = 16;
-    const double crossAxisSpacing = 12;
-    const double mainAxisSpacing = 16;
-    const double aspectRatio = 0.68;
-    final double availableWidth =
-        screenWidth -
-        (horizontalPadding * 2) -
-        ((crossAxisCount - 1) * crossAxisSpacing);
-    final double cardWidth = availableWidth / crossAxisCount;
-    final double posterHeight = cardWidth / aspectRatio;
-    final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
-    final double itemHeight = posterHeight + textHeight;
-    final double childAspectRatio = cardWidth / itemHeight;
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        horizontalPadding,
-        4,
-        horizontalPadding,
-        8,
-      ),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        crossAxisSpacing: crossAxisSpacing,
-        mainAxisSpacing: mainAxisSpacing,
-        childAspectRatio: childAspectRatio,
-      ),
+    return _buildPosterGrid(
       itemCount: items.length,
-      itemBuilder: (BuildContext context, int index) {
-        final SimklCollectionItem item = items[index];
-        return MediaCard(
-          item: item.summary,
-          scoreText: AppFormatters.ratingOutOfTen(
-            item.entry.rating?.toDouble(),
-          ),
-          badgeText: _simklProgressLabel(item),
-          width: cardWidth,
-          aspectRatio: aspectRatio,
-          enableHero: false,
-          onTap: () => _openSummary(item.summary),
-        );
-      },
+      itemBuilder:
+          (BuildContext context, int index, _PosterGridMetrics metrics) {
+            final SimklCollectionItem item = items[index];
+            return MediaCard(
+              item: item.summary,
+              scoreText: AppFormatters.ratingOutOfTen(
+                item.entry.rating?.toDouble(),
+              ),
+              badgeText: _simklProgressLabel(item),
+              width: metrics.cardWidth,
+              aspectRatio: _PosterGridMetrics.aspectRatio,
+              enableHero: false,
+              onTap: () => _openSummary(item.summary),
+            );
+          },
     );
   }
 
@@ -1370,54 +1383,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     BuildContext context,
     List<HardcoverCollectionItem> items,
   ) {
-    final double screenWidth = MediaQuery.sizeOf(context).width;
-    final int crossAxisCount = screenWidth >= 900
-        ? 5
-        : screenWidth >= 640
-        ? 4
-        : 3;
-    const double horizontalPadding = 16;
-    const double crossAxisSpacing = 12;
-    const double mainAxisSpacing = 16;
-    const double aspectRatio = 0.68;
-    final double availableWidth =
-        screenWidth -
-        (horizontalPadding * 2) -
-        ((crossAxisCount - 1) * crossAxisSpacing);
-    final double cardWidth = availableWidth / crossAxisCount;
-    final double posterHeight = cardWidth / aspectRatio;
-    final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
-    final double itemHeight = posterHeight + textHeight;
-    final double childAspectRatio = cardWidth / itemHeight;
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        horizontalPadding,
-        4,
-        horizontalPadding,
-        8,
-      ),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        crossAxisSpacing: crossAxisSpacing,
-        mainAxisSpacing: mainAxisSpacing,
-        childAspectRatio: childAspectRatio,
-      ),
+    return _buildPosterGrid(
       itemCount: items.length,
-      itemBuilder: (BuildContext context, int index) {
-        final HardcoverCollectionItem item = items[index];
-        return MediaCard(
-          item: item.summary,
-          scoreText: AppFormatters.ratingOutOfTen((item.entry.rating ?? 0) * 2),
-          badgeText: _hardcoverProgressLabel(item),
-          width: cardWidth,
-          aspectRatio: aspectRatio,
-          enableHero: false,
-          onTap: () => _openSummary(item.summary),
-        );
-      },
+      itemBuilder:
+          (BuildContext context, int index, _PosterGridMetrics metrics) {
+            final HardcoverCollectionItem item = items[index];
+            return MediaCard(
+              item: item.summary,
+              scoreText: AppFormatters.ratingOutOfTen(
+                (item.entry.rating ?? 0) * 2,
+              ),
+              badgeText: _hardcoverProgressLabel(item),
+              width: metrics.cardWidth,
+              aspectRatio: _PosterGridMetrics.aspectRatio,
+              enableHero: false,
+              onTap: () => _openSummary(item.summary),
+            );
+          },
     );
   }
 
@@ -1566,54 +1548,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     BuildContext context,
     List<YamtrackMediaEntry> items,
   ) {
-    final double screenWidth = MediaQuery.sizeOf(context).width;
-    final int crossAxisCount = screenWidth >= 900
-        ? 5
-        : screenWidth >= 640
-        ? 4
-        : 3;
-    const double horizontalPadding = 16;
-    const double crossAxisSpacing = 12;
-    const double mainAxisSpacing = 16;
-    const double aspectRatio = 0.68;
-    final double availableWidth =
-        screenWidth -
-        (horizontalPadding * 2) -
-        ((crossAxisCount - 1) * crossAxisSpacing);
-    final double cardWidth = availableWidth / crossAxisCount;
-    final double posterHeight = cardWidth / aspectRatio;
-    final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
-    final double itemHeight = posterHeight + textHeight;
-    final double childAspectRatio = cardWidth / itemHeight;
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        horizontalPadding,
-        4,
-        horizontalPadding,
-        8,
-      ),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        crossAxisSpacing: crossAxisSpacing,
-        mainAxisSpacing: mainAxisSpacing,
-        childAspectRatio: childAspectRatio,
-      ),
+    return _buildPosterGrid(
       itemCount: items.length,
-      itemBuilder: (BuildContext context, int index) {
-        final YamtrackMediaEntry item = items[index];
-        return MediaCard(
-          item: item.toMediaSummary(),
-          scoreText: AppFormatters.ratingOutOfTen(item.score),
-          badgeText: _yamtrackProgressLabel(item),
-          width: cardWidth,
-          aspectRatio: aspectRatio,
-          enableHero: false,
-          onTap: () => _openYamtrackItem(item),
-        );
-      },
+      itemBuilder:
+          (BuildContext context, int index, _PosterGridMetrics metrics) {
+            final YamtrackMediaEntry item = items[index];
+            return MediaCard(
+              item: item.toMediaSummary(),
+              scoreText: AppFormatters.ratingOutOfTen(item.score),
+              badgeText: _yamtrackProgressLabel(item),
+              width: metrics.cardWidth,
+              aspectRatio: _PosterGridMetrics.aspectRatio,
+              enableHero: false,
+              onTap: () => _openYamtrackItem(item),
+            );
+          },
     );
   }
 
@@ -1684,56 +1633,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   Widget _buildGrid(BuildContext context, List<LibraryEntry> entries) {
-    final double screenWidth = MediaQuery.sizeOf(context).width;
-    final int crossAxisCount = screenWidth >= 900
-        ? 5
-        : screenWidth >= 640
-        ? 4
-        : 3;
-    const double horizontalPadding = 16;
-    const double crossAxisSpacing = 12;
-    const double mainAxisSpacing = 16;
-    const double aspectRatio = 0.68;
-    final double availableWidth =
-        screenWidth -
-        (horizontalPadding * 2) -
-        ((crossAxisCount - 1) * crossAxisSpacing);
-    final double cardWidth = availableWidth / crossAxisCount;
-    final double posterHeight = cardWidth / aspectRatio;
-    final double textHeight = MediaQuery.textScalerOf(context).scale(64) + 18;
-    final double itemHeight = posterHeight + textHeight;
-    final double childAspectRatio = cardWidth / itemHeight;
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        horizontalPadding,
-        4,
-        horizontalPadding,
-        8,
-      ),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        crossAxisSpacing: crossAxisSpacing,
-        mainAxisSpacing: mainAxisSpacing,
-        childAspectRatio: childAspectRatio,
-      ),
+    return _buildPosterGrid(
       itemCount: entries.length,
-      itemBuilder: (BuildContext context, int index) {
-        final LibraryEntry entry = entries[index];
-        return MediaCard(
-          item: entry.toMediaSummary(),
-          scoreText: AppFormatters.ratingOutOfTen(
-            entry.tracking.rating?.toDouble(),
-          ),
-          badgeText: _libraryProgressLabel(entry),
-          width: cardWidth,
-          aspectRatio: aspectRatio,
-          enableHero: false,
-          onTap: () => _openEntry(entry),
-        );
-      },
+      itemBuilder:
+          (BuildContext context, int index, _PosterGridMetrics metrics) {
+            final LibraryEntry entry = entries[index];
+            return MediaCard(
+              item: entry.toMediaSummary(),
+              scoreText: AppFormatters.ratingOutOfTen(
+                entry.tracking.rating?.toDouble(),
+              ),
+              badgeText: _libraryProgressLabel(entry),
+              width: metrics.cardWidth,
+              aspectRatio: _PosterGridMetrics.aspectRatio,
+              enableHero: false,
+              onTap: () => _openEntry(entry),
+            );
+          },
     );
   }
 

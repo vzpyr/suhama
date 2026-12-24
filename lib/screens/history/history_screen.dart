@@ -10,6 +10,7 @@ import '../../history/history_providers.dart';
 import '../../theme/suhama_tokens.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/suhama_adaptive.dart';
 import '../detail/detail_screen.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -109,76 +110,80 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
           const SizedBox(width: SuhamaSpacing.xs),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: SuhamaSpacing.xxxl),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SuhamaSpacing.lg,
-              SuhamaSpacing.xs,
-              SuhamaSpacing.lg,
-              SuhamaSpacing.md,
-            ),
-            child: Container(
-              height: 46,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                borderRadius: SuhamaRadii.pill,
+      body: SuhamaAdaptiveContent(
+        maxWidth: SuhamaSizes.narrowContentMaxWidth,
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: SuhamaSpacing.xxxl),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SuhamaSpacing.lg,
+                SuhamaSpacing.xs,
+                SuhamaSpacing.lg,
+                SuhamaSpacing.md,
               ),
-              child: TabBar(
-                controller: _tabController,
-                indicator: BoxDecoration(
-                  color: scheme.secondaryContainer,
+              child: Container(
+                height: 46,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
                   borderRadius: SuhamaRadii.pill,
                 ),
-                indicatorSize: TabBarIndicatorSize.tab,
-                dividerColor: Colors.transparent,
-                labelColor: scheme.onSecondaryContainer,
-                unselectedLabelColor: scheme.onSurfaceVariant,
-                tabs: [
-                  const Tab(text: 'All'),
-                  for (final MediaDomain domain in MediaDomain.values)
-                    Tab(text: domain.label),
-                ],
-                onTap: (int index) {
-                  if (index == _selectedIndex) {
-                    return;
-                  }
-                  HapticFeedback.selectionClick();
-                  setState(() {
-                    _slideDirection = index > _selectedIndex ? 1 : -1;
-                    _selectedIndex = index;
-                  });
-                },
+                child: TabBar(
+                  controller: _tabController,
+                  indicator: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: SuhamaRadii.pill,
+                  ),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  dividerColor: Colors.transparent,
+                  labelColor: scheme.onSecondaryContainer,
+                  unselectedLabelColor: scheme.onSurfaceVariant,
+                  tabs: [
+                    const Tab(text: 'All'),
+                    for (final MediaDomain domain in MediaDomain.values)
+                      Tab(text: domain.label),
+                  ],
+                  onTap: (int index) {
+                    if (index == _selectedIndex) {
+                      return;
+                    }
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _slideDirection = index > _selectedIndex ? 1 : -1;
+                      _selectedIndex = index;
+                    });
+                  },
+                ),
               ),
             ),
-          ),
-          AnimatedSwitcher(
-            duration: SuhamaMotion.slide,
-            switchInCurve: SuhamaMotion.enter,
-            switchOutCurve: SuhamaMotion.exit,
-            layoutBuilder:
-                (Widget? currentChild, List<Widget> previousChildren) => Stack(
-                  alignment: Alignment.topCenter,
-                  children: [...previousChildren, ?currentChild],
-                ),
-            transitionBuilder: (Widget child, Animation<double> animation) {
-              final Animation<Offset> slide = Tween<Offset>(
-                begin: Offset(0.14 * _slideDirection, 0),
-                end: Offset.zero,
-              ).animate(animation);
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(position: slide, child: child),
-              );
-            },
-            child: KeyedSubtree(
-              key: ValueKey<String>(_domain?.name ?? 'all'),
-              child: _buildContent(context, historyAsync, allEntries),
+            AnimatedSwitcher(
+              duration: SuhamaMotion.slide,
+              switchInCurve: SuhamaMotion.enter,
+              switchOutCurve: SuhamaMotion.exit,
+              layoutBuilder:
+                  (Widget? currentChild, List<Widget> previousChildren) =>
+                      Stack(
+                        alignment: Alignment.topCenter,
+                        children: [...previousChildren, ?currentChild],
+                      ),
+              transitionBuilder: (Widget child, Animation<double> animation) {
+                final Animation<Offset> slide = Tween<Offset>(
+                  begin: Offset(0.14 * _slideDirection, 0),
+                  end: Offset.zero,
+                ).animate(animation);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: slide, child: child),
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<String>(_domain?.name ?? 'all'),
+                child: _buildContent(context, historyAsync, allEntries),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

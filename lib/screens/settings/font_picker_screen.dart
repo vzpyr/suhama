@@ -15,9 +15,14 @@ import 'settings_widgets.dart';
 enum FontPickerMode { app, reader }
 
 class FontPickerScreen extends ConsumerStatefulWidget {
-  const FontPickerScreen({super.key, this.mode = FontPickerMode.app});
+  const FontPickerScreen({
+    super.key,
+    this.mode = FontPickerMode.app,
+    this.embedded = false,
+  });
 
   final FontPickerMode mode;
+  final bool embedded;
 
   @override
   ConsumerState<FontPickerScreen> createState() => _FontPickerScreenState();
@@ -125,9 +130,10 @@ class _FontPickerScreenState extends ConsumerState<FontPickerScreen> {
         : ThemeSettings.defaultFontName;
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(_isReader ? 'Reader font' : 'Font')),
-      body: CustomScrollView(
+    return SettingsPage(
+      title: _isReader ? 'Reader font' : 'Font',
+      embedded: widget.embedded,
+      child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),

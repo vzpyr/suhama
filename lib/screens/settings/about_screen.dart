@@ -3,9 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/config.dart';
 import '../../theme/suhama_tokens.dart';
 import '../../widgets/suhama_logo.dart';
+import 'settings_widgets.dart';
 
 class AboutScreen extends StatefulWidget {
-  const AboutScreen({super.key});
+  const AboutScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<AboutScreen> createState() => _AboutScreenState();
@@ -40,9 +43,10 @@ class _AboutScreenState extends State<AboutScreen>
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('About')),
-      body: SafeArea(
+    return SettingsPage(
+      title: 'About',
+      embedded: widget.embedded,
+      child: SafeArea(
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final double minHeight =

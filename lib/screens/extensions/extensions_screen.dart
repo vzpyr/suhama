@@ -15,6 +15,7 @@ import '../../extensions/mangayomi_translator.dart';
 import '../../theme/suhama_tokens.dart';
 import '../../widgets/media_image.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/suhama_adaptive.dart';
 import '../../widgets/suhama_search_field.dart';
 import 'extension_repos_screen.dart';
 
@@ -303,44 +304,47 @@ class _ExtensionsScreenState extends ConsumerState<ExtensionsScreen>
           ),
         ),
       ),
-      body: _isDownloadable
-          ? _buildDownloadableBody(
-              installedAsync: installedAsync,
-              reposAsync: reposAsync,
-              downloadable: downloadable,
-            )
-          : installedAsync.when(
-              loading: () =>
-                  const LoadingStateView(message: 'Loading extensions'),
-              error: (Object error, StackTrace stackTrace) => ErrorStateView(
-                title: 'Could not load extensions',
-                message: describeAppError(error),
-                onRetry: () => ref.invalidate(installedExtensionsProvider),
+      body: SuhamaAdaptiveContent(
+        maxWidth: SuhamaSizes.narrowContentMaxWidth,
+        child: _isDownloadable
+            ? _buildDownloadableBody(
+                installedAsync: installedAsync,
+                reposAsync: reposAsync,
+                downloadable: downloadable,
+              )
+            : installedAsync.when(
+                loading: () =>
+                    const LoadingStateView(message: 'Loading extensions'),
+                error: (Object error, StackTrace stackTrace) => ErrorStateView(
+                  title: 'Could not load extensions',
+                  message: describeAppError(error),
+                  onRetry: () => ref.invalidate(installedExtensionsProvider),
+                ),
+                data: (List<ExtensionRecord> extensions) => TabBarView(
+                  controller: _tabController,
+                  children: [
+                    for (final MediaDomain domain in MediaDomain.values)
+                      _DomainExtensionsTab(
+                        domain: domain,
+                        extensions: extensions
+                            .where(
+                              (ExtensionRecord record) =>
+                                  record.metadata.domain == domain,
+                            )
+                            .toList(),
+                        updates: updates,
+                        totalUpdatesCount: updates.length,
+                        busyEntryIds: _busyEntryIds,
+                        updatingAll: _updatingAll,
+                        onImport: _importExtension,
+                        onDelete: _confirmDelete,
+                        onUpdate: _installOrUpdateEntry,
+                        onUpdateAll: () => _updateAll(updates.values.toList()),
+                      ),
+                  ],
+                ),
               ),
-              data: (List<ExtensionRecord> extensions) => TabBarView(
-                controller: _tabController,
-                children: [
-                  for (final MediaDomain domain in MediaDomain.values)
-                    _DomainExtensionsTab(
-                      domain: domain,
-                      extensions: extensions
-                          .where(
-                            (ExtensionRecord record) =>
-                                record.metadata.domain == domain,
-                          )
-                          .toList(),
-                      updates: updates,
-                      totalUpdatesCount: updates.length,
-                      busyEntryIds: _busyEntryIds,
-                      updatingAll: _updatingAll,
-                      onImport: _importExtension,
-                      onDelete: _confirmDelete,
-                      onUpdate: _installOrUpdateEntry,
-                      onUpdateAll: () => _updateAll(updates.values.toList()),
-                    ),
-                ],
-              ),
-            ),
+      ),
     );
   }
 

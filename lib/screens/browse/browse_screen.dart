@@ -19,6 +19,7 @@ import '../../widgets/media_carousel.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/suhama_search_field.dart';
 import '../../widgets/suhama_tab_header.dart';
+import '../../widgets/suhama_adaptive.dart';
 import '../detail/detail_screen.dart';
 import '../settings/trackers_screen.dart';
 import '../../theme/suhama_tokens.dart';
@@ -236,129 +237,143 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final bool isSearching = _debouncedQuery.isNotEmpty;
     final double topInset = MediaQuery.paddingOf(context).top;
 
-    return RefreshIndicator(
-      color: scheme.primary,
-      backgroundColor: scheme.surfaceContainerHigh,
-      edgeOffset: topInset,
-      displacement: 32,
-      onRefresh: () => _refresh(activeFilter, providerName),
-      child: CustomScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        slivers: [
-          SuhamaTabHeader(
-            onOpenHistory: widget.onOpenHistory,
-            onOpenExtensions: widget.onOpenExtensions,
-            onOpenSettings: widget.onOpenSettings,
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: SuhamaSearchField(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                hintText: widget.domain.searchHint,
-                onChanged: _onQueryChanged,
-                onSubmitted: _onQuerySubmitted,
-                onClear: _clearSearch,
+    return SuhamaAdaptiveContent(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double contentWidth = constraints.maxWidth;
+          return RefreshIndicator(
+            color: scheme.primary,
+            backgroundColor: scheme.surfaceContainerHigh,
+            edgeOffset: topInset,
+            displacement: 32,
+            onRefresh: () => _refresh(activeFilter, providerName),
+            child: CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
               ),
-            ),
-          ),
-          if (providerOptions.length > 1)
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 48,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  itemCount: providerOptions.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final String option = providerOptions[index];
-                    final bool selected = option == providerName;
-                    return ChoiceChip(
-                      label: Text(option),
-                      selected: selected,
-                      showCheckmark: false,
-                      chipAnimationStyle: SuhamaMotion.instant,
-                      onSelected: (_) => _selectCatalogProvider(option),
-                    );
-                  },
+              slivers: [
+                SuhamaTabHeader(
+                  onOpenHistory: widget.onOpenHistory,
+                  onOpenExtensions: widget.onOpenExtensions,
+                  onOpenSettings: widget.onOpenSettings,
                 ),
-              ),
-            ),
-          if (filters.isNotEmpty)
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 48,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  itemCount: filters.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final CatalogFilter filter = filters[index];
-                    final bool selected = filter == activeFilter;
-                    return ChoiceChip(
-                      label: Text(filter.label),
-                      selected: selected,
-                      showCheckmark: false,
-                      chipAnimationStyle: SuhamaMotion.instant,
-                      onSelected: (_) {
-                        if (selected) {
-                          return;
-                        }
-                        HapticFeedback.selectionClick();
-                        setState(() {
-                          _selectedFilter = filter;
-                          _resetSearchPagination();
-                        });
-                      },
-                    );
-                  },
-                ),
-              ),
-            ),
-          if (hardcoverLoading)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: LoadingStateView(message: 'Checking Hardcover account'),
-            )
-          else if (!hardcoverConnected)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyStateView(
-                icon: Icons.lock_outline_rounded,
-                title: 'Hardcover not connected',
-                subtitle:
-                    hardcoverAuth.errorMessage ??
-                    'Log in to Hardcover in settings',
-                actionLabel: 'Go to settings',
-                onAction: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const TrackersScreen(),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: SuhamaSearchField(
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      hintText: widget.domain.searchHint,
+                      onChanged: _onQueryChanged,
+                      onSubmitted: _onQuerySubmitted,
+                      onClear: _clearSearch,
                     ),
-                  );
-                },
-              ),
-            )
-          else if (isSearching)
-            ..._buildSearchSlivers(context, activeFilter, providerName)
-          else
-            ..._buildFeedSlivers(context, activeFilter, providerName),
-          const SliverToBoxAdapter(child: SizedBox(height: 28)),
-        ],
+                  ),
+                ),
+                if (providerOptions.length > 1)
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 48,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        itemCount: providerOptions.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final String option = providerOptions[index];
+                          final bool selected = option == providerName;
+                          return ChoiceChip(
+                            label: Text(option),
+                            selected: selected,
+                            showCheckmark: false,
+                            chipAnimationStyle: SuhamaMotion.instant,
+                            onSelected: (_) => _selectCatalogProvider(option),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                if (filters.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 48,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        itemCount: filters.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final CatalogFilter filter = filters[index];
+                          final bool selected = filter == activeFilter;
+                          return ChoiceChip(
+                            label: Text(filter.label),
+                            selected: selected,
+                            showCheckmark: false,
+                            chipAnimationStyle: SuhamaMotion.instant,
+                            onSelected: (_) {
+                              if (selected) {
+                                return;
+                              }
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _selectedFilter = filter;
+                                _resetSearchPagination();
+                              });
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                if (hardcoverLoading)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: LoadingStateView(
+                      message: 'Checking Hardcover account',
+                    ),
+                  )
+                else if (!hardcoverConnected)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyStateView(
+                      icon: Icons.lock_outline_rounded,
+                      title: 'Hardcover not connected',
+                      subtitle:
+                          hardcoverAuth.errorMessage ??
+                          'Log in to Hardcover in settings',
+                      actionLabel: 'Go to settings',
+                      onAction: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const TrackersScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  )
+                else if (isSearching)
+                  ..._buildSearchSlivers(
+                    context,
+                    activeFilter,
+                    providerName,
+                    contentWidth,
+                  )
+                else
+                  ..._buildFeedSlivers(context, activeFilter, providerName),
+                const SliverToBoxAdapter(child: SizedBox(height: 28)),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -472,6 +487,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     BuildContext context,
     CatalogFilter activeFilter,
     String providerName,
+    double contentWidth,
   ) {
     final key = (
       domain: widget.domain,
@@ -521,8 +537,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
 
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final double screenWidth = MediaQuery.sizeOf(context).width;
-    final int crossAxisCount = screenWidth >= 900
+    final double screenWidth = contentWidth;
+    final int crossAxisCount = screenWidth >= 1200
+        ? 6
+        : screenWidth >= 900
         ? 5
         : screenWidth >= 640
         ? 4

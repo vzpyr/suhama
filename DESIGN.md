@@ -121,7 +121,8 @@ Spacing scale (`SuhamaSpacing`): `xxs` 2, `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl`
 - Structural spacing (page gutters, section gaps, card/sheet padding, list row padding, control gaps) uses `SuhamaSpacing` tokens and `SuhamaSizes` constants.
 - `SuhamaSpacing` is the canonical 4-point rhythm; when a scale entry fits, use it.
 - Literal dimensions are allowed only for content geometry: poster widths/aspect ratios, custom painter coordinates, slider min/max, image cache widths, and one-off micro insets inside a component.
-- Repeated component dimensions belong in `SuhamaSizes`: search height 56, nav height 74, nav pill 64×32, icon sizes 12/18/22/24, badges 40/36, hero height 360, settings row padding 14, player action 42.
+- Repeated component dimensions belong in `SuhamaSizes`: search height 56, nav height 74, nav pill 64×32, rail width 108, rail item 76, rail pill 84×52, icon sizes 12/18/22/24, badges 40/36, hero height 360, settings row padding 14, player action 42, content widths 1280/960/880.
+- Responsive layout switches at `SuhamaBreakpoints.wide` (720 logical pixels). Content caps live in `SuhamaAdaptiveContent` (`lib/widgets/suhama_adaptive.dart`) with `SuhamaSizes.goodContentMaxWidth` (1280), `narrowContentMaxWidth` (960), and `settingsContentMaxWidth` (880).
 
 ### 2.6 Copy
 
@@ -132,7 +133,8 @@ All user-facing strings follow `STRINGS.md` without exception.
 ### Chrome and navigation
 - User-facing copy always calls installed JavaScript modules `Extensions`; `Source` is reserved for selectable playback streams and reader chapter choices.
 - All five tab screens use `SuhamaTabHeader` (`lib/widgets/suhama_tab_header.dart`): a floating/snapping `SliverAppBar` with a `SuhamaLogoPill` brand mark at left (the kanji glyph at 72×32 using `onSurface` with no pill background) and the `History`, `Extensions`, and `Settings` icon buttons at right. Tapping the brand mark plays a `SuhamaMotion.blush` blush overlay using `SuhamaLogoColors.blush` with a quick fade in, long hold, and fade out, no ink splash, and shows a rotating tsundere kaomoji snackbar for `SuhamaMotion.blush` so its slide and fade share the blush timeline and disappear with the blush. Do not put tab names or catalog attribution in the header; tab identity lives in the bottom nav and in-content tabs.
-- Shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
+- Compact shell uses the custom animated bottom bar (`lib/screens/shell/app_shell.dart`), not `NavigationBar`.
+- Wide shell replaces the bottom bar with the custom animated side rail on the left (`SuhamaSizes.railWidth` 108), with the same destinations, icon/label recipe, `secondaryContainer` selected pill animated with `SuhamaMotion.nav` + `enter` using `railPillWidth` × `railPillHeight`, and `InkWell` tabs with `SuhamaRadii.xl`. The rail is not `NavigationRail`.
 - Selected indicator: `SuhamaSizes.navPillWidth` × `navPillHeight` pill filled with `secondaryContainer`, animated with `SuhamaMotion.nav` + `enter`.
 - Tab icon swaps with `AnimatedSwitcher` using `label` + `enter`/`exit`.
 - Inactive tabs still carry ink (`Material` + `InkWell` with `SuhamaRadii.xl`).
@@ -144,6 +146,8 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Catalog search pagination appends pages in place with a centered `Load more` outlined button, an in-place `ExpressiveLoader` while loading, and inline retry copy when a page fails.
 
 ### Media surfaces
+- Browse and library content is capped with `goodContentMaxWidth` (1280), and poster grids derive columns from the actual content width (3/4/5/6 columns at 640/900/1200) rather than the window width.
+- History and extensions content is centered with `narrowContentMaxWidth` (960).
 - `MediaCard` (`lib/widgets/media_card.dart`): poster radius `lg`, `Hero` sharing, scrim gradient at bottom, rank badge radius `sm`, score pill, bottom count badge radius `xs`, press scale 0.96.
 - `HeroBannerCarousel` (`lib/widgets/hero_banner.dart`): height 360, card radius `xxl`, scrim gradient from top to bottom, meta pills radius `pill`, ink overlay filling the card, indicator dots animated with `medium` + `enter`.
 - Image fade transitions use `SuhamaMotion.fast`/`medium` and `enter` (`lib/widgets/media_image.dart`).
@@ -154,6 +158,7 @@ All user-facing strings follow `STRINGS.md` without exception.
 - Dividers: indent 70, end indent 16, standard `Divider`.
 - Segmented controls full width inside the group with matching token padding.
 - Shared settings components live in `lib/screens/settings/settings_widgets.dart` (`SettingsSectionHeader`, `SettingsGroup`, `SettingsRow`, `SettingsIconBadge`) and must be reused instead of duplicating rows.
+- Wide screens use a two-pane layout from `SuhamaBreakpoints.wide`: a left destination list grouped by section (`SuhamaSizes.settingsListWidth` 320, selected row filled with `secondaryContainer`/`onSecondaryContainer` while keeping the neutral row badge) and the selected destination content on the right under its pane title. Embedded destination content keeps the compact screen recipes and omits the duplicate `AppBar`; compact screens keep the existing pushed routes. Both layouts cap content with `settingsContentMaxWidth`.
 - Main `SettingsScreen` has an `Appearance` section with `Color and theme` (pushes `ColorAndThemeScreen`) and `Font` (pushes `FontPickerScreen`) rows; theme mode, AMOLED dark mode, dynamic color, palette color, custom color, and palette style live on `ColorAndThemeScreen`.
 - The `About` section has a `Suhama` row that pushes `AboutScreen`, which shows the centered `SuhamaLogo` above the centered app name and version. Tapping the logo spins it once with `SuhamaMotion.loader` + `enter` through an ink surface with a `Spin logo` tooltip. Tapping again while it spins adds another turn and restarts the eased spin from the current angle, accelerating it.
 - Palette color shows a wrap of circular color swatches with tooltips/semantics only (no visible text labels) plus a custom-color swatch that opens an HSV color dialog. Palette color/custom and palette style controls are disabled with reduced opacity while dynamic color is on.
@@ -162,6 +167,8 @@ All user-facing strings follow `STRINGS.md` without exception.
 - The header `History` button pushes `HistoryScreen`. It has pill tabs `All`, `Anime`, `TV and movies`, `Manga`, and `Books`, shows unique opened titles newest first with opened timestamps, and has a confirmed clear-all action.
 
 ### Detail
+- Compact detail uses the pinned pill tab bar with a `TabBarView` for Details and the domain action tab.
+- Wide detail keeps the full-width cover header and actions at the top, then shows Details on the left and the media pane on the right with independent scroll controllers and pane headers. The header scales with viewport height between `detailWideHeaderMinHeight` (192) and `detailWideHeaderHeight` (240), and the action row is centered with `detailActionMaxWidth` (720).
 - Detail cover lives in a `Hero` (gesture transitions enabled) with radius `lg`, shadow, and an ink overlay to open the cover sheet.
 - Meta chips and tags use `pill`; info cards use `xl`; relation/character cards use `xl` or `lg`; sheets use `sheet` radius and drag handle.
 - All radius values come from the table in 2.2 only.

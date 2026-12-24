@@ -63,10 +63,16 @@ class DetailMediaTabState extends ChangeNotifier {
 }
 
 class DetailMediaTab extends ConsumerStatefulWidget {
-  const DetailMediaTab({super.key, required this.detail, this.state});
+  const DetailMediaTab({
+    super.key,
+    required this.detail,
+    this.state,
+    this.controller,
+  });
 
   final MediaDetail detail;
   final DetailMediaTabState? state;
+  final ScrollController? controller;
 
   @override
   ConsumerState<DetailMediaTab> createState() => _DetailMediaTabState();
@@ -393,6 +399,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
 
     return SuhamaReveal(
       child: ListView(
+        controller: widget.controller,
         key: PageStorageKey<String>('detail_media_${summary.heroTag}'),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
         children: [
