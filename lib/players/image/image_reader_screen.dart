@@ -64,6 +64,7 @@ class ImageReaderScreen extends ConsumerStatefulWidget {
     this.initialSourceIndex = 0,
     this.initialPageIndex = 0,
     this.onProgressChanged,
+    this.onChapterProgressChanged,
   });
 
   final String title;
@@ -72,6 +73,8 @@ class ImageReaderScreen extends ConsumerStatefulWidget {
   final int initialSourceIndex;
   final int initialPageIndex;
   final void Function(int pageIndex, int pageCount)? onProgressChanged;
+  final void Function(int chapterIndex, int pageIndex, int pageCount)?
+  onChapterProgressChanged;
 
   @override
   ConsumerState<ImageReaderScreen> createState() => _ImageReaderScreenState();
@@ -88,6 +91,9 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   int _lastSyncedSpreadCount = -1;
   bool _lastSyncedDoublePage = false;
   bool _didRestoreContinuousInitialPage = false;
+  bool _loadingSource = false;
+  String? _sourceError;
+  int _sourceLoadToken = 0;
 
   final Map<int, double> _aspectRatios = {};
   final Map<int, int> _retryTokens = {};
@@ -143,10 +149,24 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       initialSettings.upscaleModel,
     );
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
+    if (_sources.isNotEmpty && !_sources[_activeSourceIndex].isLoaded) {
+      _loadingSource = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _loadActiveSource();
+        }
+      });
+    }
   }
 
   void _emitProgress() {
-    widget.onProgressChanged?.call(_currentPageIndex, _pages.length);
+    final int pageCount = _pages.length;
+    widget.onProgressChanged?.call(_currentPageIndex, pageCount);
+    widget.onChapterProgressChanged?.call(
+      _activeSourceIndex,
+      _currentPageIndex,
+      pageCount,
+    );
   }
 
   @override
@@ -182,10 +202,12 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     }
   }
 
-  void _selectSource(int index) {
+  Future<void> _selectSource(int index) async {
     if (index < 0 || index >= _sources.length) {
       return;
     }
+    final ReaderChapterSource source = _sources[index];
+    _sourceLoadToken += 1;
     setState(() {
       _activeSourceIndex = index;
       _currentPageIndex = 0;
@@ -193,15 +215,79 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       _seedKnownAspectRatios();
       _pageController.dispose();
       _pageController = PageController(initialPage: 0);
+      _loadingSource = !source.isLoaded;
+      _sourceError = null;
     });
+    _emitProgress();
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(0);
+    }
+    if (!source.isLoaded) {
+      await _loadActiveSource();
+      return;
     }
     _upscaleCachePreparation = _upscaleCachePreparation.then(
       (_) => _prepareUpscaleCache(
         ref.read(imageReaderSettingsProvider).upscaleModel,
       ),
     );
+  }
+
+  Future<void> _loadActiveSource() async {
+    if (_sources.isEmpty) {
+      return;
+    }
+    final int index = _activeSourceIndex;
+    final ReaderChapterSource source = _sources[index];
+    final ReaderChapterLoader? loader = source.load;
+    if (loader == null) {
+      return;
+    }
+    final int token = ++_sourceLoadToken;
+    if (mounted) {
+      setState(() {
+        _loadingSource = true;
+        _sourceError = null;
+      });
+    }
+    try {
+      final ReaderChapterSource loaded = await loader();
+      if (!mounted ||
+          token != _sourceLoadToken ||
+          index != _activeSourceIndex) {
+        return;
+      }
+      if (loaded.pages.isEmpty) {
+        throw Exception('No pages found');
+      }
+      setState(() {
+        _sources[index] = loaded;
+        _loadingSource = false;
+        _sourceError = null;
+        _resetSourceCaches();
+        _seedKnownAspectRatios();
+        _pageController.dispose();
+        _pageController = PageController(initialPage: 0);
+      });
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+      _upscaleCachePreparation = _upscaleCachePreparation.then(
+        (_) => _prepareUpscaleCache(
+          ref.read(imageReaderSettingsProvider).upscaleModel,
+        ),
+      );
+    } catch (error) {
+      if (!mounted ||
+          token != _sourceLoadToken ||
+          index != _activeSourceIndex) {
+        return;
+      }
+      setState(() {
+        _loadingSource = false;
+        _sourceError = 'Could not load pages: ${describeAppError(error)}';
+      });
+    }
   }
 
   Future<void> _prepareUpscaleCache(MangaUpscaleModel model) async {
@@ -1308,6 +1394,8 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     final double maxSlider = math.max(1, pageCount - 1).toDouble();
     final bool sliderEnabled = pageCount > 1;
     final bool isRtl = settings.direction == ReaderDirection.rtl;
+    final bool hasPrevious = _activeSourceIndex > 0;
+    final bool hasNext = _activeSourceIndex < _sources.length - 1;
 
     Widget slider = Slider(
       value: sliderEnabled ? safeCurrent.toDouble().clamp(0, maxSlider) : 0,
@@ -1353,9 +1441,22 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                         color: scheme.outlineVariant.withValues(alpha: 0.5),
                       ),
                     ),
-                    padding: const EdgeInsets.fromLTRB(12, 4, 18, 4),
+                    padding: EdgeInsets.fromLTRB(
+                      hasPrevious ? SuhamaSpacing.xs : SuhamaSpacing.md,
+                      SuhamaSpacing.xs,
+                      hasNext ? SuhamaSpacing.xs : SuhamaSpacing.lg,
+                      SuhamaSpacing.xs,
+                    ),
                     child: Row(
                       children: [
+                        if (hasPrevious)
+                          IconButton(
+                            tooltip: 'Previous chapter',
+                            onPressed: _loadingSource
+                                ? null
+                                : () => _selectSource(_activeSourceIndex - 1),
+                            icon: const Icon(Icons.skip_previous_rounded),
+                          ),
                         Expanded(child: slider),
                         const SizedBox(width: 6),
                         Text(
@@ -1367,6 +1468,14 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
+                        if (hasNext)
+                          IconButton(
+                            tooltip: 'Next chapter',
+                            onPressed: _loadingSource
+                                ? null
+                                : () => _selectSource(_activeSourceIndex + 1),
+                            icon: const Icon(Icons.skip_next_rounded),
+                          ),
                       ],
                     ),
                   ),
@@ -1506,7 +1615,15 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           }
 
           Widget body;
-          if (pages.isEmpty) {
+          if (_loadingSource) {
+            body = const LoadingStateView(message: 'Loading chapter');
+          } else if (_sourceError != null) {
+            body = ErrorStateView(
+              title: 'Could not load pages',
+              message: _sourceError!,
+              onRetry: _loadActiveSource,
+            );
+          } else if (pages.isEmpty) {
             body = GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggleChrome,
@@ -1553,7 +1670,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
               _buildUpscalingPill(scheme, text, visible: isUpscalingCurrent),
               _buildCounterPill(scheme, text, visible: showPill),
               _buildFloatingHeader(scheme, text, settings, spreads),
-              if (pages.isNotEmpty)
+              if (pages.isNotEmpty || _loadingSource || _sourceError != null)
                 _buildFloatingFooter(
                   scheme,
                   text,

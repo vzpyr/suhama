@@ -44,6 +44,7 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
     this.isAnime = false,
     this.malId,
     this.onProgressChanged,
+    this.onEpisodeProgressChanged,
   });
 
   final String title;
@@ -54,6 +55,8 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
   final bool isAnime;
   final int? malId;
   final void Function(Duration position, Duration duration)? onProgressChanged;
+  final void Function(int episodeIndex, Duration position, Duration duration)?
+  onEpisodeProgressChanged;
 
   @override
   ConsumerState<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
@@ -66,6 +69,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   late int _episodeIndex;
   late int _sourceIndex;
   late List<StreamOption> _sources;
+  final Map<int, List<StreamOption>> _loadedEpisodeSources = {};
   final List<ExternalSubtitle> _importedSubtitles = [];
 
   bool _controlsVisible = true;
@@ -99,6 +103,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   bool _isPlaying = false;
   bool _isBuffering = true;
+  bool _loadingEpisodeSources = false;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   Duration _buffer = Duration.zero;
@@ -106,6 +111,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   Track _track = const Track();
   String? _errorMessage;
   int _openToken = 0;
+  int _episodeLoadToken = 0;
 
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
@@ -131,6 +137,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       widget.episodes.length - 1,
     );
     _sources = List<StreamOption>.from(_currentEpisode.sources);
+    if (_sources.isNotEmpty) {
+      _loadedEpisodeSources[_episodeIndex] = List<StreamOption>.from(_sources);
+    }
     _sourceIndex = _sources.isEmpty
         ? 0
         : widget.initialSourceIndex.clamp(0, _sources.length - 1);
@@ -179,6 +188,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       return;
     }
     widget.onProgressChanged?.call(_position, _duration);
+    widget.onEpisodeProgressChanged?.call(_episodeIndex, _position, _duration);
   }
 
   Future<void> _enterFullscreen() async {
@@ -288,9 +298,82 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
     if (_sources.isNotEmpty) {
       await _openSource(_sourceIndex, startAt: widget.initialPosition);
+    } else if (_currentEpisode.loadSources != null) {
+      await _loadEpisodeSources(_episodeIndex);
     }
     _scheduleAutoHide();
   }
+
+  Future<void> _loadEpisodeSources(int episodeIndex) async {
+    if (episodeIndex < 0 || episodeIndex >= widget.episodes.length) {
+      return;
+    }
+    final PlayerEpisodeItem episode = widget.episodes[episodeIndex];
+    final List<StreamOption>? cached = _loadedEpisodeSources[episodeIndex];
+    if (cached != null && cached.isNotEmpty) {
+      setState(() {
+        _sources = List<StreamOption>.from(cached);
+        _sourceIndex = 0;
+        _loadingEpisodeSources = false;
+      });
+      await _openSource(0);
+      return;
+    }
+    final PlayerEpisodeSourcesLoader? loader = episode.loadSources;
+    if (loader == null) {
+      setState(() {
+        _loadingEpisodeSources = false;
+        _errorMessage = 'Could not load streams: No streams found';
+        _isBuffering = false;
+      });
+      return;
+    }
+    final int token = ++_episodeLoadToken;
+    setState(() {
+      _errorMessage = null;
+      _isBuffering = true;
+      _loadingEpisodeSources = true;
+    });
+    try {
+      final List<StreamOption> loaded = await loader();
+      if (!mounted ||
+          token != _episodeLoadToken ||
+          episodeIndex != _episodeIndex) {
+        return;
+      }
+      if (loaded.isEmpty) {
+        throw Exception('No streams found');
+      }
+      _loadedEpisodeSources[episodeIndex] = List<StreamOption>.from(loaded);
+      setState(() {
+        _sources = List<StreamOption>.from(loaded);
+        _sourceIndex = 0;
+        _loadingEpisodeSources = false;
+      });
+      await _openSource(0);
+    } catch (error) {
+      if (!mounted ||
+          token != _episodeLoadToken ||
+          episodeIndex != _episodeIndex) {
+        return;
+      }
+      setState(() {
+        _loadingEpisodeSources = false;
+        _errorMessage = 'Could not load streams: ${describeAppError(error)}';
+        _isBuffering = false;
+      });
+    }
+  }
+
+  Future<void> _retryCurrentPlayback() async {
+    if (_sources.isEmpty && _currentEpisode.loadSources != null) {
+      await _loadEpisodeSources(_episodeIndex);
+      return;
+    }
+    await _openSource(_sourceIndex);
+  }
+
+  bool get _isPlaybackLoading => _isBuffering || _loadingEpisodeSources;
 
   Future<void> _openSource(int index, {Duration? startAt}) async {
     if (index < 0 || index >= _sources.length) return;
@@ -343,7 +426,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     } catch (error) {
       if (!mounted || token != _openToken) return;
       setState(() {
-        _errorMessage = 'Could not play video: $error';
+        _errorMessage = 'Could not play video: ${describeAppError(error)}';
         _isBuffering = false;
       });
     }
@@ -460,21 +543,34 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     if (newIndex < 0 || newIndex >= widget.episodes.length) return;
     _pendingResumePosition = null;
     _aniSkipToken += 1;
+    _episodeLoadToken += 1;
+    _openToken += 1;
     setState(() {
       _episodeIndex = newIndex;
-      _sources = List<StreamOption>.from(_currentEpisode.sources);
+      _sources = List<StreamOption>.from(
+        _loadedEpisodeSources[newIndex] ?? const [],
+      );
       _sourceIndex = 0;
       _importedSubtitles.clear();
       _position = Duration.zero;
       _duration = Duration.zero;
+      _buffer = Duration.zero;
+      _tracks = const Tracks();
+      _track = const Track();
       _introInterval = null;
       _fetchedAniSkipEpisodeIndex = null;
       _showSkippedIntroNotice = false;
       _activePanel = _ActivePanel.none;
+      _errorMessage = null;
+      _isBuffering = true;
+      _loadingEpisodeSources = false;
     });
     _emitProgress();
+    unawaited(_player.stop());
     if (_sources.isNotEmpty) {
       await _openSource(0);
+    } else {
+      await _loadEpisodeSources(newIndex);
     }
     _scheduleAutoHide();
   }
@@ -767,7 +863,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   switchInCurve: SuhamaMotion.enter,
                   switchOutCurve: SuhamaMotion.exit,
                   transitionBuilder: _fadeScaleTransition,
-                  child: _isBuffering && _errorMessage == null
+                  child: _isPlaybackLoading && _errorMessage == null
                       ? const IgnorePointer(
                           key: ValueKey<String>('buffering'),
                           child: SafeArea(
@@ -842,7 +938,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                       ? _PlayerErrorOverlay(
                           key: const ValueKey<String>('player-error'),
                           message: _errorMessage!,
-                          onRetry: () => _openSource(_sourceIndex),
+                          onRetry: _retryCurrentPlayback,
                           onPickSource: () => _openPanel(_ActivePanel.source),
                         )
                       : const SizedBox.shrink(
@@ -1065,7 +1161,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                   switchInCurve: SuhamaMotion.enter,
                   switchOutCurve: SuhamaMotion.exit,
                   transitionBuilder: _fadeScaleTransition,
-                  child: _isBuffering
+                  child: _isPlaybackLoading
                       ? const SizedBox(
                           key: ValueKey<String>('center-placeholder'),
                           width: 72,

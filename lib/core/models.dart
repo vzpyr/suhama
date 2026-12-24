@@ -319,16 +319,22 @@ class StreamOption {
   final List<ExternalSubtitle> subtitles;
 }
 
+typedef PlayerEpisodeSourcesLoader = Future<List<StreamOption>> Function();
+
 class PlayerEpisodeItem {
   const PlayerEpisodeItem({
     required this.number,
     required this.title,
     this.subtitle,
-    required this.sources,
+    this.sources = const [],
+    this.loadSources,
   });
 
   final int number;
   final String title;
   final String? subtitle;
   final List<StreamOption> sources;
+  final PlayerEpisodeSourcesLoader? loadSources;
+
+  bool get isLoaded => sources.isNotEmpty || loadSources == null;
 }

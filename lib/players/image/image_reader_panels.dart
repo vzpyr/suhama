@@ -746,7 +746,8 @@ class ImageReaderSourceSheet extends StatelessWidget {
                     _SourceOptionTile(
                       title: sources[i].label,
                       subtitle: [
-                        _formatPageCount(sources[i].pages.length),
+                        if (sources[i].isLoaded)
+                          _formatPageCount(sources[i].pages.length),
                         if (sources[i].description != null &&
                             sources[i].description!.trim().isNotEmpty)
                           sources[i].description!.trim(),

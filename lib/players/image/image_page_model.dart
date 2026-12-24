@@ -45,16 +45,22 @@ class MangaPageSource {
   final double? aspectRatio;
 }
 
+typedef ReaderChapterLoader = Future<ReaderChapterSource> Function();
+
 class ReaderChapterSource {
   const ReaderChapterSource({
     required this.label,
     required this.pages,
     this.description,
+    this.load,
   });
 
   final String label;
   final List<MangaPageSource> pages;
   final String? description;
+  final ReaderChapterLoader? load;
+
+  bool get isLoaded => load == null;
 }
 
 class ReaderSpread {

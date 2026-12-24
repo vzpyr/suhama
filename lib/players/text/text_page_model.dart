@@ -1,15 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+typedef ReaderTextSourceLoader = Future<ReaderTextSource> Function();
+
 class ReaderTextSource {
   const ReaderTextSource({
     required this.label,
     required this.content,
     this.description,
+    this.load,
   });
 
   final String label;
   final String content;
   final String? description;
+  final ReaderTextSourceLoader? load;
+
+  bool get isLoaded => load == null;
 }
 
 class TextPageSlice {

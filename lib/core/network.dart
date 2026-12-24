@@ -163,7 +163,7 @@ String cleanErrorText(String raw) {
   }
   for (int i = 0; i < 3; i++) {
     final String cleaned = message
-        .replaceFirst(RegExp(r'^[A-Za-z]+Exception:\s*'), '')
+        .replaceFirst(RegExp(r'^(?:[A-Za-z]+)?Exception:\s*'), '')
         .replaceFirst(RegExp(r'^Could not [^:]+:\s*'), '')
         .trim();
     if (cleaned == message) {

@@ -10,7 +10,9 @@ import '../../extensions/extension_providers.dart';
 import '../../extensions/extension_service.dart';
 import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
+import '../../players/image/image_page_model.dart';
 import '../../players/image/image_reader_screen.dart';
+import '../../players/text/text_page_model.dart';
 import '../../players/text/text_reader_screen.dart';
 import '../../players/video/video_player_screen.dart';
 import '../../progress/playback_progress_models.dart';
@@ -259,33 +261,12 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     final List<_DisplayEntry> entries = hasSelectedExtension
         ? _extensionDetail == null
               ? const []
-              : [
-                  for (int i = 0; i < _extensionDetail!.entries.length; i++)
-                    _DisplayEntry(
-                      episode: _mergeCatalogEpisode(
-                        extensionEntryToEpisode(
-                          _extensionDetail!.entries[i],
-                          i,
-                        ),
-                        detail.episodes,
-                      ),
-                      entry: _extensionDetail!.entries[i],
-                    ),
-                ]
+              : _extensionDisplayEntries(_extensionDetail!)
         : [
             for (final EpisodeInfo episode in detail.episodes)
               _DisplayEntry(episode: episode),
           ];
-    final List<_DisplayEntry> sortedEntries = [...entries]
-      ..sort((_DisplayEntry a, _DisplayEntry b) {
-        final int seasonCompare = (a.episode.season ?? 0).compareTo(
-          b.episode.season ?? 0,
-        );
-        if (seasonCompare != 0) {
-          return seasonCompare;
-        }
-        return a.episode.number.compareTo(b.episode.number);
-      });
+    final List<_DisplayEntry> sortedEntries = _sortedDisplayEntries(entries);
     final List<int> seasons = _collectSeasons(sortedEntries);
     final int? activeSeason =
         _selectedSeason != null && seasons.contains(_selectedSeason)
@@ -954,6 +935,48 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     return null;
   }
 
+  List<_DisplayEntry> _extensionDisplayEntries(ExtensionDetail detail) {
+    return [
+      for (int i = 0; i < detail.entries.length; i++)
+        _DisplayEntry(
+          episode: _mergeCatalogEpisode(
+            extensionEntryToEpisode(detail.entries[i], i),
+            widget.detail.episodes,
+          ),
+          entry: detail.entries[i],
+        ),
+    ];
+  }
+
+  List<_DisplayEntry> _sortedDisplayEntries(List<_DisplayEntry> entries) {
+    return [...entries]..sort((_DisplayEntry a, _DisplayEntry b) {
+      final int seasonCompare = (a.episode.season ?? 0).compareTo(
+        b.episode.season ?? 0,
+      );
+      if (seasonCompare != 0) {
+        return seasonCompare;
+      }
+      return a.episode.number.compareTo(b.episode.number);
+    });
+  }
+
+  String _videoEpisodeTitle(EpisodeInfo episode) {
+    return episode.title.trim().isNotEmpty
+        ? episode.title.trim()
+        : 'Episode ${episode.number}';
+  }
+
+  String _videoEpisodeSubtitle(EpisodeInfo episode, String title) {
+    return episode.season != null
+        ? 'S${episode.season} E${episode.number} · $title'
+        : title;
+  }
+
+  String _entryChapterLabel(_DisplayEntry item) {
+    final String title = item.entry?.title.trim() ?? '';
+    return title.isNotEmpty ? title : 'Chapter ${item.episode.number}';
+  }
+
   List<int> _collectSeasons(List<_DisplayEntry> entries) {
     final Set<int> seasons = {};
     for (final _DisplayEntry entry in entries) {
@@ -1145,6 +1168,21 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
     final PlaybackProgressNotifier progressNotifier = ref.read(
       playbackProgressProvider.notifier,
     );
+    final ExtensionDetail? extensionDetail = _extensionDetail;
+    final List<_DisplayEntry> allEntries = extensionDetail == null
+        ? [display]
+        : _extensionDisplayEntries(extensionDetail);
+    final List<_DisplayEntry> playableEntries = [
+      for (final _DisplayEntry item in _sortedDisplayEntries(allEntries))
+        if (item.entry != null) item,
+    ];
+    int initialIndex = playableEntries.indexWhere(
+      (_DisplayEntry item) => item.entry!.id == entry.id,
+    );
+    if (initialIndex < 0) {
+      playableEntries.insert(0, display);
+      initialIndex = 0;
+    }
     setState(() {
       _loadingEntryId = entry.id;
     });
@@ -1178,46 +1216,69 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           final List<StreamOption> sources = streamOptionsFromVideoContent(
             content,
           );
-          final EpisodeInfo episode = display.episode;
-          final String episodeTitle = episode.title.trim().isNotEmpty
-              ? episode.title.trim()
-              : 'Episode ${episode.number}';
-          final String subtitle = episode.season != null
-              ? 'S${episode.season} E${episode.number} · $episodeTitle'
-              : episodeTitle;
+          Future<List<StreamOption>> loadVideoSources(int index) async {
+            final ExtensionEntry target = playableEntries[index].entry!;
+            final ExtensionVideoContent fetched = await service.streams(
+              record,
+              target.id,
+            );
+            if (fetched.sources.isEmpty) {
+              throw const ExtensionException('No streams found');
+            }
+            return streamOptionsFromVideoContent(fetched);
+          }
+
+          final List<PlayerEpisodeItem> episodes = [
+            for (int i = 0; i < playableEntries.length; i++)
+              PlayerEpisodeItem(
+                number: playableEntries[i].episode.number,
+                title: _videoEpisodeTitle(playableEntries[i].episode),
+                subtitle: _videoEpisodeSubtitle(
+                  playableEntries[i].episode,
+                  _videoEpisodeTitle(playableEntries[i].episode),
+                ),
+                sources: i == initialIndex ? sources : const [],
+                loadSources: () => loadVideoSources(i),
+              ),
+          ];
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => VideoPlayerScreen(
                 title: summary.title,
+                initialEpisodeIndex: initialIndex,
                 initialPosition: initialPosition,
                 isAnime: domain == MediaDomain.anime && !summary.isMovie,
                 malId: int.tryParse(widget.detail.externalIds['mal'] ?? ''),
-                onProgressChanged: (Duration position, Duration duration) {
-                  final int positionMs = position.inMilliseconds;
-                  if (positionMs < 1000) {
-                    progressNotifier.clearForMedia(mediaKey);
-                    return;
-                  }
-                  progressNotifier.save(
-                    PlaybackProgress(
-                      mediaKey: mediaKey,
-                      episodeKey: episodeKey,
-                      position: positionMs,
-                      total: duration > Duration.zero
-                          ? duration.inMilliseconds
-                          : null,
-                      updatedAt: DateTime.now().toUtc(),
-                    ),
-                  );
-                },
-                episodes: [
-                  PlayerEpisodeItem(
-                    number: episode.number,
-                    title: episodeTitle,
-                    subtitle: subtitle,
-                    sources: sources,
-                  ),
-                ],
+                onEpisodeProgressChanged:
+                    (int episodeIndex, Duration position, Duration duration) {
+                      if (episodeIndex < 0 ||
+                          episodeIndex >= playableEntries.length) {
+                        return;
+                      }
+                      final int positionMs = position.inMilliseconds;
+                      if (positionMs < 1000) {
+                        progressNotifier.clearForMedia(mediaKey);
+                        return;
+                      }
+                      final EpisodeInfo episode =
+                          playableEntries[episodeIndex].episode;
+                      progressNotifier.save(
+                        PlaybackProgress(
+                          mediaKey: mediaKey,
+                          episodeKey: playbackEpisodeKey(
+                            season: episode.season,
+                            number: episode.number,
+                            isMovie: summary.isMovie,
+                          ),
+                          position: positionMs,
+                          total: duration > Duration.zero
+                              ? duration.inMilliseconds
+                              : null,
+                          updatedAt: DateTime.now().toUtc(),
+                        ),
+                      );
+                    },
+                episodes: episodes,
               ),
             ),
           );
@@ -1241,37 +1302,77 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           } else if (saved != null) {
             progressNotifier.clearForMedia(mediaKey);
           }
-          final String label = entry.title.trim().isNotEmpty
-              ? entry.title.trim()
-              : 'Chapter ${display.episode.number}';
-          final chapter = mangaChapterFromContent(
+          final String label = _entryChapterLabel(display);
+          final ReaderChapterSource initialChapter = mangaChapterFromContent(
             idPrefix: '${record.metadata.id}_${entry.id}',
             label: label,
             content: content,
             description: record.metadata.title,
           );
+          Future<ReaderChapterSource> loadMangaChapter(int index) async {
+            final _DisplayEntry target = playableEntries[index];
+            final ExtensionEntry targetEntry = target.entry!;
+            final ExtensionMangaContent fetched = await service.pages(
+              record,
+              targetEntry.id,
+            );
+            if (fetched.pages.isEmpty) {
+              throw const ExtensionException('No pages found');
+            }
+            return mangaChapterFromContent(
+              idPrefix: '${record.metadata.id}_${targetEntry.id}',
+              label: _entryChapterLabel(target),
+              content: fetched,
+              description: record.metadata.title,
+            );
+          }
+
+          final List<ReaderChapterSource> sources = [
+            for (int i = 0; i < playableEntries.length; i++)
+              if (i == initialIndex)
+                initialChapter
+              else
+                ReaderChapterSource(
+                  label: _entryChapterLabel(playableEntries[i]),
+                  pages: const [],
+                  description: record.metadata.title,
+                  load: () => loadMangaChapter(i),
+                ),
+          ];
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => ImageReaderScreen(
                 title: summary.title,
                 chapterLabel: label,
+                initialSourceIndex: initialIndex,
                 initialPageIndex: initialPageIndex,
-                onProgressChanged: (int pageIndex, int pageCount) {
-                  if (pageIndex <= 0) {
-                    progressNotifier.clearForMedia(mediaKey);
-                    return;
-                  }
-                  progressNotifier.save(
-                    PlaybackProgress(
-                      mediaKey: mediaKey,
-                      episodeKey: episodeKey,
-                      position: pageIndex,
-                      total: pageCount > 0 ? pageCount : null,
-                      updatedAt: DateTime.now().toUtc(),
-                    ),
-                  );
-                },
-                sources: [chapter],
+                onChapterProgressChanged:
+                    (int chapterIndex, int pageIndex, int pageCount) {
+                      if (chapterIndex < 0 ||
+                          chapterIndex >= playableEntries.length) {
+                        return;
+                      }
+                      if (pageIndex <= 0) {
+                        progressNotifier.clearForMedia(mediaKey);
+                        return;
+                      }
+                      final EpisodeInfo episode =
+                          playableEntries[chapterIndex].episode;
+                      progressNotifier.save(
+                        PlaybackProgress(
+                          mediaKey: mediaKey,
+                          episodeKey: playbackEpisodeKey(
+                            season: episode.season,
+                            number: episode.number,
+                            isMovie: summary.isMovie,
+                          ),
+                          position: pageIndex,
+                          total: pageCount > 0 ? pageCount : null,
+                          updatedAt: DateTime.now().toUtc(),
+                        ),
+                      );
+                    },
+                sources: sources,
               ),
             ),
           );
@@ -1297,36 +1398,79 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           }
           final String label = content.title?.trim().isNotEmpty == true
               ? content.title!.trim()
-              : entry.title.trim().isNotEmpty
-              ? entry.title.trim()
-              : 'Chapter ${display.episode.number}';
-          final source = textSourceFromChapter(
+              : _entryChapterLabel(display);
+          final ReaderTextSource initialSource = textSourceFromChapter(
             label: label,
             content: content,
             description: record.metadata.title,
           );
+          Future<ReaderTextSource> loadTextChapter(int index) async {
+            final _DisplayEntry target = playableEntries[index];
+            final ExtensionEntry targetEntry = target.entry!;
+            final String chapterLabel = _entryChapterLabel(target);
+            final ExtensionChapterContent fetched = await service.chapter(
+              record,
+              targetEntry.id,
+            );
+            if (fetched.content.trim().isEmpty) {
+              throw const ExtensionException('Chapter content is empty');
+            }
+            final String loadedLabel = fetched.title?.trim().isNotEmpty == true
+                ? fetched.title!.trim()
+                : chapterLabel;
+            return textSourceFromChapter(
+              label: loadedLabel,
+              content: fetched,
+              description: record.metadata.title,
+            );
+          }
+
+          final List<ReaderTextSource> sources = [
+            for (int i = 0; i < playableEntries.length; i++)
+              if (i == initialIndex)
+                initialSource
+              else
+                ReaderTextSource(
+                  label: _entryChapterLabel(playableEntries[i]),
+                  content: '',
+                  description: record.metadata.title,
+                  load: () => loadTextChapter(i),
+                ),
+          ];
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => TextReaderScreen(
                 title: summary.title,
                 chapterLabel: label,
+                initialSourceIndex: initialIndex,
                 initialPageIndex: initialPageIndex,
-                onProgressChanged: (int pageIndex, int pageCount) {
-                  if (pageIndex <= 0) {
-                    progressNotifier.clearForMedia(mediaKey);
-                    return;
-                  }
-                  progressNotifier.save(
-                    PlaybackProgress(
-                      mediaKey: mediaKey,
-                      episodeKey: episodeKey,
-                      position: pageIndex,
-                      total: pageCount > 0 ? pageCount : null,
-                      updatedAt: DateTime.now().toUtc(),
-                    ),
-                  );
-                },
-                sources: [source],
+                onChapterProgressChanged:
+                    (int chapterIndex, int pageIndex, int pageCount) {
+                      if (chapterIndex < 0 ||
+                          chapterIndex >= playableEntries.length) {
+                        return;
+                      }
+                      if (pageIndex <= 0) {
+                        progressNotifier.clearForMedia(mediaKey);
+                        return;
+                      }
+                      final EpisodeInfo episode =
+                          playableEntries[chapterIndex].episode;
+                      progressNotifier.save(
+                        PlaybackProgress(
+                          mediaKey: mediaKey,
+                          episodeKey: playbackEpisodeKey(
+                            season: episode.season,
+                            number: episode.number,
+                            isMovie: summary.isMovie,
+                          ),
+                          position: pageIndex,
+                          total: pageCount > 0 ? pageCount : null,
+                          updatedAt: DateTime.now().toUtc(),
+                        ),
+                      );
+                    },
+                sources: sources,
               ),
             ),
           );

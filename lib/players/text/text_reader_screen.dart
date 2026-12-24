@@ -10,6 +10,7 @@ import '../../ai/ai_chunking.dart';
 import '../../ai/ai_client.dart';
 import '../../ai/ai_job.dart';
 import '../../ai/ai_settings.dart';
+import '../../core/network.dart';
 import '../../theme/custom_font.dart';
 import '../../widgets/state_views.dart';
 import 'text_ai_manager_sheet.dart';
@@ -38,6 +39,7 @@ class TextReaderScreen extends ConsumerStatefulWidget {
     this.initialSourceIndex = 0,
     this.initialPageIndex = 0,
     this.onProgressChanged,
+    this.onChapterProgressChanged,
   });
 
   final String title;
@@ -46,6 +48,8 @@ class TextReaderScreen extends ConsumerStatefulWidget {
   final int initialSourceIndex;
   final int initialPageIndex;
   final void Function(int pageIndex, int pageCount)? onProgressChanged;
+  final void Function(int chapterIndex, int pageIndex, int pageCount)?
+  onChapterProgressChanged;
 
   @override
   ConsumerState<TextReaderScreen> createState() => _TextReaderScreenState();
@@ -62,6 +66,9 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
   final Map<int, AiTextJob> _aiJobs = {};
   bool _showAiText = false;
   String? _aiConfigurationError;
+  bool _loadingSource = false;
+  String? _sourceError;
+  int _sourceLoadToken = 0;
   double? _pendingProgress;
   double? _aiSourceProgress;
   _TextLayoutContext? _lastLayoutContext;
@@ -107,15 +114,27 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     );
     _aiCacheStore = ref.read(aiCacheStoreProvider);
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
+    if (_sources.isNotEmpty && !_sources[_activeSourceIndex].isLoaded) {
+      _loadingSource = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _loadActiveSource();
+        }
+      });
+    }
   }
 
   void _emitProgress() {
     final int pageCount = _layout?.pages.length ?? 0;
     if (pageCount <= 0) {
+      widget.onChapterProgressChanged?.call(_activeSourceIndex, 0, 0);
       return;
     }
-    widget.onProgressChanged?.call(
-      _currentPageIndex.clamp(0, pageCount - 1),
+    final int pageIndex = _currentPageIndex.clamp(0, pageCount - 1);
+    widget.onProgressChanged?.call(pageIndex, pageCount);
+    widget.onChapterProgressChanged?.call(
+      _activeSourceIndex,
+      pageIndex,
       pageCount,
     );
   }
@@ -140,13 +159,15 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     super.dispose();
   }
 
-  void _selectSource(int index) {
+  Future<void> _selectSource(int index) async {
     if (index < 0 || index >= _sources.length) {
       return;
     }
+    final ReaderTextSource source = _sources[index];
     _cancelAiCacheTimer();
     _clearAiJobs();
     unawaited(_clearStoredAiCache());
+    _sourceLoadToken += 1;
     setState(() {
       _activeSourceIndex = index;
       _currentPageIndex = 0;
@@ -156,9 +177,61 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
       _pendingProgress = null;
       _aiSourceProgress = null;
       _aiCacheChecked = false;
+      _loadingSource = !source.isLoaded;
+      _sourceError = null;
       _pageController.dispose();
       _pageController = PageController();
     });
+    _emitProgress();
+    if (!source.isLoaded) {
+      await _loadActiveSource();
+    }
+  }
+
+  Future<void> _loadActiveSource() async {
+    if (_sources.isEmpty) {
+      return;
+    }
+    final int index = _activeSourceIndex;
+    final ReaderTextSource source = _sources[index];
+    final ReaderTextSourceLoader? loader = source.load;
+    if (loader == null) {
+      return;
+    }
+    final int token = ++_sourceLoadToken;
+    if (mounted) {
+      setState(() {
+        _loadingSource = true;
+        _sourceError = null;
+      });
+    }
+    try {
+      final ReaderTextSource loaded = await loader();
+      if (!mounted ||
+          token != _sourceLoadToken ||
+          index != _activeSourceIndex) {
+        return;
+      }
+      if (loaded.content.trim().isEmpty) {
+        throw Exception('Chapter content is empty');
+      }
+      setState(() {
+        _sources[index] = loaded;
+        _loadingSource = false;
+        _sourceError = null;
+        _syncKey = null;
+      });
+    } catch (error) {
+      if (!mounted ||
+          token != _sourceLoadToken ||
+          index != _activeSourceIndex) {
+        return;
+      }
+      setState(() {
+        _loadingSource = false;
+        _sourceError = 'Could not load chapter: ${describeAppError(error)}';
+      });
+    }
   }
 
   void _toggleChrome() {
@@ -871,6 +944,7 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
           Icons.error_outline_rounded,
           color: scheme.error,
         ),
+        AiJobPhase.stopped => const Icon(Icons.pause_circle_outline_rounded),
         _ => const Icon(Icons.view_list_rounded),
       };
     }
@@ -948,6 +1022,8 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     final double maxSlider = math.max(1, pageCount - 1).toDouble();
     final bool sliderEnabled = pageCount > 1;
     final bool isRtl = settings.direction == TextReaderDirection.rtl;
+    final bool hasPrevious = _activeSourceIndex > 0;
+    final bool hasNext = _activeSourceIndex < _sources.length - 1;
 
     Widget slider = Slider(
       value: sliderEnabled ? safeCurrent.toDouble().clamp(0, maxSlider) : 0,
@@ -993,9 +1069,22 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
                         color: scheme.outlineVariant.withValues(alpha: 0.5),
                       ),
                     ),
-                    padding: const EdgeInsets.fromLTRB(12, 4, 18, 4),
+                    padding: EdgeInsets.fromLTRB(
+                      hasPrevious ? SuhamaSpacing.xs : SuhamaSpacing.md,
+                      SuhamaSpacing.xs,
+                      hasNext ? SuhamaSpacing.xs : SuhamaSpacing.lg,
+                      SuhamaSpacing.xs,
+                    ),
                     child: Row(
                       children: [
+                        if (hasPrevious)
+                          IconButton(
+                            tooltip: 'Previous chapter',
+                            onPressed: _loadingSource
+                                ? null
+                                : () => _selectSource(_activeSourceIndex - 1),
+                            icon: const Icon(Icons.skip_previous_rounded),
+                          ),
                         Expanded(child: slider),
                         const SizedBox(width: 6),
                         Text(
@@ -1007,6 +1096,14 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
+                        if (hasNext)
+                          IconButton(
+                            tooltip: 'Next chapter',
+                            onPressed: _loadingSource
+                                ? null
+                                : () => _selectSource(_activeSourceIndex + 1),
+                            icon: const Icon(Icons.skip_next_rounded),
+                          ),
                       ],
                     ),
                   ),
@@ -1214,39 +1311,34 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     if (aiActive) {
       final String? configError =
           _aiConfigurationError ?? aiSettings.configurationError;
+      final String jobText = aiJob?.displayText ?? '';
+      final bool hasJobText = jobText.trim().isNotEmpty;
       if (configError != null) {
         aiDisplayContent = '';
         aiSetupError = configError;
       } else if (aiJob == null) {
         aiDisplayContent = '';
         aiSetupError = 'AI processing is not ready';
+      } else if (hasJobText) {
+        aiDisplayContent = jobText;
       } else {
+        aiDisplayContent = '';
         switch (aiJob.phase) {
           case AiJobPhase.idle:
-            aiDisplayContent = '';
             aiLoading = true;
           case AiJobPhase.running:
-            aiDisplayContent = aiJob.displayText;
-            if (aiDisplayContent.trim().isEmpty) {
-              aiLoading = true;
-              aiThinking = aiJob.units.any(
-                (AiTextUnit unit) =>
-                    unit.status == AiUnitStatus.running &&
-                    unit.reasoning.trim().isNotEmpty,
-              );
-            }
+            aiLoading = true;
+            aiThinking = aiJob.units.any(
+              (AiTextUnit unit) =>
+                  unit.status == AiUnitStatus.running &&
+                  unit.reasoning.trim().isNotEmpty,
+            );
           case AiJobPhase.done:
-            aiDisplayContent = aiJob.displayText;
-            if (aiDisplayContent.trim().isEmpty) {
-              aiDisplayContent = '';
-              aiJobError = 'The model returned an empty response';
-              aiRetry = aiJob.regenerateAll;
-            }
+            aiJobError = 'The model returned an empty response';
+            aiRetry = aiJob.regenerateAll;
           case AiJobPhase.stopped:
-            aiDisplayContent = '';
             aiStopped = true;
           case AiJobPhase.error:
-            aiDisplayContent = '';
             aiJobError = aiJob.errorMessage ?? 'AI request failed';
             aiRetry = aiJob.start;
         }
@@ -1399,7 +1491,15 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
               aiStateWidget == null;
 
           Widget body;
-          if (aiStateWidget != null) {
+          if (_loadingSource) {
+            body = const LoadingStateView(message: 'Loading chapter');
+          } else if (_sourceError != null) {
+            body = ErrorStateView(
+              title: 'Could not load chapter',
+              message: _sourceError!,
+              onRetry: _loadActiveSource,
+            );
+          } else if (aiStateWidget != null) {
             body = GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggleChrome,
@@ -1442,7 +1542,9 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
                   aiSettings: aiSettings,
                   aiJob: aiJob,
                 ),
-              if (pageCount > 0 && aiStateWidget == null)
+              if ((pageCount > 0 && aiStateWidget == null) ||
+                  _loadingSource ||
+                  _sourceError != null)
                 _buildFloatingFooter(
                   scheme: scheme,
                   text: text,

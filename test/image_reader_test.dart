@@ -12,6 +12,7 @@ import 'package:suhama/players/image/image_page_model.dart';
 import 'package:suhama/players/image/image_reader_screen.dart';
 import 'package:suhama/players/image/image_reader_settings.dart';
 import 'package:suhama/players/image/manga_upscaler.dart';
+import 'package:suhama/widgets/expressive_loader.dart';
 
 class _FakeUpscalerService extends MangaUpscalerService {
   _FakeUpscalerService(this.outputPath, {Future<String?>? pending})
@@ -535,6 +536,134 @@ void main() {
     );
     expect(await _samplePixel(ltrBytes!, 10, 10), (r: 255, g: 0, b: 0));
     expect(await _samplePixel(ltrBytes!, 60, 10), (r: 0, g: 0, b: 255));
+  });
+
+  testWidgets(
+    'chapter navigation shows conditional controls and loads lazily',
+    (WidgetTester tester) async {
+      final Uint8List p1 = (await tester.runAsync(
+        () => _solidPng(40, 60, const Color.fromARGB(255, 255, 0, 0)),
+      ))!;
+      final Uint8List p2 = (await tester.runAsync(
+        () => _solidPng(40, 60, const Color.fromARGB(255, 0, 255, 0)),
+      ))!;
+      final Completer<ReaderChapterSource> second =
+          Completer<ReaderChapterSource>();
+      final List<int> chapterIndices = [];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: ImageReaderScreen(
+              title: 'Test Manga',
+              chapterLabel: 'Chapter 1',
+              onChapterProgressChanged:
+                  (int chapterIndex, int pageIndex, int pageCount) {
+                    chapterIndices.add(chapterIndex);
+                  },
+              sources: [
+                ReaderChapterSource(
+                  label: 'Chapter 1',
+                  pages: [MangaPageSource.memory(id: 'p1', bytes: p1)],
+                ),
+                ReaderChapterSource(
+                  label: 'Chapter 2',
+                  pages: const [],
+                  load: () => second.future,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byTooltip('Previous chapter'), findsNothing);
+      expect(find.byTooltip('Next chapter'), findsOneWidget);
+      expect(find.text('Chapter 1'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Next chapter'));
+      await tester.pump();
+      expect(find.byType(ExpressiveLoader), findsOneWidget);
+      expect(find.text('Chapter 2'), findsOneWidget);
+      expect(find.byTooltip('Previous chapter'), findsOneWidget);
+      expect(find.byTooltip('Next chapter'), findsNothing);
+
+      second.complete(
+        ReaderChapterSource(
+          label: 'Chapter 2',
+          pages: [MangaPageSource.memory(id: 'p2', bytes: p2)],
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(ExpressiveLoader), findsNothing);
+      expect(find.text('1/1'), findsOneWidget);
+      expect(chapterIndices, contains(1));
+    },
+  );
+
+  testWidgets('chapter load failure shows error and retry recovers', (
+    WidgetTester tester,
+  ) async {
+    final Uint8List p1 = (await tester.runAsync(
+      () => _solidPng(40, 60, const Color.fromARGB(255, 255, 0, 0)),
+    ))!;
+    final Uint8List p2 = (await tester.runAsync(
+      () => _solidPng(40, 60, const Color.fromARGB(255, 0, 255, 0)),
+    ))!;
+    int attempts = 0;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: ImageReaderScreen(
+            title: 'Test Manga',
+            chapterLabel: 'Chapter 1',
+            sources: [
+              ReaderChapterSource(
+                label: 'Chapter 1',
+                pages: [MangaPageSource.memory(id: 'p1', bytes: p1)],
+              ),
+              ReaderChapterSource(
+                label: 'Chapter 2',
+                pages: const [],
+                load: () async {
+                  attempts += 1;
+                  if (attempts == 1) {
+                    throw Exception('Offline');
+                  }
+                  return ReaderChapterSource(
+                    label: 'Chapter 2',
+                    pages: [MangaPageSource.memory(id: 'p2', bytes: p2)],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Next chapter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load pages'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.byTooltip('Previous chapter'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(attempts, 2);
+    expect(find.text('Could not load pages'), findsNothing);
+    expect(find.text('1/1'), findsOneWidget);
   });
 
   testWidgets('paged rtl swipes advance cleanly even when diagonal', (

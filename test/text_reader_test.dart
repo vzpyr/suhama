@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:suhama/players/text/text_page_model.dart';
 import 'package:suhama/players/text/text_reader_screen.dart';
+import 'package:suhama/widgets/expressive_loader.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -138,6 +141,108 @@ void main() {
     expect(page.round(), 1);
     expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
     expect(find.text('3/$pageCount'), findsOneWidget);
+  });
+
+  testWidgets(
+    'chapter navigation shows conditional controls and loads lazily',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final Completer<ReaderTextSource> second = Completer<ReaderTextSource>();
+      final List<int> chapterIndices = [];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: TextReaderScreen(
+              title: 'Test',
+              chapterLabel: 'Chapter 1',
+              onChapterProgressChanged:
+                  (int chapterIndex, int pageIndex, int pageCount) {
+                    chapterIndices.add(chapterIndex);
+                  },
+              sources: [
+                ReaderTextSource(label: 'Chapter 1', content: 'Short chapter.'),
+                ReaderTextSource(
+                  label: 'Chapter 2',
+                  content: '',
+                  load: () => second.future,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Previous chapter'), findsNothing);
+      expect(find.byTooltip('Next chapter'), findsOneWidget);
+      expect(find.text('Chapter 1'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Next chapter'));
+      await tester.pump();
+      expect(find.byType(ExpressiveLoader), findsOneWidget);
+      expect(find.text('Chapter 2'), findsOneWidget);
+      expect(find.byTooltip('Previous chapter'), findsOneWidget);
+      expect(find.byTooltip('Next chapter'), findsNothing);
+
+      second.complete(
+        ReaderTextSource(label: 'Chapter 2', content: 'Second chapter.'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ExpressiveLoader), findsNothing);
+      expect(find.text('1/1'), findsOneWidget);
+      expect(chapterIndices, contains(1));
+    },
+  );
+
+  testWidgets('chapter load failure shows error and retry recovers', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    int attempts = 0;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: TextReaderScreen(
+            title: 'Test',
+            chapterLabel: 'Chapter 1',
+            sources: [
+              ReaderTextSource(label: 'Chapter 1', content: 'Short chapter.'),
+              ReaderTextSource(
+                label: 'Chapter 2',
+                content: '',
+                load: () async {
+                  attempts += 1;
+                  if (attempts == 1) {
+                    throw Exception('Offline');
+                  }
+                  return ReaderTextSource(
+                    label: 'Chapter 2',
+                    content: 'Second chapter.',
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next chapter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load chapter'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.byTooltip('Previous chapter'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.text('Could not load chapter'), findsNothing);
+    expect(find.text('1/1'), findsOneWidget);
   });
 
   testWidgets('settings sheet switches layout mode', (
