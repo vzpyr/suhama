@@ -74,6 +74,10 @@ void main() {
 
     await tester.tap(find.byType(SuhamaLogoPill));
     await tester.pump();
+    expect(
+      find.text('Hmph, I did not blush because you tapped me'),
+      findsOneWidget,
+    );
     await tester.pump(SuhamaMotion.medium);
     final CustomPainter blushingPainter = tester
         .widget<CustomPaint>(logoPaintFinder)
@@ -91,5 +95,19 @@ void main() {
         .widget<CustomPaint>(logoPaintFinder)
         .painter!;
     expect(settledPainter.shouldRepaint(initialPainter), isFalse);
+
+    await tester.pump(SuhamaMotion.toast);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(SuhamaLogoPill));
+    await tester.pump();
+    await tester.pump(SuhamaMotion.medium);
+    expect(
+      find.text('Do not get the wrong idea, I was not happy to see you'),
+      findsOneWidget,
+    );
+
+    await tester.pump(SuhamaMotion.toast);
+    await tester.pumpAndSettle();
   });
 }

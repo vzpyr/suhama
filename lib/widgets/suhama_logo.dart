@@ -48,8 +48,17 @@ class SuhamaLogoPill extends StatefulWidget {
 
 class _SuhamaLogoPillState extends State<SuhamaLogoPill>
     with SingleTickerProviderStateMixin {
+  static const List<String> _tapMessages = [
+    'Hmph, I did not blush because you tapped me',
+    'Do not get the wrong idea, I was not happy to see you',
+    'It is not like I missed you or anything',
+    'You have some nerve tapping me so casually',
+    'I only let you tap me because I had no choice',
+  ];
+
   late final AnimationController _blushController;
   late final Animation<double> _blush;
+  int _messageIndex = 0;
 
   @override
   void initState() {
@@ -85,6 +94,19 @@ class _SuhamaLogoPillState extends State<SuhamaLogoPill>
 
   void _blushOnTap() {
     _blushController.forward(from: 0);
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
+    if (messenger == null) {
+      return;
+    }
+    final String message = _tapMessages[_messageIndex % _tapMessages.length];
+    _messageIndex += 1;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: SuhamaMotion.toast),
+      );
   }
 
   @override
