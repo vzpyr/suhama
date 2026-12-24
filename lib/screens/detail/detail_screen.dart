@@ -488,22 +488,13 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
-          SuhamaAdaptiveContent(
-            maxWidth: SuhamaSizes.detailActionMaxWidth,
-            expand: false,
-            child: _ActionButtonsRow(
-              summary: summary,
-              trailerUrl: detail?.trailerUrl,
-              onPrimaryTap: _scrollToMedia,
-              onTrailerTap: detail?.trailerUrl != null
-                  ? () => _openUrl(context, detail!.trailerUrl!)
-                  : null,
-            ),
-          ),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: scheme.outlineVariant.withValues(alpha: 0.4),
+          _ActionButtonsRow(
+            summary: summary,
+            trailerUrl: detail?.trailerUrl,
+            onPrimaryTap: _scrollToMedia,
+            onTrailerTap: detail?.trailerUrl != null
+                ? () => _openUrl(context, detail!.trailerUrl!)
+                : null,
           ),
           Expanded(
             child: detailAsync.when(
@@ -1227,7 +1218,6 @@ class _DetailWidePane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1236,7 +1226,7 @@ class _DetailWidePane extends StatelessWidget {
             SuhamaSpacing.lg,
             SuhamaSpacing.md,
             SuhamaSpacing.lg,
-            SuhamaSpacing.sm,
+            SuhamaSpacing.xs,
           ),
           child: Text(
             title,
@@ -1244,11 +1234,6 @@ class _DetailWidePane extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-        ),
-        Divider(
-          height: 1,
-          thickness: 1,
-          color: scheme.outlineVariant.withValues(alpha: 0.3),
         ),
         Expanded(child: child),
       ],

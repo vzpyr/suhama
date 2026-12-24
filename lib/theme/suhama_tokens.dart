@@ -50,8 +50,8 @@ abstract final class SuhamaSizes {
   static const double navLabel = 12;
   static const double railWidth = 120;
   static const double railItemHeight = 76;
-  static const double railPillWidth = 84;
-  static const double railPillHeight = 52;
+  static const double railPillWidth = 104;
+  static const double railPillHeight = 68;
   static const double rowVerticalPadding = 14;
   static const double goodContentMaxWidth = 1280;
   static const double narrowContentMaxWidth = 960;
@@ -59,7 +59,6 @@ abstract final class SuhamaSizes {
   static const double settingsContentMaxWidth = 880;
   static const double detailWideHeaderHeight = 240;
   static const double detailWideHeaderMinHeight = 192;
-  static const double detailActionMaxWidth = 720;
   static const double controlHeight = 48;
   static const double switcherSegmentWidth = 48;
   static const double switcherSegmentHeight = controlHeight;

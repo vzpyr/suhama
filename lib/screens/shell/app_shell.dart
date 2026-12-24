@@ -216,6 +216,7 @@ class _AnimatedSideNavRail extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(vertical: SuhamaSpacing.lg),
             child: SizedBox(
+              width: SuhamaSizes.railWidth,
               height: itemHeight * destinations.length,
               child: Stack(
                 children: [
@@ -237,56 +238,67 @@ class _AnimatedSideNavRail extends StatelessWidget {
                     children: [
                       for (int i = 0; i < destinations.length; i++)
                         SizedBox(
+                          width: SuhamaSizes.railWidth,
                           height: itemHeight,
-                          child: Semantics(
-                            button: true,
-                            selected: i == safeIndex,
-                            child: Material(
-                              type: MaterialType.transparency,
-                              child: InkWell(
-                                borderRadius: SuhamaRadii.xl,
-                                onTap: () => onSelected(i),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    SizedBox(
-                                      width: pillWidth,
-                                      height: pillHeight,
-                                      child: AnimatedSwitcher(
-                                        duration: SuhamaMotion.label,
-                                        switchInCurve: SuhamaMotion.enter,
-                                        switchOutCurve: SuhamaMotion.exit,
-                                        child: Icon(
-                                          i == safeIndex
-                                              ? destinations[i].selectedIcon
-                                              : destinations[i].icon,
-                                          key: ValueKey<bool>(i == safeIndex),
-                                          size: SuhamaSizes.navIcon,
-                                          color: i == safeIndex
-                                              ? scheme.onSecondaryContainer
-                                              : scheme.onSurfaceVariant,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: SuhamaSpacing.sm,
+                              vertical: SuhamaSpacing.xs,
+                            ),
+                            child: Semantics(
+                              button: true,
+                              selected: i == safeIndex,
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: InkWell(
+                                  borderRadius: SuhamaRadii.xl,
+                                  onTap: () => onSelected(i),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: pillWidth,
+                                        height: SuhamaSizes.navPillHeight,
+                                        child: AnimatedSwitcher(
+                                          duration: SuhamaMotion.label,
+                                          switchInCurve: SuhamaMotion.enter,
+                                          switchOutCurve: SuhamaMotion.exit,
+                                          child: Icon(
+                                            i == safeIndex
+                                                ? destinations[i].selectedIcon
+                                                : destinations[i].icon,
+                                            key: ValueKey<bool>(i == safeIndex),
+                                            size: SuhamaSizes.navIcon,
+                                            color: i == safeIndex
+                                                ? scheme.onSecondaryContainer
+                                                : scheme.onSurfaceVariant,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(height: SuhamaSpacing.xs),
-                                    AnimatedDefaultTextStyle(
-                                      duration: SuhamaMotion.label,
-                                      curve: SuhamaMotion.enter,
-                                      style: text.labelMedium!.copyWith(
-                                        fontWeight: i == safeIndex
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        color: i == safeIndex
-                                            ? scheme.onSurface
-                                            : scheme.onSurfaceVariant,
+                                      const SizedBox(height: SuhamaSpacing.xs),
+                                      SizedBox(
+                                        width: pillWidth,
+                                        child: AnimatedDefaultTextStyle(
+                                          duration: SuhamaMotion.label,
+                                          curve: SuhamaMotion.enter,
+                                          style: text.labelMedium!.copyWith(
+                                            fontWeight: i == safeIndex
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: i == safeIndex
+                                                ? scheme.onSecondaryContainer
+                                                : scheme.onSurfaceVariant,
+                                          ),
+                                          child: Text(
+                                            destinations[i].label,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
                                       ),
-                                      child: Text(
-                                        destinations[i].label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

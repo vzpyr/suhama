@@ -11,12 +11,10 @@ class SuhamaAdaptiveContent extends StatelessWidget {
     super.key,
     required this.child,
     this.maxWidth = SuhamaSizes.goodContentMaxWidth,
-    this.expand = true,
   });
 
   final Widget child;
   final double maxWidth;
-  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -24,13 +22,11 @@ class SuhamaAdaptiveContent extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
-        child: expand
-            ? SizedBox(
-                width: double.infinity,
-                height: double.infinity,
-                child: child,
-              )
-            : child,
+        child: SizedBox(
+          width: double.infinity,
+          height: double.infinity,
+          child: child,
+        ),
       ),
     );
   }
