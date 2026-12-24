@@ -2,15 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suhama/theme/suhama_tokens.dart';
 import 'package:suhama/widgets/suhama_logo.dart';
+import 'package:suhama/widgets/suhama_toast.dart';
 
 void main() {
-  test('header logo toast visibility matches blush duration', () {
-    expect(
-      SuhamaMotion.toastTransition * 2 + SuhamaMotion.toast,
-      SuhamaMotion.blush,
-    );
-  });
-
   for (final Brightness brightness in Brightness.values) {
     testWidgets('header logo renders the kanji glyph without a pill', (
       WidgetTester tester,
@@ -85,7 +79,18 @@ void main() {
       find.text("Hmph, I didn't blush because you tapped me (¬_¬)"),
       findsOneWidget,
     );
-    await tester.pump(SuhamaMotion.medium);
+    FadeTransition toastFade() => tester.widget<FadeTransition>(
+      find.descendant(
+        of: find.byType(SuhamaToast),
+        matching: find.byType(FadeTransition),
+      ),
+    );
+    expect(toastFade().opacity.value, 0);
+    await tester.pump(SuhamaMotion.fast);
+    expect(toastFade().opacity.value, greaterThan(0));
+    expect(toastFade().opacity.value, lessThan(1));
+    await tester.pump(SuhamaMotion.fast);
+    expect(toastFade().opacity.value, 1);
     final CustomPainter blushingPainter = tester
         .widget<CustomPaint>(logoPaintFinder)
         .painter!;
@@ -103,9 +108,8 @@ void main() {
         .painter!;
     expect(settledPainter.shouldRepaint(initialPainter), isFalse);
 
-    await tester.pump(SuhamaMotion.blush);
     await tester.pumpAndSettle();
-    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byType(SuhamaToast), findsNothing);
 
     await tester.tap(find.byType(SuhamaLogoPill));
     await tester.pump();
@@ -116,8 +120,6 @@ void main() {
     );
 
     await tester.pumpAndSettle();
-    await tester.pump(SuhamaMotion.toast);
-    await tester.pumpAndSettle();
-    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byType(SuhamaToast), findsNothing);
   });
 }
