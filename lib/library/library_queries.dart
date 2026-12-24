@@ -19,45 +19,44 @@ enum LibrarySource {
   };
 }
 
-LibraryTrackingStatus libraryStatusFromAniList(AniListListStatus status) {
-  return switch (status) {
-    AniListListStatus.planning => LibraryTrackingStatus.planned,
-    AniListListStatus.current => LibraryTrackingStatus.inProgress,
-    AniListListStatus.paused => LibraryTrackingStatus.paused,
-    AniListListStatus.completed => LibraryTrackingStatus.completed,
-    AniListListStatus.dropped => LibraryTrackingStatus.dropped,
-    AniListListStatus.repeating => LibraryTrackingStatus.repeating,
-  };
+class LibraryStatusOption {
+  const LibraryStatusOption({required this.key, required this.label});
+
+  final String key;
+  final String label;
 }
 
-LibraryTrackingStatus libraryStatusFromSimkl(SimklListStatus status) {
-  return switch (status) {
-    SimklListStatus.plantowatch => LibraryTrackingStatus.planned,
-    SimklListStatus.watching => LibraryTrackingStatus.inProgress,
-    SimklListStatus.hold => LibraryTrackingStatus.paused,
-    SimklListStatus.completed => LibraryTrackingStatus.completed,
-    SimklListStatus.dropped => LibraryTrackingStatus.dropped,
-  };
-}
-
-LibraryTrackingStatus libraryStatusFromHardcover(HardcoverListStatus status) {
-  return switch (status) {
-    HardcoverListStatus.wantToRead => LibraryTrackingStatus.planned,
-    HardcoverListStatus.currentlyReading => LibraryTrackingStatus.inProgress,
-    HardcoverListStatus.read => LibraryTrackingStatus.completed,
-    HardcoverListStatus.paused => LibraryTrackingStatus.paused,
-    HardcoverListStatus.didNotFinish => LibraryTrackingStatus.dropped,
-    HardcoverListStatus.ignored => LibraryTrackingStatus.dropped,
-  };
-}
-
-LibraryTrackingStatus libraryStatusFromYamtrack(YamtrackListStatus status) {
-  return switch (status) {
-    YamtrackListStatus.planning => LibraryTrackingStatus.planned,
-    YamtrackListStatus.inProgress => LibraryTrackingStatus.inProgress,
-    YamtrackListStatus.paused => LibraryTrackingStatus.paused,
-    YamtrackListStatus.completed => LibraryTrackingStatus.completed,
-    YamtrackListStatus.dropped => LibraryTrackingStatus.dropped,
+List<LibraryStatusOption> libraryStatusOptionsFor(
+  LibrarySource source,
+  MediaDomain domain,
+) {
+  return switch (source) {
+    LibrarySource.local => [
+      for (final LibraryTrackingStatus status
+          in LibraryFieldRules.allowedStatuses(isMovie: false))
+        LibraryStatusOption(key: status.name, label: status.labelFor(domain)),
+    ],
+    LibrarySource.native =>
+      domain == MediaDomain.tv
+          ? [
+              for (final SimklListStatus status in SimklListStatus.values)
+                LibraryStatusOption(key: status.name, label: status.label),
+            ]
+          : [
+              for (final AniListListStatus status in AniListListStatus.values)
+                LibraryStatusOption(
+                  key: status.name,
+                  label: status.labelFor(domain),
+                ),
+            ],
+    LibrarySource.hardcover => [
+      for (final HardcoverListStatus status in HardcoverListStatus.values)
+        LibraryStatusOption(key: status.name, label: status.label),
+    ],
+    LibrarySource.yamtrack => [
+      for (final YamtrackListStatus status in YamtrackListStatus.values)
+        LibraryStatusOption(key: status.name, label: status.label),
+    ],
   };
 }
 
@@ -207,14 +206,13 @@ int _compareNullableInt(int? a, int? b, {required bool descending}) {
 List<AniListCollectionItem> queryRemoteCollectionItems(
   Iterable<AniListCollectionItem> items, {
   required MediaDomain domain,
-  LibraryTrackingStatus? status,
+  AniListListStatus? status,
   LibrarySort sort = LibrarySort.updated,
 }) {
   final List<AniListCollectionItem> results = [
     for (final AniListCollectionItem item in items)
       if (item.summary.domain == domain &&
-          (status == null ||
-              libraryStatusFromAniList(item.entry.status) == status))
+          (status == null || item.entry.status == status))
         item,
   ];
   results.sort(
@@ -224,17 +222,18 @@ List<AniListCollectionItem> queryRemoteCollectionItems(
   return results;
 }
 
-Map<LibraryTrackingStatus, List<AniListCollectionItem>>
-groupRemoteItemsByStatus(Iterable<AniListCollectionItem> items) {
-  final Map<LibraryTrackingStatus, List<AniListCollectionItem>> grouped = {
-    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+Map<AniListListStatus, List<AniListCollectionItem>> groupRemoteItemsByStatus(
+  Iterable<AniListCollectionItem> items,
+) {
+  final Map<AniListListStatus, List<AniListCollectionItem>> grouped = {
+    for (final AniListListStatus status in AniListListStatus.values)
       status: <AniListCollectionItem>[],
   };
   for (final AniListCollectionItem item in items) {
-    grouped[libraryStatusFromAniList(item.entry.status)]!.add(item);
+    grouped[item.entry.status]!.add(item);
   }
   return {
-    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+    for (final AniListListStatus status in AniListListStatus.values)
       if (grouped[status]!.isNotEmpty) status: grouped[status]!,
   };
 }
@@ -327,13 +326,12 @@ int _compareNullableScore(double a, double b, {required bool descending}) {
 
 List<SimklCollectionItem> querySimklCollectionItems(
   Iterable<SimklCollectionItem> items, {
-  LibraryTrackingStatus? status,
+  SimklListStatus? status,
   LibrarySort sort = LibrarySort.updated,
 }) {
   final List<SimklCollectionItem> results = [
     for (final SimklCollectionItem item in items)
-      if (status == null || libraryStatusFromSimkl(item.entry.status) == status)
-        item,
+      if (status == null || item.entry.status == status) item,
   ];
   results.sort(
     (SimklCollectionItem a, SimklCollectionItem b) =>
@@ -342,18 +340,18 @@ List<SimklCollectionItem> querySimklCollectionItems(
   return results;
 }
 
-Map<LibraryTrackingStatus, List<SimklCollectionItem>> groupSimklItemsByStatus(
+Map<SimklListStatus, List<SimklCollectionItem>> groupSimklItemsByStatus(
   Iterable<SimklCollectionItem> items,
 ) {
-  final Map<LibraryTrackingStatus, List<SimklCollectionItem>> grouped = {
-    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+  final Map<SimklListStatus, List<SimklCollectionItem>> grouped = {
+    for (final SimklListStatus status in SimklListStatus.values)
       status: <SimklCollectionItem>[],
   };
   for (final SimklCollectionItem item in items) {
-    grouped[libraryStatusFromSimkl(item.entry.status)]!.add(item);
+    grouped[item.entry.status]!.add(item);
   }
   return {
-    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+    for (final SimklListStatus status in SimklListStatus.values)
       if (grouped[status]!.isNotEmpty) status: grouped[status]!,
   };
 }
@@ -405,14 +403,12 @@ int _compareSimklItems(
 
 List<HardcoverCollectionItem> queryHardcoverCollectionItems(
   Iterable<HardcoverCollectionItem> items, {
-  LibraryTrackingStatus? status,
+  HardcoverListStatus? status,
   LibrarySort sort = LibrarySort.updated,
 }) {
   final List<HardcoverCollectionItem> results = [
     for (final HardcoverCollectionItem item in items)
-      if (status == null ||
-          libraryStatusFromHardcover(item.entry.status) == status)
-        item,
+      if (status == null || item.entry.status == status) item,
   ];
   results.sort(
     (HardcoverCollectionItem a, HardcoverCollectionItem b) =>
@@ -421,17 +417,17 @@ List<HardcoverCollectionItem> queryHardcoverCollectionItems(
   return results;
 }
 
-Map<LibraryTrackingStatus, List<HardcoverCollectionItem>>
+Map<HardcoverListStatus, List<HardcoverCollectionItem>>
 groupHardcoverItemsByStatus(Iterable<HardcoverCollectionItem> items) {
-  final Map<LibraryTrackingStatus, List<HardcoverCollectionItem>> grouped = {
-    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+  final Map<HardcoverListStatus, List<HardcoverCollectionItem>> grouped = {
+    for (final HardcoverListStatus status in HardcoverListStatus.values)
       status: <HardcoverCollectionItem>[],
   };
   for (final HardcoverCollectionItem item in items) {
-    grouped[libraryStatusFromHardcover(item.entry.status)]!.add(item);
+    grouped[item.entry.status]!.add(item);
   }
   return {
-    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+    for (final HardcoverListStatus status in HardcoverListStatus.values)
       if (grouped[status]!.isNotEmpty) status: grouped[status]!,
   };
 }
@@ -488,13 +484,12 @@ int _compareHardcoverItems(
 
 List<YamtrackMediaEntry> queryYamtrackCollectionItems(
   Iterable<YamtrackMediaEntry> items, {
-  LibraryTrackingStatus? status,
+  YamtrackListStatus? status,
   LibrarySort sort = LibrarySort.updated,
 }) {
   final List<YamtrackMediaEntry> results = [
     for (final YamtrackMediaEntry item in items)
-      if (status == null || libraryStatusFromYamtrack(item.status) == status)
-        item,
+      if (status == null || item.status == status) item,
   ];
   results.sort(
     (YamtrackMediaEntry a, YamtrackMediaEntry b) =>
@@ -503,18 +498,18 @@ List<YamtrackMediaEntry> queryYamtrackCollectionItems(
   return results;
 }
 
-Map<LibraryTrackingStatus, List<YamtrackMediaEntry>> groupYamtrackItemsByStatus(
+Map<YamtrackListStatus, List<YamtrackMediaEntry>> groupYamtrackItemsByStatus(
   Iterable<YamtrackMediaEntry> items,
 ) {
-  final Map<LibraryTrackingStatus, List<YamtrackMediaEntry>> grouped = {
-    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+  final Map<YamtrackListStatus, List<YamtrackMediaEntry>> grouped = {
+    for (final YamtrackListStatus status in YamtrackListStatus.values)
       status: <YamtrackMediaEntry>[],
   };
   for (final YamtrackMediaEntry item in items) {
-    grouped[libraryStatusFromYamtrack(item.status)]!.add(item);
+    grouped[item.status]!.add(item);
   }
   return {
-    for (final LibraryTrackingStatus status in LibraryTrackingStatus.values)
+    for (final YamtrackListStatus status in YamtrackListStatus.values)
       if (grouped[status]!.isNotEmpty) status: grouped[status]!,
   };
 }

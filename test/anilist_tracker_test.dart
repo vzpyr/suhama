@@ -983,16 +983,16 @@ void main() {
     final List<AniListCollectionItem> filtered = queryRemoteCollectionItems(
       items,
       domain: MediaDomain.anime,
-      status: LibraryTrackingStatus.inProgress,
+      status: AniListListStatus.current,
     );
     expect(filtered.length, 1);
     expect(filtered.first.entry.mediaId, 10);
 
-    final Map<LibraryTrackingStatus, List<AniListCollectionItem>> grouped =
+    final Map<AniListListStatus, List<AniListCollectionItem>> grouped =
         groupRemoteItemsByStatus(items);
     expect(grouped.keys.toSet(), {
-      LibraryTrackingStatus.inProgress,
-      LibraryTrackingStatus.completed,
+      AniListListStatus.current,
+      AniListListStatus.completed,
     });
   });
 

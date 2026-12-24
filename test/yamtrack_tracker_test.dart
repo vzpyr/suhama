@@ -152,26 +152,26 @@ void main() {
   });
 
   group('status and target mapping', () {
-    test('maps Yamtrack statuses 0-4 to LibraryTrackingStatus', () {
+    test('parses Yamtrack statuses 0-4 with tracker labels', () {
       expect(
-        libraryStatusFromYamtrack(YamtrackListStatus.fromApi(0)),
-        LibraryTrackingStatus.planned,
+        [
+          for (int value = 0; value <= 4; value++)
+            YamtrackListStatus.fromApi(value),
+        ],
+        [
+          YamtrackListStatus.planning,
+          YamtrackListStatus.inProgress,
+          YamtrackListStatus.paused,
+          YamtrackListStatus.completed,
+          YamtrackListStatus.dropped,
+        ],
       );
       expect(
-        libraryStatusFromYamtrack(YamtrackListStatus.fromApi(1)),
-        LibraryTrackingStatus.inProgress,
-      );
-      expect(
-        libraryStatusFromYamtrack(YamtrackListStatus.fromApi(2)),
-        LibraryTrackingStatus.paused,
-      );
-      expect(
-        libraryStatusFromYamtrack(YamtrackListStatus.fromApi(3)),
-        LibraryTrackingStatus.completed,
-      );
-      expect(
-        libraryStatusFromYamtrack(YamtrackListStatus.fromApi(4)),
-        LibraryTrackingStatus.dropped,
+        [
+          for (final YamtrackListStatus status in YamtrackListStatus.values)
+            status.label,
+        ],
+        ['Planning', 'In progress', 'Paused', 'Completed', 'Dropped'],
       );
     });
 
@@ -561,7 +561,7 @@ void main() {
       ];
       final List<YamtrackMediaEntry> filtered = queryYamtrackCollectionItems(
         items,
-        status: LibraryTrackingStatus.inProgress,
+        status: YamtrackListStatus.inProgress,
         sort: LibrarySort.titleAsc,
       );
       expect(filtered.map((e) => e.title), ['Alpha', 'Zeta']);
@@ -570,11 +570,11 @@ void main() {
         sort: LibrarySort.ratingHigh,
       );
       expect(byScore.map((e) => e.title), ['Alpha', 'Gamma', 'Zeta']);
-      final Map<LibraryTrackingStatus, List<YamtrackMediaEntry>> grouped =
+      final Map<YamtrackListStatus, List<YamtrackMediaEntry>> grouped =
           groupYamtrackItemsByStatus(items);
       expect(grouped.keys, [
-        LibraryTrackingStatus.inProgress,
-        LibraryTrackingStatus.completed,
+        YamtrackListStatus.inProgress,
+        YamtrackListStatus.completed,
       ]);
     });
   });

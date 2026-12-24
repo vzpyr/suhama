@@ -782,4 +782,99 @@ void main() {
       );
     });
   });
+
+  test(
+    'status options expose only each source statuses for every category',
+    () {
+      List<String> labels(LibrarySource source, MediaDomain domain) {
+        return libraryStatusOptionsFor(
+          source,
+          domain,
+        ).map((LibraryStatusOption option) => option.label).toList();
+      }
+
+      expect(labels(LibrarySource.local, MediaDomain.anime), [
+        'Plan to watch',
+        'Watching',
+        'Paused',
+        'Completed',
+        'Dropped',
+        'Rewatching',
+      ]);
+      expect(labels(LibrarySource.local, MediaDomain.tv), [
+        'Plan to watch',
+        'Watching',
+        'Paused',
+        'Completed',
+        'Dropped',
+        'Rewatching',
+      ]);
+      expect(labels(LibrarySource.local, MediaDomain.manga), [
+        'Plan to read',
+        'Reading',
+        'Paused',
+        'Completed',
+        'Dropped',
+        'Rereading',
+      ]);
+      expect(labels(LibrarySource.local, MediaDomain.books), [
+        'Plan to read',
+        'Reading',
+        'Paused',
+        'Completed',
+        'Dropped',
+        'Rereading',
+      ]);
+
+      expect(labels(LibrarySource.native, MediaDomain.anime), [
+        'Watching',
+        'Plan to watch',
+        'Completed',
+        'Dropped',
+        'Paused',
+        'Rewatching',
+      ]);
+      expect(labels(LibrarySource.native, MediaDomain.tv), [
+        'Watching',
+        'Plan to watch',
+        'Completed',
+        'Paused',
+        'Dropped',
+      ]);
+      expect(labels(LibrarySource.native, MediaDomain.manga), [
+        'Reading',
+        'Plan to read',
+        'Completed',
+        'Dropped',
+        'Paused',
+        'Rereading',
+      ]);
+      expect(labels(LibrarySource.native, MediaDomain.books), [
+        'Reading',
+        'Plan to read',
+        'Completed',
+        'Dropped',
+        'Paused',
+        'Rereading',
+      ]);
+
+      for (final MediaDomain domain in MediaDomain.values) {
+        expect(labels(LibrarySource.hardcover, domain), [
+          'Want to read',
+          'Currently reading',
+          'Read',
+          'Paused',
+          'Did not finish',
+          'Ignored',
+        ]);
+        expect(labels(LibrarySource.yamtrack, domain), [
+          'Planning',
+          'In progress',
+          'Paused',
+          'Completed',
+          'Dropped',
+        ]);
+      }
+    },
+  );
 }

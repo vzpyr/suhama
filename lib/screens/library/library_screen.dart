@@ -61,7 +61,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   bool _sourceChosen = false;
   MediaDomain _domain = MediaDomain.anime;
   bool _domainChosen = false;
-  LibraryTrackingStatus? _statusFilter;
+  String? _statusFilterKey;
   bool _statusFilterChosen = false;
   LibrarySort _sort = LibrarySort.updated;
   bool _sortChosen = false;
@@ -132,11 +132,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       prefs.getString(_domainPrefKey),
     );
     final bool hasSavedStatus = prefs.containsKey(_statusFilterPrefKey);
-    final LibraryTrackingStatus? savedStatus = hasSavedStatus
-        ? _enumByName(
-            LibraryTrackingStatus.values,
-            prefs.getString(_statusFilterPrefKey),
-          )
+    final String? savedStatus = hasSavedStatus
+        ? prefs.getString(_statusFilterPrefKey)
         : null;
     final LibrarySort? savedSort = _enumByName(
       LibrarySort.values,
@@ -159,8 +156,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     }
     if (!_statusFilterChosen &&
         hasSavedStatus &&
-        savedStatus != _statusFilter) {
-      _statusFilter = savedStatus;
+        savedStatus != _statusFilterKey) {
+      _statusFilterKey = savedStatus;
       changed = true;
     }
     if (!_sortChosen && savedSort != null && savedSort != _sort) {
@@ -236,6 +233,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       hardcoverConnected: hardcoverConnected,
       yamtrackConnected: yamtrackAuth.isLoggedIn,
     );
+    final List<LibraryStatusOption> statusOptions = libraryStatusOptionsFor(
+      activeSource,
+      _domain,
+    );
+    final String? activeStatusKey =
+        statusOptions.any((LibraryStatusOption option) {
+          return option.key == _statusFilterKey;
+        })
+        ? _statusFilterKey
+        : null;
     final bool isRemote = activeSource != LibrarySource.local;
     final bool isYamtrackRemote = activeSource == LibrarySource.yamtrack;
     final bool isSimklRemote =
@@ -330,8 +337,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     setState(() {
                       _slideDirection = index > _domain.index ? 1 : -1;
                       _domain = next;
+                      _statusFilterKey = null;
                     });
                     _saveStringPref(_domainPrefKey, next.name);
+                    _saveStringPref(_statusFilterPrefKey, null);
                   },
                 ),
               ),
@@ -363,8 +372,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     setState(() {
                       _slideDirection = nextIndex >= prevIndex ? 1 : -1;
                       _source = next;
+                      _statusFilterKey = null;
                     });
                     _saveStringPref(_sourcePrefKey, next.name);
+                    _saveStringPref(_statusFilterPrefKey, null);
                   },
                 ),
               ),
@@ -380,29 +391,28 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     horizontal: 16,
                     vertical: 4,
                   ),
-                  itemCount: LibraryTrackingStatus.values.length + 1,
+                  itemCount: statusOptions.length + 1,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (BuildContext context, int index) {
-                    final LibraryTrackingStatus? status = index == 0
+                    final LibraryStatusOption? option = index == 0
                         ? null
-                        : LibraryTrackingStatus.values[index - 1];
-                    final bool selected = status == _statusFilter;
-                    final String label = status == null
-                        ? 'All'
-                        : status.labelFor(_domain);
+                        : statusOptions[index - 1];
+                    final String? key = option?.key;
+                    final bool selected = key == activeStatusKey;
+                    final String label = option?.label ?? 'All';
                     return ChoiceChip(
                       label: Text(label),
                       selected: selected,
                       showCheckmark: false,
                       chipAnimationStyle: SuhamaMotion.instant,
                       onSelected: (_) {
-                        if (selected) {
+                        if (key == _statusFilterKey) {
                           return;
                         }
                         HapticFeedback.selectionClick();
                         _statusFilterChosen = true;
-                        setState(() => _statusFilter = status);
-                        _saveStringPref(_statusFilterPrefKey, status?.name);
+                        setState(() => _statusFilterKey = key);
+                        _saveStringPref(_statusFilterPrefKey, key);
                       },
                     );
                   },
@@ -502,7 +512,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               },
               child: KeyedSubtree(
                 key: ValueKey<String>(
-                  '${activeSource.name}|${_domain.name}|${_statusFilter?.name ?? 'all'}|${_sort.name}|${_viewMode.name}',
+                  '${activeSource.name}|${_domain.name}|${activeStatusKey ?? 'all'}|${_sort.name}|${_viewMode.name}',
                 ),
                 child: isRemote
                     ? (isYamtrackRemote
@@ -802,7 +812,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final List<LibraryEntry> entries = queryLibraryEntries(
       all,
       domain: _domain,
-      status: _statusFilter,
+      status: _enumByName(LibraryTrackingStatus.values, _statusFilterKey),
       sort: _sort,
     );
     if (entries.isEmpty) {
@@ -894,7 +904,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final List<AniListCollectionItem> items = queryRemoteCollectionItems(
       all,
       domain: _domain,
-      status: _statusFilter,
+      status: _enumByName(AniListListStatus.values, _statusFilterKey),
       sort: _sort,
     );
     if (items.isEmpty) {
@@ -998,7 +1008,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     List<AniListCollectionItem> items,
     AniListScoreFormat scoreFormat,
   ) {
-    final Map<LibraryTrackingStatus, List<AniListCollectionItem>> groups =
+    final Map<AniListListStatus, List<AniListCollectionItem>> groups =
         groupRemoteItemsByStatus(items);
     final Map<String, String> scoreLabels = {
       for (final AniListCollectionItem item in items)
@@ -1013,7 +1023,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     };
     return Column(
       children: [
-        for (final MapEntry<LibraryTrackingStatus, List<AniListCollectionItem>>
+        for (final MapEntry<AniListListStatus, List<AniListCollectionItem>>
             group
             in groups.entries)
           MediaCarousel(
@@ -1104,7 +1114,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     }
     final List<SimklCollectionItem> items = querySimklCollectionItems(
       all,
-      status: _statusFilter,
+      status: _enumByName(SimklListStatus.values, _statusFilterKey),
       sort: _sort,
     );
     if (items.isEmpty) {
@@ -1200,7 +1210,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   Widget _buildSimklCarousels(List<SimklCollectionItem> items) {
-    final Map<LibraryTrackingStatus, List<SimklCollectionItem>> groups =
+    final Map<SimklListStatus, List<SimklCollectionItem>> groups =
         groupSimklItemsByStatus(items);
     final Map<String, SimklCollectionItem> byKey = {
       for (final SimklCollectionItem item in items)
@@ -1212,11 +1222,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
     return Column(
       children: [
-        for (final MapEntry<LibraryTrackingStatus, List<SimklCollectionItem>>
-            group
+        for (final MapEntry<SimklListStatus, List<SimklCollectionItem>> group
             in groups.entries)
           MediaCarousel(
-            title: group.key.labelFor(_domain),
+            title: group.key.label,
             items: [
               for (final SimklCollectionItem item in group.value) item.summary,
             ],
@@ -1311,7 +1320,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     }
     final List<HardcoverCollectionItem> items = queryHardcoverCollectionItems(
       all,
-      status: _statusFilter,
+      status: _enumByName(HardcoverListStatus.values, _statusFilterKey),
       sort: _sort,
     );
     if (items.isEmpty) {
@@ -1405,7 +1414,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   Widget _buildHardcoverCarousels(List<HardcoverCollectionItem> items) {
-    final Map<LibraryTrackingStatus, List<HardcoverCollectionItem>> groups =
+    final Map<HardcoverListStatus, List<HardcoverCollectionItem>> groups =
         groupHardcoverItemsByStatus(items);
     final Map<String, HardcoverCollectionItem> byKey = {
       for (final HardcoverCollectionItem item in items)
@@ -1413,14 +1422,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     };
     return Column(
       children: [
-        for (final MapEntry<
-              LibraryTrackingStatus,
-              List<HardcoverCollectionItem>
-            >
+        for (final MapEntry<HardcoverListStatus, List<HardcoverCollectionItem>>
             group
             in groups.entries)
           MediaCarousel(
-            title: group.key.labelFor(_domain),
+            title: group.key.label,
             items: [
               for (final HardcoverCollectionItem item in group.value)
                 item.summary,
@@ -1510,7 +1516,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     }
     final List<YamtrackMediaEntry> items = queryYamtrackCollectionItems(
       all,
-      status: _statusFilter,
+      status: _enumByName(YamtrackListStatus.values, _statusFilterKey),
       sort: _sort,
     );
     if (items.isEmpty) {
@@ -1604,7 +1610,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   Widget _buildYamtrackCarousels(List<YamtrackMediaEntry> items) {
-    final Map<LibraryTrackingStatus, List<YamtrackMediaEntry>> groups =
+    final Map<YamtrackListStatus, List<YamtrackMediaEntry>> groups =
         groupYamtrackItemsByStatus(items);
     final Map<String, YamtrackMediaEntry> byKey = {
       for (final YamtrackMediaEntry item in items)
@@ -1621,11 +1627,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
     return Column(
       children: [
-        for (final MapEntry<LibraryTrackingStatus, List<YamtrackMediaEntry>>
-            group
+        for (final MapEntry<YamtrackListStatus, List<YamtrackMediaEntry>> group
             in groups.entries)
           MediaCarousel(
-            title: group.key.labelFor(_domain),
+            title: group.key.label,
             items: [
               for (final YamtrackMediaEntry item in group.value)
                 item.toMediaSummary(),
@@ -2495,8 +2500,7 @@ class _HardcoverRemoteListTile extends StatelessWidget {
     final String progressLabel = _hardcoverProgressLabel(item);
     final List<Widget> chips = [
       _LibraryChip(
-        label: libraryStatusFromHardcover(entry.status)
-            .labelFor(summary.domain),
+        label: entry.status.label,
         background: scheme.secondaryContainer,
         foreground: scheme.onSecondaryContainer,
       ),

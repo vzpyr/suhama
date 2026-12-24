@@ -10,7 +10,6 @@ import 'package:suhama/core/catalog_provider.dart';
 import 'package:suhama/core/config.dart';
 import 'package:suhama/core/enums.dart';
 import 'package:suhama/core/models.dart';
-import 'package:suhama/library/library_models.dart';
 import 'package:suhama/library/library_queries.dart';
 import 'package:suhama/tracker/hardcover_entry_sheet.dart';
 import 'package:suhama/tracker/hardcover_tracker_client.dart';
@@ -151,10 +150,6 @@ void main() {
       });
       expect(validateHardcoverDate('2026-02-30'), isNotNull);
       expect(validateHardcoverDate('2026-02-03'), isNull);
-      expect(
-        libraryStatusFromHardcover(HardcoverListStatus.read),
-        LibraryTrackingStatus.completed,
-      );
     });
 
     test('filters and sorts Hardcover collection items', () {
@@ -181,10 +176,10 @@ void main() {
         pages: 200,
       );
       expect(
-        queryHardcoverCollectionItems(
-          [completed, reading],
-          status: LibraryTrackingStatus.completed,
-        ).map((item) => item.summary.title),
+        queryHardcoverCollectionItems([
+          completed,
+          reading,
+        ], status: HardcoverListStatus.read).map((item) => item.summary.title),
         ['Alpha'],
       );
       expect(
@@ -195,8 +190,8 @@ void main() {
         ['Beta', 'Alpha'],
       );
       expect(groupHardcoverItemsByStatus([completed, reading]).keys, [
-        LibraryTrackingStatus.inProgress,
-        LibraryTrackingStatus.completed,
+        HardcoverListStatus.currentlyReading,
+        HardcoverListStatus.read,
       ]);
     });
   });
