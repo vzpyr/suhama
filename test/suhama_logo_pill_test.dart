@@ -4,6 +4,13 @@ import 'package:suhama/theme/suhama_tokens.dart';
 import 'package:suhama/widgets/suhama_logo.dart';
 
 void main() {
+  test('header logo toast visibility matches blush duration', () {
+    expect(
+      SuhamaMotion.toastTransition * 2 + SuhamaMotion.toast,
+      SuhamaMotion.blush,
+    );
+  });
+
   for (final Brightness brightness in Brightness.values) {
     testWidgets('header logo renders the kanji glyph without a pill', (
       WidgetTester tester,
@@ -96,8 +103,9 @@ void main() {
         .painter!;
     expect(settledPainter.shouldRepaint(initialPainter), isFalse);
 
-    await tester.pump(SuhamaMotion.toast);
+    await tester.pump(SuhamaMotion.blush);
     await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
 
     await tester.tap(find.byType(SuhamaLogoPill));
     await tester.pump();
@@ -107,7 +115,9 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.pumpAndSettle();
     await tester.pump(SuhamaMotion.toast);
     await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
   });
 }

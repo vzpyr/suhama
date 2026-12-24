@@ -103,9 +103,13 @@ class _SuhamaLogoPillState extends State<SuhamaLogoPill>
     final String message = _tapMessages[_messageIndex % _tapMessages.length];
     _messageIndex += 1;
     messenger
-      ..hideCurrentSnackBar()
+      ..removeCurrentSnackBar()
       ..showSnackBar(
         SnackBar(content: Text(message), duration: SuhamaMotion.toast),
+        snackBarAnimationStyle: AnimationStyle(
+          duration: SuhamaMotion.toastTransition,
+          reverseDuration: SuhamaMotion.toastTransition,
+        ),
       );
   }
 
