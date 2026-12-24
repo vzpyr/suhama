@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ai/ai_job.dart';
 import '../../ai/ai_settings.dart';
-import '../../core/network.dart';
 import '../../theme/suhama_tokens.dart';
 import '../../widgets/state_views.dart';
 
@@ -37,38 +36,6 @@ class TextAiManagerSheet extends ConsumerWidget {
   final AiTextJob? job;
   final VoidCallback onStart;
   final VoidCallback onOpenSettings;
-
-  Future<void> _changeConcurrency(
-    BuildContext context,
-    WidgetRef ref,
-    AiTextJob job,
-    int value,
-  ) async {
-    final AiSettings current = ref.read(aiSettingsProvider);
-    final int nextValue = value.clamp(aiMaxConcurrencyMin, aiMaxConcurrencyMax);
-    if (nextValue == current.maxConcurrency) {
-      return;
-    }
-    final AiSettings next = current.copyWith(maxConcurrency: nextValue);
-    job.setConcurrency(nextValue);
-    try {
-      await ref.read(aiSettingsProvider.notifier).update(next);
-    } catch (error) {
-      if (!context.mounted) {
-        return;
-      }
-      final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Could not save AI settings: ${describeAppError(error)}',
-            ),
-          ),
-        );
-    }
-  }
 
   Future<void> _confirmClearCache(BuildContext context) async {
     final ThemeData theme = Theme.of(context);
@@ -169,16 +136,8 @@ class TextAiManagerSheet extends ConsumerWidget {
                       builder: (BuildContext context, Widget? child) {
                         return _ManagerBody(
                           job: activeJob,
-                          settings: settings,
                           onOpenUnit: (int index) =>
                               _openUnitDetail(context, activeJob, index),
-                          onConcurrencyChanged: (int value) =>
-                              _changeConcurrency(
-                                context,
-                                ref,
-                                activeJob,
-                                value,
-                              ),
                           onClearCache: () => _confirmClearCache(context),
                         );
                       },
@@ -234,16 +193,12 @@ class _NoJobBody extends StatelessWidget {
 class _ManagerBody extends StatelessWidget {
   const _ManagerBody({
     required this.job,
-    required this.settings,
     required this.onOpenUnit,
-    required this.onConcurrencyChanged,
     required this.onClearCache,
   });
 
   final AiTextJob job;
-  final AiSettings settings;
   final ValueChanged<int> onOpenUnit;
-  final ValueChanged<int> onConcurrencyChanged;
   final VoidCallback onClearCache;
 
   @override
@@ -251,17 +206,31 @@ class _ManagerBody extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme text = theme.textTheme;
-    final bool running = job.phase == AiJobPhase.running;
-    final bool done = job.phase == AiJobPhase.done;
-    final bool error = job.phase == AiJobPhase.error;
+    final AiJobPhase phase = job.phase;
+    final bool running = phase == AiJobPhase.running;
     final double progress = job.totalCount == 0
         ? 0
         : job.completedCount / job.totalCount;
     final String? errorMessage = job.errorMessage;
-    final int concurrency = settings.maxConcurrency.clamp(
-      aiMaxConcurrencyMin,
-      aiMaxConcurrencyMax,
-    );
+    final int queuedCount = job.units
+        .where((AiTextUnit unit) => unit.status == AiUnitStatus.pending)
+        .length;
+    final String statusSummary = switch (phase) {
+      AiJobPhase.running when queuedCount > 0 =>
+        '${job.activeCount} running, $queuedCount queued',
+      AiJobPhase.running => '${job.activeCount} running',
+      AiJobPhase.idle =>
+        queuedCount > 0 ? '$queuedCount queued' : 'No units queued',
+      AiJobPhase.done => 'All units finished',
+      AiJobPhase.stopped =>
+        queuedCount > 0
+            ? '${job.completedCount} finished, $queuedCount queued'
+            : '${job.completedCount} finished',
+      AiJobPhase.error =>
+        queuedCount > 0
+            ? '${job.completedCount} finished, $queuedCount queued'
+            : '${job.completedCount} finished',
+    };
 
     return ListView(
       shrinkWrap: true,
@@ -284,11 +253,23 @@ class _ManagerBody extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        job.statusLabel,
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            job.statusLabel,
+                            style: text.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: SuhamaSpacing.xxs),
+                          Text(
+                            statusSummary,
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Text(
@@ -314,40 +295,6 @@ class _ManagerBody extends StatelessWidget {
                     style: text.bodySmall?.copyWith(color: scheme.error),
                   ),
                 ],
-                const SizedBox(height: SuhamaSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Parallel requests',
-                        style: text.bodyMedium?.copyWith(
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Fewer parallel requests',
-                      onPressed: concurrency > aiMaxConcurrencyMin
-                          ? () => onConcurrencyChanged(concurrency - 1)
-                          : null,
-                      icon: const Icon(Icons.remove_rounded),
-                    ),
-                    Text(
-                      '$concurrency',
-                      style: text.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'More parallel requests',
-                      onPressed: concurrency < aiMaxConcurrencyMax
-                          ? () => onConcurrencyChanged(concurrency + 1)
-                          : null,
-                      icon: const Icon(Icons.add_rounded),
-                    ),
-                  ],
-                ),
                 const SizedBox(height: SuhamaSpacing.md),
                 Wrap(
                   spacing: SuhamaSpacing.sm,
@@ -359,15 +306,19 @@ class _ManagerBody extends StatelessWidget {
                         icon: const Icon(Icons.stop_rounded),
                         label: const Text('Stop'),
                       )
-                    else if (!done)
+                    else if (phase != AiJobPhase.done)
                       FilledButton.icon(
                         onPressed: job.start,
                         icon: Icon(
-                          error
+                          phase == AiJobPhase.error
                               ? Icons.refresh_rounded
                               : Icons.play_arrow_rounded,
                         ),
-                        label: Text(error ? 'Retry' : 'Resume'),
+                        label: Text(switch (phase) {
+                          AiJobPhase.error => 'Retry',
+                          AiJobPhase.idle => 'Start',
+                          _ => 'Resume',
+                        }),
                       ),
                     OutlinedButton.icon(
                       onPressed: job.regenerateAll,
@@ -444,7 +395,7 @@ class _AiUnitTile extends StatelessWidget {
   String _subtitle() {
     switch (unit.status) {
       case AiUnitStatus.pending:
-        return 'Waiting';
+        return 'Queued';
       case AiUnitStatus.running:
         final String preview = _preview();
         if (unit.partial.trim().isNotEmpty) {
@@ -550,7 +501,7 @@ class _AiUnitTile extends StatelessWidget {
                   ],
                 ),
               ),
-              if (running)
+              if (unit.status == AiUnitStatus.pending || running)
                 IconButton(
                   tooltip: 'Stop unit',
                   onPressed: () => job.stopUnit(unit.index),
@@ -558,9 +509,17 @@ class _AiUnitTile extends StatelessWidget {
                 )
               else if (canRegenerate)
                 IconButton(
-                  tooltip: 'Regenerate',
+                  tooltip: switch (unit.status) {
+                    AiUnitStatus.stopped => 'Start unit',
+                    AiUnitStatus.error => 'Retry unit',
+                    _ => 'Regenerate',
+                  },
                   onPressed: () => job.regenerateUnit(unit.index),
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: Icon(
+                    unit.status == AiUnitStatus.stopped
+                        ? Icons.play_arrow_rounded
+                        : Icons.refresh_rounded,
+                  ),
                 ),
               const Icon(Icons.chevron_right_rounded),
             ],
@@ -580,7 +539,7 @@ class _AiUnitDetailDialog extends StatelessWidget {
   String _statusLabel(AiTextUnit unit) {
     switch (unit.status) {
       case AiUnitStatus.pending:
-        return 'Waiting';
+        return 'Queued';
       case AiUnitStatus.running:
         return 'Generating';
       case AiUnitStatus.done:
@@ -671,17 +630,26 @@ class _AiUnitDetailDialog extends StatelessWidget {
             ),
           ),
           actions: [
-            if (unit.status == AiUnitStatus.running)
+            if (unit.status == AiUnitStatus.running ||
+                unit.status == AiUnitStatus.pending)
               FilledButton.tonalIcon(
                 onPressed: () => job.stopUnit(unitIndex),
                 icon: const Icon(Icons.stop_circle_outlined),
                 label: const Text('Stop unit'),
               )
-            else if (unit.status != AiUnitStatus.pending)
+            else
               FilledButton.tonalIcon(
                 onPressed: () => job.regenerateUnit(unitIndex),
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Regenerate'),
+                icon: Icon(
+                  unit.status == AiUnitStatus.stopped
+                      ? Icons.play_arrow_rounded
+                      : Icons.refresh_rounded,
+                ),
+                label: Text(switch (unit.status) {
+                  AiUnitStatus.stopped => 'Start unit',
+                  AiUnitStatus.error => 'Retry unit',
+                  _ => 'Regenerate',
+                }),
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),

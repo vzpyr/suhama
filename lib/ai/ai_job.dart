@@ -204,19 +204,24 @@ class AiTextJob extends ChangeNotifier {
     if (_disposed || index < 0 || index >= _units.length) {
       return;
     }
+    final AiTextUnit unit = _units[index];
     final CancelToken? token = _activeTokens.remove(index);
-    if (token == null) {
+    if (token == null && unit.status != AiUnitStatus.pending) {
       return;
     }
-    token.cancel('Stopped');
-    final AiTextUnit unit = _units[index];
+    _allowedWhilePaused.remove(index);
+    token?.cancel('Stopped');
     unit.partial = '';
     unit.reasoning = '';
     unit.error = null;
-    unit.status = unit.result.isNotEmpty
-        ? AiUnitStatus.done
-        : AiUnitStatus.stopped;
-    _pump();
+    if (token != null) {
+      unit.status = unit.result.isNotEmpty
+          ? AiUnitStatus.done
+          : AiUnitStatus.stopped;
+      _pump();
+    } else {
+      unit.status = AiUnitStatus.stopped;
+    }
     _notifyNow();
   }
 

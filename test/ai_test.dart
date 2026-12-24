@@ -329,6 +329,46 @@ void main() {
       },
     );
 
+    test('stopping a queued unit keeps it from running', () async {
+      final Completer<void> gate = Completer<void>();
+      final _FakeAiClient client = _FakeAiClient(
+        handler: (_Call call, void Function(String delta) onDelta) async {
+          onDelta('first');
+          await gate.future;
+          return 'first done';
+        },
+      );
+      const AiSettings settings = AiSettings(
+        apiKey: 'key',
+        model: 'model',
+        promptMode: AiPromptMode.custom,
+        customPrompt: '{text}',
+        maxConcurrency: 1,
+      );
+      final AiTextJob job = AiTextJob(
+        settings: settings,
+        client: client,
+        units: const [
+          AiTextUnitSpec(text: 'first', separatorAfter: ' ', label: 'Unit 1'),
+          AiTextUnitSpec(text: 'second', separatorAfter: '', label: 'Unit 2'),
+        ],
+        signature: 'sig',
+      );
+      addTearDown(job.dispose);
+      job.start();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(job.units[0].status, AiUnitStatus.running);
+      expect(job.units[1].status, AiUnitStatus.pending);
+      job.stopUnit(1);
+      expect(job.units[1].status, AiUnitStatus.stopped);
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(job.units[0].status, AiUnitStatus.done);
+      expect(job.units[1].status, AiUnitStatus.stopped);
+      expect(client.calls.length, 1);
+      expect(job.phase, AiJobPhase.stopped);
+    });
+
     test('changing concurrency starts queued units', () async {
       final List<Completer<void>> gates = [
         Completer<void>(),

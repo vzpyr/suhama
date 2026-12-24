@@ -176,10 +176,7 @@ void main() {
     expect(find.text('AI manager'), findsOneWidget);
     expect(find.text('Whole chapter'), findsOneWidget);
     expect(find.text('Done: AI CHAPTER TEXT'), findsOneWidget);
-    expect(find.text('Parallel requests'), findsOneWidget);
-    await tester.tap(find.byTooltip('More parallel requests'));
-    await tester.pumpAndSettle();
-    expect(store.settings?.maxConcurrency, 2);
+    expect(find.text('Parallel requests'), findsNothing);
 
     await tester.tap(find.text('Whole chapter'));
     await tester.pumpAndSettle();
@@ -321,6 +318,59 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('reader keeps finished units when another unit fails', (
+    WidgetTester tester,
+  ) async {
+    final String content = List<String>.filled(
+      80,
+      'The quick brown fox jumps over the lazy dog near the quiet harbor.',
+    ).join('\n\n');
+    final _MemoryStore store = _MemoryStore(
+      const AiSettings(
+        enabled: true,
+        apiKey: 'key',
+        model: 'model',
+        requestStrategy: AiRequestStrategy.page,
+        promptMode: AiPromptMode.custom,
+        customPrompt: '{text}',
+      ),
+    );
+    int calls = 0;
+    final _FakeClient client = _FakeClient(
+      handler: (_FakeCall call) async {
+        calls++;
+        if (calls == 1) {
+          return 'First page result.';
+        }
+        throw StateError('boom');
+      },
+    );
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          aiSettingsStoreProvider.overrideWithValue(store),
+          aiClientProvider.overrideWithValue(client),
+        ],
+        child: MaterialApp(
+          home: TextReaderScreen(
+            title: 'Test',
+            chapterLabel: 'Chapter 1',
+            sources: [ReaderTextSource(label: 'Chapter 1', content: content)],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Show AI text'));
+    await tester.pumpAndSettle();
+    expect(calls, greaterThan(1));
+    expect(find.text('Could not generate AI text'), findsNothing);
+    expect(find.byType(Slider), findsOneWidget);
   });
 
   testWidgets('AI settings test connection calls client and shows result', (
