@@ -624,11 +624,12 @@ packages:
   media_kit_libs_ios_video:
     dependency: "direct main"
     description:
-      name: media_kit_libs_ios_video
-      sha256: b5382994eb37a4564c368386c154ad70ba0cc78dacdd3fb0cd9f30db6d837991
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.1.4"
+      path: "libs/ios/media_kit_libs_ios_video"
+      ref: "16ea5564266ae7e6a53df62c6cff4ba69e9288d9"
+      resolved-ref: "16ea5564266ae7e6a53df62c6cff4ba69e9288d9"
+      url: "https://github.com/media-kit/media-kit.git"
+    source: git
+    version: "1.1.5"
   media_kit_libs_linux:
     dependency: "direct main"
     description:
@@ -648,10 +649,11 @@ packages:
   media_kit_video:
     dependency: "direct main"
     description:
-      name: media_kit_video
-      sha256: afaa509e7b7e0bf247557a3a740cde903a52c34ace9810f94500e127bd7b043d
-      url: "https://pub.dev"
-    source: hosted
+      path: media_kit_video
+      ref: "16ea5564266ae7e6a53df62c6cff4ba69e9288d9"
+      resolved-ref: "16ea5564266ae7e6a53df62c6cff4ba69e9288d9"
+      url: "https://github.com/media-kit/media-kit.git"
+    source: git
     version: "2.0.1"
   meta:
     dependency: transitive
@@ -1098,6 +1100,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  suhama_ios_native:
+    dependency: "direct main"
+    description:
+      path: "packages/suhama_ios_native"
+      relative: true
+    source: path
+    version: "0.1.0"
   synchronized:
     dependency: transitive
     description:

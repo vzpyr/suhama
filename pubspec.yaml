@@ -43,6 +43,8 @@ dependencies:
   path_provider: ^2.1.7
   screen_brightness: ^2.1.12
   shared_preferences: ^2.5.6
+  suhama_ios_native:
+    path: packages/suhama_ios_native
   url_launcher: ^6.3.3
   volume_controller: ^3.7.1
   wakelock_plus: ^1.8.2
@@ -54,3 +56,15 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+
+dependency_overrides:
+  media_kit_video:
+    git:
+      url: https://github.com/media-kit/media-kit.git
+      path: media_kit_video
+      ref: 16ea5564266ae7e6a53df62c6cff4ba69e9288d9
+  media_kit_libs_ios_video:
+    git:
+      url: https://github.com/media-kit/media-kit.git
+      path: libs/ios/media_kit_libs_ios_video
+      ref: 16ea5564266ae7e6a53df62c6cff4ba69e9288d9

@@ -25,7 +25,7 @@ add_executable(${BINARY_NAME}
   "my_application.cc"
   "platform_channels.cc"
   "${SUHAMA_RESOURCES_SOURCE}"
-  "${CMAKE_SOURCE_DIR}/../native/waifu2x_engine.cc"
+  "${CMAKE_SOURCE_DIR}/../native/waifu2x_engine.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

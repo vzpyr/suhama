@@ -13,7 +13,7 @@
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		A1B2C3D401E1A00100000001 /* SuhamaGalleryChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D401E1A00100000002 /* SuhamaGalleryChannel.swift */; };
 		A1B2C3D401E1A00100000003 /* SuhamaUpscalerChannel.mm in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D401E1A00100000004 /* SuhamaUpscalerChannel.mm */; };
-		A1B2C3D401E1A00100000006 /* waifu2x_engine.cc in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D401E1A00100000007 /* waifu2x_engine.cc */; };
+		A1B2C3D401E1A00100000006 /* waifu2x_engine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D401E1A00100000007 /* waifu2x_engine.cpp */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -55,7 +55,7 @@
 		A1B2C3D401E1A00100000002 /* SuhamaGalleryChannel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SuhamaGalleryChannel.swift; sourceTree = "<group>"; };
 		A1B2C3D401E1A00100000004 /* SuhamaUpscalerChannel.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = SuhamaUpscalerChannel.mm; sourceTree = "<group>"; };
 		A1B2C3D401E1A00100000005 /* SuhamaUpscalerChannel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SuhamaUpscalerChannel.h; sourceTree = "<group>"; };
-		A1B2C3D401E1A00100000007 /* waifu2x_engine.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ../native/waifu2x_engine.cc; sourceTree = SOURCE_ROOT; };
+		A1B2C3D401E1A00100000007 /* waifu2x_engine.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ../native/waifu2x_engine.cpp; sourceTree = SOURCE_ROOT; };
 		A1B2C3D401E1A00100000008 /* waifu2x_engine.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ../native/waifu2x_engine.h; sourceTree = SOURCE_ROOT; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
@@ -134,7 +134,7 @@
 				A1B2C3D401E1A00100000002 /* SuhamaGalleryChannel.swift */,
 				A1B2C3D401E1A00100000004 /* SuhamaUpscalerChannel.mm */,
 				A1B2C3D401E1A00100000005 /* SuhamaUpscalerChannel.h */,
-				A1B2C3D401E1A00100000007 /* waifu2x_engine.cc */,
+				A1B2C3D401E1A00100000007 /* waifu2x_engine.cpp */,
 				A1B2C3D401E1A00100000008 /* waifu2x_engine.h */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -166,7 +166,6 @@
 			buildConfigurationList = 97C147051CF9000F007C117D /* Build configuration list for PBXNativeTarget "Runner" */;
 			buildPhases = (
 				9740EEB61CF901F6004384FC /* Run Script */,
-				A1B2C3D401E1A00100000009 /* Download ncnn */,
 				97C146EA1CF9000F007C117D /* Sources */,
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
@@ -265,25 +264,6 @@
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" embed_and_thin";
 		};
-		A1B2C3D401E1A00100000009 /* Download ncnn */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
-			name = "Download ncnn";
-			outputPaths = (
-				"$(SRCROOT)/../build/ncnn/ios/device/ncnn.framework",
-				"$(SRCROOT)/../build/ncnn/ios/device/openmp.framework",
-				"$(SRCROOT)/../build/ncnn/ios/simulator/ncnn.framework",
-				"$(SRCROOT)/../build/ncnn/ios/simulator/openmp.framework",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "/bin/sh \"$SRCROOT/download_ncnn.sh\"\n";
-		};
 		9740EEB61CF901F6004384FC /* Run Script */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -319,7 +299,7 @@
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				A1B2C3D401E1A00100000001 /* SuhamaGalleryChannel.swift in Sources */,
 				A1B2C3D401E1A00100000003 /* SuhamaUpscalerChannel.mm in Sources */,
-				A1B2C3D401E1A00100000006 /* waifu2x_engine.cc in Sources */,
+				A1B2C3D401E1A00100000006 /* waifu2x_engine.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -422,29 +402,6 @@
 				PRODUCT_BUNDLE_IDENTIFIER = me.suhama;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				"CLANG_CXX_LANGUAGE_STANDARD" = "gnu++17";
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/device",
-				);
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/simulator",
-				);
-				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/device/ncnn.framework/Headers/ncnn",
-				);
-				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/simulator/ncnn.framework/Headers/ncnn",
-				);
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-framework",
-					ncnn,
-					"-framework",
-					openmp,
-				);
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -627,29 +584,6 @@
 				PRODUCT_BUNDLE_IDENTIFIER = me.suhama;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				"CLANG_CXX_LANGUAGE_STANDARD" = "gnu++17";
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/device",
-				);
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/simulator",
-				);
-				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/device/ncnn.framework/Headers/ncnn",
-				);
-				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/simulator/ncnn.framework/Headers/ncnn",
-				);
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-framework",
-					ncnn,
-					"-framework",
-					openmp,
-				);
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -673,29 +607,6 @@
 				PRODUCT_BUNDLE_IDENTIFIER = me.suhama;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				"CLANG_CXX_LANGUAGE_STANDARD" = "gnu++17";
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/device",
-				);
-				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/simulator",
-				);
-				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/device/ncnn.framework/Headers/ncnn",
-				);
-				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = (
-					"$(inherited)",
-					"$(SRCROOT)/../build/ncnn/ios/simulator/ncnn.framework/Headers/ncnn",
-				);
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-framework",
-					ncnn,
-					"-framework",
-					openmp,
-				);
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";

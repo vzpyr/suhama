@@ -3,8 +3,13 @@
 #include <algorithm>
 #include <mutex>
 
+#if defined(__APPLE__)
+#include "ncnn/cpu.h"
+#include "ncnn/net.h"
+#else
 #include "cpu.h"
 #include "net.h"
+#endif
 
 namespace {
 

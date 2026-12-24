@@ -32,7 +32,7 @@ add_executable(${BINARY_NAME} WIN32
   "platform_channels.cc"
   "utils.cpp"
   "win32_window.cpp"
-  "${CMAKE_SOURCE_DIR}/../native/waifu2x_engine.cc"
+  "${CMAKE_SOURCE_DIR}/../native/waifu2x_engine.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
   "runner.exe.manifest"
