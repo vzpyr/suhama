@@ -115,14 +115,12 @@ class NetworkSettings {
     this.customDohUrl = '',
     this.userAgentPreset = UserAgentPreset.defaultAgent,
     this.customUserAgent = '',
-    this.overrideAllUserAgents = false,
   });
 
   final DohPreset dohPreset;
   final String customDohUrl;
   final UserAgentPreset userAgentPreset;
   final String customUserAgent;
-  final bool overrideAllUserAgents;
 
   String? get resolvedDohUrl {
     if (dohPreset == DohPreset.system) {
@@ -165,13 +163,6 @@ class NetworkSettings {
       for (final String key in next.keys)
         if (key.toLowerCase() == 'user-agent') key,
     ];
-    if (overrideAllUserAgents) {
-      for (final String key in uaKeys) {
-        next.remove(key);
-      }
-      next['User-Agent'] = resolvedUserAgent;
-      return next;
-    }
     final bool hasValue = uaKeys.any(
       (String key) => (next[key] ?? '').trim().isNotEmpty,
     );
@@ -190,7 +181,6 @@ class NetworkSettings {
     'customDohUrl': customDohUrl,
     'userAgentPreset': userAgentPreset.name,
     'customUserAgent': customUserAgent,
-    'overrideAllUserAgents': overrideAllUserAgents,
   };
 
   static NetworkSettings fromIsolateMap(Object? raw) {
@@ -208,7 +198,6 @@ class NetworkSettings {
         raw['userAgentPreset'] as String?,
       ),
       customUserAgent: raw['customUserAgent'] as String? ?? '',
-      overrideAllUserAgents: raw['overrideAllUserAgents'] as bool? ?? false,
     );
   }
 
@@ -217,15 +206,12 @@ class NetworkSettings {
     String? customDohUrl,
     UserAgentPreset? userAgentPreset,
     String? customUserAgent,
-    bool? overrideAllUserAgents,
   }) {
     return NetworkSettings(
       dohPreset: dohPreset ?? this.dohPreset,
       customDohUrl: customDohUrl ?? this.customDohUrl,
       userAgentPreset: userAgentPreset ?? this.userAgentPreset,
       customUserAgent: customUserAgent ?? this.customUserAgent,
-      overrideAllUserAgents:
-          overrideAllUserAgents ?? this.overrideAllUserAgents,
     );
   }
 
@@ -235,18 +221,12 @@ class NetworkSettings {
         other.dohPreset == dohPreset &&
         other.customDohUrl == customDohUrl &&
         other.userAgentPreset == userAgentPreset &&
-        other.customUserAgent == customUserAgent &&
-        other.overrideAllUserAgents == overrideAllUserAgents;
+        other.customUserAgent == customUserAgent;
   }
 
   @override
-  int get hashCode => Object.hash(
-    dohPreset,
-    customDohUrl,
-    userAgentPreset,
-    customUserAgent,
-    overrideAllUserAgents,
-  );
+  int get hashCode =>
+      Object.hash(dohPreset, customDohUrl, userAgentPreset, customUserAgent);
 }
 
 final initialNetworkSettingsProvider = Provider<NetworkSettings?>(
@@ -258,7 +238,6 @@ class NetworkSettingsNotifier extends Notifier<NetworkSettings> {
   static const String _keyCustomDohUrl = 'network_custom_doh_url';
   static const String _keyUserAgentPreset = 'network_ua_preset';
   static const String _keyCustomUserAgent = 'network_custom_ua';
-  static const String _keyOverrideAllUserAgents = 'network_ua_override_all';
 
   static NetworkSettings readFromPreferences(SharedPreferences prefs) {
     return NetworkSettings(
@@ -268,7 +247,6 @@ class NetworkSettingsNotifier extends Notifier<NetworkSettings> {
         prefs.getString(_keyUserAgentPreset),
       ),
       customUserAgent: prefs.getString(_keyCustomUserAgent) ?? '',
-      overrideAllUserAgents: prefs.getBool(_keyOverrideAllUserAgents) ?? false,
     );
   }
 
@@ -335,14 +313,6 @@ class NetworkSettingsNotifier extends Notifier<NetworkSettings> {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyUserAgentPreset, UserAgentPreset.custom.name);
     await prefs.setString(_keyCustomUserAgent, trimmed);
-  }
-
-  Future<void> setOverrideAllUserAgents(bool enabled) async {
-    final NetworkSettings next = state.copyWith(overrideAllUserAgents: enabled);
-    state = next;
-    onSettingsChanged?.call(next);
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyOverrideAllUserAgents, enabled);
   }
 }
 

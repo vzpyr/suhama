@@ -23,9 +23,9 @@ class FilemoonExtractor implements StreamExtractor {
       if (mediaId.isEmpty) {
         return ExtractorResult.empty;
       }
-      String userAgent = headerValue(options.headers, 'user-agent');
+      String userAgent = headerValue(options.headers, 'user-agent').trim();
       if (userAgent.isEmpty) {
-        userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36';
+        userAgent = network.networkSettings.resolvedUserAgent;
       }
       final Map<String, String> baseHeaders = _mergeHeaders(options.headers, {
         'User-Agent': userAgent,

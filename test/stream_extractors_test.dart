@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:suhama/core/network_settings.dart';
 import 'package:suhama/extensions/cookie_jar.dart';
 import 'package:suhama/extensions/stream_extractors/extractor_support.dart';
 import 'package:suhama/extensions/stream_extractors/providers/voe.dart';
@@ -154,7 +155,7 @@ index-v1.m3u8
       },
     );
 
-    test('voe extractor defaults to a mobile user agent', () async {
+    test('voe extractor uses the configured user agent', () async {
       final List<String?> observedAgents = [];
       final HttpServer server = await HttpServer.bind(
         InternetAddress.loopbackIPv4,
@@ -190,7 +191,13 @@ video.m3u8
         }
         await request.response.close();
       });
-      final ExtractorNetwork network = ExtractorNetwork(Dio(), CookieJar());
+      final ExtractorNetwork network = ExtractorNetwork(
+        Dio(),
+        CookieJar(),
+        networkSettings: const NetworkSettings(
+          userAgentPreset: UserAgentPreset.chrome,
+        ),
+      );
       final ExtractorResult result = await VoeExtractor(network).extract(
         'http://127.0.0.1:${server.port}/embed',
         const ExtractorOptions(),
@@ -199,12 +206,12 @@ video.m3u8
       expect(result.sources.first.label, 'VOE:MP4 - 720p');
       expect(result.sources.last.label, 'VOE:720p');
       for (final ExtractorSource source in result.sources) {
-        expect(source.headers['User-Agent'], VoeExtractor.defaultUserAgent);
+        expect(headerValue(source.headers, 'user-agent'), isEmpty);
       }
       expect(observedAgents, isNotEmpty);
       expect(
         observedAgents.every(
-          (String? agent) => agent == VoeExtractor.defaultUserAgent,
+          (String? agent) => agent == UserAgentPreset.chrome.value,
         ),
         isTrue,
       );

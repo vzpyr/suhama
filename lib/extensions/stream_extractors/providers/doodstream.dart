@@ -8,7 +8,11 @@ class DoodstreamExtractor implements StreamExtractor {
   @override
   Future<ExtractorResult> extract(String url, ExtractorOptions options) async {
     try {
-      final ExtractorResponse response = await network.get(url);
+      final Map<String, String> headers = {...options.headers};
+      final ExtractorResponse response = await network.get(
+        url,
+        headers: headers,
+      );
       final bool redirect = options.redirect;
       final String newUrl = redirect && response.url.isNotEmpty
           ? response.url
@@ -42,18 +46,15 @@ class DoodstreamExtractor implements StreamExtractor {
       final int expiry = DateTime.now().millisecondsSinceEpoch;
       final ExtractorResponse videoResponse = await network.get(
         md5,
-        headers: {'referer': newUrl},
+        headers: withHeader(headers, 'Referer', newUrl),
       );
       final String videoUrl =
           '${videoResponse.body}$randomString?token=$token&expiry=$expiry';
       final Map<String, String> videoHeaders = withHeader(
-        options.headers,
+        headers,
         'Referer',
         '$doodHost/',
       );
-      if (headerValue(videoHeaders, 'user-agent').isEmpty) {
-        videoHeaders['User-Agent'] = 'Mozilla/5.0';
-      }
       return ExtractorResult(
         sources: [
           ExtractorSource(

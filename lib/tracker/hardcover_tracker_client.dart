@@ -163,7 +163,6 @@ mutation (\$id: Int!) {
           headers: {
             'Accept': 'application/json',
             'Authorization': 'Bearer ${token.trim()}',
-            'User-Agent': AppConfig.userAgent,
           },
         ),
       );

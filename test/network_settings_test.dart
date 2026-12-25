@@ -86,39 +86,23 @@ void main() {
     expect(validateDohUrl('https://1.1.1.1/dns-query'), isNull);
   });
 
-  test(
-    'applyUserAgent respects explicit headers unless override is enabled',
-    () {
-      const NetworkSettings defaultMode = NetworkSettings(
-        userAgentPreset: UserAgentPreset.chrome,
-        overrideAllUserAgents: false,
-      );
-      expect(
-        defaultMode.applyUserAgent({})['User-Agent'],
-        UserAgentPreset.chrome.value,
-      );
-      expect(
-        defaultMode.applyUserAgent({
-          'user-agent': 'CustomExt/1.0',
-        })['user-agent'],
-        'CustomExt/1.0',
-      );
-      expect(
-        defaultMode.applyUserAgent({'user-agent': '  '})['User-Agent'],
-        UserAgentPreset.chrome.value,
-      );
-
-      const NetworkSettings overrideMode = NetworkSettings(
-        userAgentPreset: UserAgentPreset.firefox,
-        overrideAllUserAgents: true,
-      );
-      final Map<String, String> overridden = overrideMode.applyUserAgent({
-        'user-agent': 'CustomExt/1.0',
-      });
-      expect(overridden.containsKey('user-agent'), isFalse);
-      expect(overridden['User-Agent'], UserAgentPreset.firefox.value);
-    },
-  );
+  test('applyUserAgent falls back and preserves explicit headers', () {
+    const NetworkSettings settings = NetworkSettings(
+      userAgentPreset: UserAgentPreset.chrome,
+    );
+    expect(
+      settings.applyUserAgent({})['User-Agent'],
+      UserAgentPreset.chrome.value,
+    );
+    expect(
+      settings.applyUserAgent({'user-agent': 'CustomExt/1.0'})['user-agent'],
+      'CustomExt/1.0',
+    );
+    expect(
+      settings.applyUserAgent({'user-agent': '  '})['User-Agent'],
+      UserAgentPreset.chrome.value,
+    );
+  });
 
   test('toIsolateMap and fromIsolateMap round-trip settings', () {
     const NetworkSettings original = NetworkSettings(
@@ -126,7 +110,6 @@ void main() {
       customDohUrl: 'https://dns.example.com/dns-query',
       userAgentPreset: UserAgentPreset.custom,
       customUserAgent: 'MyBrowser/2.0',
-      overrideAllUserAgents: true,
     );
     expect(NetworkSettings.fromIsolateMap(original.toIsolateMap()), original);
   });
@@ -434,33 +417,26 @@ void main() {
     expect(failResponse, contains('502 Bad Gateway'));
   });
 
-  test('createAppDio applies default and override User-Agent', () async {
-    final _RecordingAdapter adapter = _RecordingAdapter();
+  test(
+    'createAppDio applies default and preserves explicit User-Agent',
+    () async {
+      final _RecordingAdapter adapter = _RecordingAdapter();
 
-    final Dio defaultDio = createAppDio(
-      settings: const NetworkSettings(userAgentPreset: UserAgentPreset.safari),
-    )..httpClientAdapter = adapter;
-    await defaultDio.get<String>('https://example.com/check');
-    expect(adapter.lastUserAgent, UserAgentPreset.safari.value);
+      final Dio dio = createAppDio(
+        settings: const NetworkSettings(
+          userAgentPreset: UserAgentPreset.safari,
+        ),
+      )..httpClientAdapter = adapter;
+      await dio.get<String>('https://example.com/check');
+      expect(adapter.lastUserAgent, UserAgentPreset.safari.value);
 
-    await defaultDio.get<String>(
-      'https://example.com/check',
-      options: Options(headers: {'User-Agent': 'Explicit/1.0'}),
-    );
-    expect(adapter.lastUserAgent, 'Explicit/1.0');
-
-    final Dio overrideDio = createAppDio(
-      settings: const NetworkSettings(
-        userAgentPreset: UserAgentPreset.firefox,
-        overrideAllUserAgents: true,
-      ),
-    )..httpClientAdapter = adapter;
-    await overrideDio.get<String>(
-      'https://example.com/check',
-      options: Options(headers: {'user-agent': 'Explicit/1.0'}),
-    );
-    expect(adapter.lastUserAgent, UserAgentPreset.firefox.value);
-  });
+      await dio.get<String>(
+        'https://example.com/check',
+        options: Options(headers: {'User-Agent': 'Explicit/1.0'}),
+      );
+      expect(adapter.lastUserAgent, 'Explicit/1.0');
+    },
+  );
 
   testWidgets('settings opens DNS and user agent screen and persists changes', (
     WidgetTester tester,
@@ -530,8 +506,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Override all requests'));
-    await tester.pumpAndSettle();
+    expect(find.text('Override all requests'), findsNothing);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('network_doh_preset'), DohPreset.custom.name);
     expect(
@@ -539,7 +514,6 @@ void main() {
       'https://dns.example.com/dns-query',
     );
     expect(prefs.getString('network_ua_preset'), UserAgentPreset.chrome.name);
-    expect(prefs.getBool('network_ua_override_all'), isTrue);
   });
 }
 

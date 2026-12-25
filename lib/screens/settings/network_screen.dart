@@ -206,27 +206,6 @@ class _NetworkScreenState extends ConsumerState<NetworkScreen> {
                         ),
                 ),
               ),
-              const Divider(indent: 70, endIndent: 16),
-              SettingsRow(
-                icon: Icons.sync_lock_rounded,
-                title: 'Override all requests',
-                subtitle: 'Replace explicit user agent headers from extensions and players',
-                trailing: Switch(
-                  value: settings.overrideAllUserAgents,
-                  onChanged: (bool value) {
-                    ref
-                        .read(networkSettingsProvider.notifier)
-                        .setOverrideAllUserAgents(value);
-                  },
-                ),
-                onTap: () {
-                  ref
-                      .read(networkSettingsProvider.notifier)
-                      .setOverrideAllUserAgents(
-                        !settings.overrideAllUserAgents,
-                      );
-                },
-              ),
             ],
           ),
           Padding(
