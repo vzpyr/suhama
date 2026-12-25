@@ -28,6 +28,9 @@ public class MediaKitVideoPlugin: NSObject, FlutterPlugin {
       utils: utils
     )
     registrar.addMethodCallDelegate(instance, channel: channel)
+    #if os(iOS)
+      SuhamaPipController.shared.register(messenger: binaryMessenger)
+    #endif
   }
 
   private let channel: FlutterMethodChannel

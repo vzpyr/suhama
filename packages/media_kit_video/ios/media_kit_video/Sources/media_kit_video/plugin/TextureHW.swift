@@ -184,6 +184,8 @@ public class TextureHW: NSObject, FlutterTexture, ResizableTextureProtocol {
 
     glFlush()
 
+    SuhamaPipController.shared.pushFrame(textureContext!.pixelBuffer)
+
     textureContexts.pushAsReady(textureContext!)
   }
 

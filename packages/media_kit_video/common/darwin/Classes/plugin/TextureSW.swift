@@ -149,6 +149,10 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
 
     mpv_render_context_render(renderContext, &params)
 
+    #if os(iOS)
+      SuhamaPipController.shared.pushFrame(textureContext!.pixelBuffer)
+    #endif
+
     textureContexts.pushAsReady(textureContext!)
   }
 }
