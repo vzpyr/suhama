@@ -1760,17 +1760,25 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
             ),
             Center(
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (_hasPreviousEpisode)
-                    IconButton(
-                      tooltip: 'Previous episode',
-                      iconSize: 34,
-                      color: SuhamaColors.onMedia,
-                      onPressed: () => _switchEpisode(_episodeIndex - 1),
-                      icon: const Icon(Icons.skip_previous_rounded),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: _hasPreviousEpisode
+                          ? Padding(
+                              padding: const EdgeInsets.only(right: 24),
+                              child: IconButton(
+                                tooltip: 'Previous episode',
+                                iconSize: 34,
+                                color: SuhamaColors.onMedia,
+                                onPressed: () =>
+                                    _switchEpisode(_episodeIndex - 1),
+                                icon: const Icon(Icons.skip_previous_rounded),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  const SizedBox(width: 24),
+                  ),
                   AnimatedSwitcher(
                     duration: SuhamaMotion.label,
                     switchInCurve: SuhamaMotion.enter,
@@ -1829,15 +1837,24 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                             ),
                           ),
                   ),
-                  const SizedBox(width: 24),
-                  if (_hasNextEpisode)
-                    IconButton(
-                      tooltip: 'Next episode',
-                      iconSize: 34,
-                      color: SuhamaColors.onMedia,
-                      onPressed: () => _switchEpisode(_episodeIndex + 1),
-                      icon: const Icon(Icons.skip_next_rounded),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _hasNextEpisode
+                          ? Padding(
+                              padding: const EdgeInsets.only(left: 24),
+                              child: IconButton(
+                                tooltip: 'Next episode',
+                                iconSize: 34,
+                                color: SuhamaColors.onMedia,
+                                onPressed: () =>
+                                    _switchEpisode(_episodeIndex + 1),
+                                icon: const Icon(Icons.skip_next_rounded),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
+                  ),
                 ],
               ),
             ),
