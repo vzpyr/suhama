@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
@@ -13,61 +14,47 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/network.dart';
 import 'image_page_model.dart';
 
-const String _modelsBaseUrl =
-    'https://raw.githubusercontent.com/nihui/waifu2x-ncnn-vulkan/master/models';
-
 const MethodChannel _upscalerChannel = MethodChannel('me.suhama/upscaler');
 
 enum MangaUpscaleModel {
   off(
     label: 'Off',
     description: 'Use standard image scaling',
-    modelDir: null,
     filePrefix: null,
     prepadding: 0,
   ),
   upconv7Fast(
     label: 'Waifu2x fast',
     description: 'Fast 2× upscale for manga',
-    modelDir: 'models-upconv_7_anime_style_art_rgb',
     filePrefix: 'scale2.0x_model',
     prepadding: 7,
-    approxBytes: 1107295,
   ),
   cunetClean(
     label: 'Waifu2x clean',
     description: '2× CUNet upscale for clean digital manga',
-    modelDir: 'models-cunet',
     filePrefix: 'scale2.0x_model',
     prepadding: 18,
-    approxBytes: 2783649,
   ),
   cunetDenoise(
     label: 'Waifu2x denoise',
     description: 'Light denoise and 2× CUNet upscale',
-    modelDir: 'models-cunet',
     filePrefix: 'noise1_scale2.0x_model',
     prepadding: 18,
-    approxBytes: 2783649,
   );
 
   const MangaUpscaleModel({
     required this.label,
     required this.description,
-    required this.modelDir,
     required this.filePrefix,
     required this.prepadding,
-    this.approxBytes = 0,
   });
 
   final String label;
   final String description;
-  final String? modelDir;
   final String? filePrefix;
   final int prepadding;
-  final int approxBytes;
 
-  bool get isEnabled => modelDir != null && filePrefix != null;
+  bool get isEnabled => filePrefix != null;
 
   bool get isSupportedOnCurrentPlatform =>
       this == MangaUpscaleModel.off || isEnabled;
@@ -75,12 +62,10 @@ enum MangaUpscaleModel {
   String? get paramFileName => isEnabled ? '${name}_$filePrefix.param' : null;
   String? get binFileName => isEnabled ? '${name}_$filePrefix.bin' : null;
 
-  String? get paramUrl =>
-      isEnabled ? '$_modelsBaseUrl/$modelDir/$filePrefix.param' : null;
-  String? get binUrl =>
-      isEnabled ? '$_modelsBaseUrl/$modelDir/$filePrefix.bin' : null;
+  String? get paramAsset => isEnabled ? 'assets/models/$paramFileName' : null;
+  String? get binAsset => isEnabled ? 'assets/models/$binFileName' : null;
 
-  static List<MangaUpscaleModel> get downloadable => const [
+  static List<MangaUpscaleModel> get bundled => const [
     MangaUpscaleModel.upconv7Fast,
     MangaUpscaleModel.cunetClean,
     MangaUpscaleModel.cunetDenoise,
@@ -96,32 +81,17 @@ enum MangaUpscaleModel {
   }
 }
 
-class MangaUpscalerStorageInfo {
-  const MangaUpscalerStorageInfo({
-    this.downloadedModels = const {},
-    this.modelsBytes = 0,
-    this.cacheBytes = 0,
-  });
-
-  final Set<MangaUpscaleModel> downloadedModels;
-  final int modelsBytes;
-  final int cacheBytes;
-
-  bool isDownloaded(MangaUpscaleModel model) =>
-      model == MangaUpscaleModel.off || downloadedModels.contains(model);
-
-  static String formatBytes(int bytes) {
-    if (bytes <= 0) {
-      return '0 B';
-    }
-    if (bytes < 1024) {
-      return '$bytes B';
-    }
-    if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(bytes < 10 * 1024 ? 1 : 0)} kB';
-    }
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+String formatByteSize(int bytes) {
+  if (bytes <= 0) {
+    return '0 B';
   }
+  if (bytes < 1024) {
+    return '$bytes B';
+  }
+  if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(bytes < 10 * 1024 ? 1 : 0)} kB';
+  }
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
 String mangaChapterCacheKey({
@@ -154,6 +124,7 @@ class MangaUpscalerService {
   final Future<Directory> Function() _supportDirProvider;
   final Future<Directory> Function() _tempDirProvider;
   final Map<String, Future<String?>> _inFlight = {};
+  final Map<String, Future<void>> _extracting = {};
   final Set<String> _skippedKeys = {};
   int _cacheGeneration = 0;
 
@@ -182,146 +153,58 @@ class MangaUpscalerService {
     return File('${dir.path}/${model.binFileName}');
   }
 
-  Future<bool> isModelDownloaded(MangaUpscaleModel model) async {
-    if (!model.isSupportedOnCurrentPlatform) {
-      return false;
-    }
-    if (model == MangaUpscaleModel.off) {
-      return true;
-    }
-    final File param = await paramFile(model);
-    final File bin = await binFile(model);
-    if (!await param.exists() || !await bin.exists()) {
-      return false;
-    }
-    return (await param.length()) > 0 && (await bin.length()) > 0;
-  }
+  Future<bool> _hasContent(File file) async =>
+      await file.exists() && (await file.length()) > 0;
 
-  Future<MangaUpscalerStorageInfo> inspectStorage() async {
-    final Set<MangaUpscaleModel> downloaded = {};
-    int modelsBytes = 0;
-    for (final MangaUpscaleModel model in MangaUpscaleModel.downloadable) {
-      final File param = await paramFile(model);
-      final File bin = await binFile(model);
-      if (await param.exists() && await bin.exists()) {
-        final int paramLen = await param.length();
-        final int binLen = await bin.length();
-        if (paramLen > 0 && binLen > 0) {
-          downloaded.add(model);
-          modelsBytes += paramLen + binLen;
-        }
-      }
-    }
-    final int cacheBytes = await _directorySize(await _cacheDir());
-    return MangaUpscalerStorageInfo(
-      downloadedModels: downloaded,
-      modelsBytes: modelsBytes,
-      cacheBytes: cacheBytes,
-    );
-  }
-
-  Future<void> downloadModel(
-    MangaUpscaleModel model, {
-    void Function(double progress)? onProgress,
-    Dio? dio,
-  }) async {
-    if (!model.isSupportedOnCurrentPlatform) {
-      return;
-    }
-    final Dio client = dio ?? createAppDio();
-    final String? pUrl = model.paramUrl;
-    final String? bUrl = model.binUrl;
-    if (pUrl == null || bUrl == null) {
-      return;
-    }
-    final File targetParam = await paramFile(model);
-    final File targetBin = await binFile(model);
-    await targetParam.parent.create(recursive: true);
-    await _downloadFile(
-      client: client,
-      url: pUrl,
-      target: targetParam,
-      onProgress: onProgress == null
-          ? null
-          : (double p) => onProgress(p * 0.05),
-      fallbackTotal: 8000,
-    );
-    await _downloadFile(
-      client: client,
-      url: bUrl,
-      target: targetBin,
-      onProgress: onProgress == null
-          ? null
-          : (double p) => onProgress(0.05 + p * 0.95),
-      fallbackTotal: model.approxBytes,
-    );
-  }
-
-  Future<void> _downloadFile({
-    required Dio client,
-    required String url,
-    required File target,
-    required void Function(double progress)? onProgress,
-    required int fallbackTotal,
-  }) async {
-    final File partFile = File('${target.path}.part');
-    if (await partFile.exists()) {
-      await partFile.delete();
-    }
-    try {
-      await client.download(
-        url,
-        partFile.path,
-        onReceiveProgress: (int received, int total) {
-          final int effectiveTotal = total > 0 ? total : fallbackTotal;
-          if (effectiveTotal > 0 && onProgress != null) {
-            onProgress((received / effectiveTotal).clamp(0.0, 1.0));
-          }
-        },
-      );
-      if (!await partFile.exists() || (await partFile.length()) == 0) {
-        throw const AppNetworkException('Downloaded model file is empty');
-      }
-      if (await target.exists()) {
-        await target.delete();
-      }
-      await partFile.rename(target.path);
-    } catch (_) {
-      if (await partFile.exists()) {
-        await partFile.delete();
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> deleteModel(MangaUpscaleModel model) async {
+  Future<void> _ensureModel(MangaUpscaleModel model) async {
     if (!model.isEnabled) {
       return;
     }
-    try {
-      await _upscalerChannel.invokeMethod<void>('releaseModel');
-    } catch (_) {}
     final File param = await paramFile(model);
-    if (await param.exists()) {
-      await param.delete();
-    }
     final File bin = await binFile(model);
-    if (await bin.exists()) {
-      await bin.delete();
+    if (await _hasContent(param) && await _hasContent(bin)) {
+      return;
     }
-    _skippedKeys.removeWhere((String key) => key.endsWith('_${model.name}'));
+    final Future<void>? active = _extracting[model.name];
+    if (active != null) {
+      return active;
+    }
+    final Future<void> task = _extractModel(model, param, bin);
+    _extracting[model.name] = task;
+    try {
+      await task;
+    } finally {
+      _extracting.remove(model.name);
+    }
   }
 
-  Future<void> deleteAllModels() async {
-    try {
-      await _upscalerChannel.invokeMethod<void>('releaseModel');
-    } catch (_) {}
-    final Directory dir = await _modelsDir();
-    if (await dir.exists()) {
-      await dir.delete(recursive: true);
-    }
-    _skippedKeys.clear();
+  Future<void> _extractModel(
+    MangaUpscaleModel model,
+    File param,
+    File bin,
+  ) async {
+    await param.parent.create(recursive: true);
+    await _extractAsset(model.paramAsset!, param);
+    await _extractAsset(model.binAsset!, bin);
   }
+
+  Future<void> _extractAsset(String asset, File target) async {
+    if (await _hasContent(target)) {
+      return;
+    }
+    final ByteData data = await rootBundle.load(asset);
+    final File part = File('${target.path}.part');
+    await part.writeAsBytes(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      flush: true,
+    );
+    if (await target.exists()) {
+      await target.delete();
+    }
+    await part.rename(target.path);
+  }
+
+  Future<int> cacheBytes() async => _directorySize(await _cacheDir());
 
   Future<void> clearCache() async {
     _cacheGeneration++;
@@ -381,13 +264,16 @@ class MangaUpscalerService {
     required String key,
   }) async {
     final int generation = _cacheGeneration;
-    if (!model.isSupportedOnCurrentPlatform ||
-        !await isModelDownloaded(model)) {
+    if (!model.isSupportedOnCurrentPlatform) {
       return null;
     }
-    final bool useRawPixels = !Platform.isAndroid;
+    await _ensureModel(model);
     final File modelParam = await paramFile(model);
     final File modelBin = await binFile(model);
+    if (!await _hasContent(modelParam) || !await _hasContent(modelBin)) {
+      throw StateError('Missing upscaler model files');
+    }
+    final bool useRawPixels = !Platform.isAndroid;
     final Directory cacheDir = await _cacheDir();
     await cacheDir.create(recursive: true);
     if (generation != _cacheGeneration) {
@@ -423,16 +309,29 @@ class MangaUpscalerService {
       int pixelWidth = 0;
       int pixelHeight = 0;
       if (useRawPixels) {
+        final Uint8List rawBytes = await File(inputPath).readAsBytes();
+        final ui.Codec codec = await ui.instantiateImageCodec(rawBytes);
         try {
-          final image.Image? decoded = image.decodeImage(
-            await File(inputPath).readAsBytes(),
-          );
-          if (decoded != null) {
+          final ui.FrameInfo frame = await codec.getNextFrame();
+          final ui.Image decoded = frame.image;
+          try {
             pixelWidth = decoded.width;
             pixelHeight = decoded.height;
-            pixels = decoded.getBytes(order: image.ChannelOrder.rgba);
+            final ByteData? data = await decoded.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            if (data != null) {
+              pixels = data.buffer.asUint8List(
+                data.offsetInBytes,
+                data.lengthInBytes,
+              );
+            }
+          } finally {
+            decoded.dispose();
           }
-        } catch (_) {}
+        } finally {
+          codec.dispose();
+        }
       }
 
       final Map<String, Object?> arguments = <String, Object?>{
@@ -458,7 +357,7 @@ class MangaUpscalerService {
         if (await outputFile.exists()) {
           await outputFile.delete();
         }
-        return null;
+        throw StateError('Upscale cache was cleared');
       }
       if (useRawPixels &&
           pixels != null &&
@@ -486,8 +385,6 @@ class MangaUpscalerService {
         return outputFile.path;
       }
       _skippedKeys.add(key);
-      return null;
-    } catch (_) {
       return null;
     } finally {
       if (tempInputPath != null) {
@@ -549,6 +446,6 @@ final mangaUpscalerServiceProvider = Provider<MangaUpscalerService>(
   (ref) => MangaUpscalerService(),
 );
 
-final mangaUpscalerStorageProvider = FutureProvider<MangaUpscalerStorageInfo>(
-  (ref) => ref.read(mangaUpscalerServiceProvider).inspectStorage(),
+final mangaUpscalerCacheBytesProvider = FutureProvider<int>(
+  (ref) => ref.read(mangaUpscalerServiceProvider).cacheBytes(),
 );

@@ -293,7 +293,7 @@ class PlayerSettingsPanel extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Switches hardware decoding to copy mode so GLSL shaders can run. Higher presets use more battery.',
+            'Switches hardware decoding to copy mode so GLSL shaders can run. Presets adapt to the source resolution, and High quality tunes itself to your device. Higher presets use more battery.',
             style: text.bodySmall?.copyWith(
               color: SuhamaColors.onMedia.withValues(alpha: 0.60),
             ),

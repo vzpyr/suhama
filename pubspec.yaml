@@ -5,6 +5,7 @@ version: 1.0.0+1
 flutter:
   uses-material-design: true
   assets:
+    - assets/models/
     - assets/shaders/
   fonts:
     - family: GoogleSansFlex
@@ -27,6 +28,7 @@ dependencies:
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
   html: ^0.15.8
+  http2: ^3.2.1
   image: ^4.14.0
   local_auth: ^3.0.4
   m3e_loading_indicator: ^1.0.1
@@ -59,10 +61,7 @@ dev_dependencies:
 
 dependency_overrides:
   media_kit_video:
-    git:
-      url: https://github.com/media-kit/media-kit.git
-      path: media_kit_video
-      ref: 16ea5564266ae7e6a53df62c6cff4ba69e9288d9
+    path: packages/media_kit_video
   media_kit_libs_ios_video:
     git:
       url: https://github.com/media-kit/media-kit.git

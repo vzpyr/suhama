@@ -399,6 +399,7 @@ void main() {
       expect(find.byType(TabBar), findsNothing);
       expect(find.text('Details'), findsOneWidget);
       expect(find.text('Watch'), findsWidgets);
+      expect(find.widgetWithText(FilledButton, 'Watch'), findsNothing);
       expect(tester.takeException(), isNull);
 
       await tester.drag(find.byType(DetailDetailsTab), const Offset(0, -240));

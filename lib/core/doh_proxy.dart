@@ -74,6 +74,7 @@ class DohLoopbackProxy {
   }
 
   Future<void> _handleClient(Socket client) async {
+    unawaited(client.done.catchError((_) {}));
     Socket? upstream;
     StreamSubscription<Uint8List>? clientSub;
     try {
@@ -160,6 +161,7 @@ class DohLoopbackProxy {
       }
       final int port = uri.hasPort ? uri.port : 80;
       upstream = await _connectWithDoh(uri.host, port);
+      unawaited(upstream.done.catchError((_) {}));
 
       final String path = uri.path.isEmpty ? '/' : uri.path;
       final String originTarget = uri.hasQuery ? '$path?${uri.query}' : path;
@@ -220,6 +222,7 @@ class DohLoopbackProxy {
       return;
     }
 
+    unawaited(upstream.done.catchError((_) {}));
     client.add(latin1.encode('HTTP/1.1 200 Connection Established\r\n\r\n'));
     if (trailingBytes.isNotEmpty) {
       upstream.add(trailingBytes);

@@ -33,9 +33,13 @@ void main() {
     WidgetTester tester, {
     required String layoutMode,
     Size size = const Size(400, 800),
+    String? direction,
+    bool? twoColumns,
   }) async {
     SharedPreferences.setMockInitialValues({
       'text_reader_layout_mode': layoutMode,
+      if (direction != null) 'text_reader_direction': direction,
+      if (twoColumns != null) 'text_reader_two_columns': twoColumns,
     });
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -85,6 +89,56 @@ void main() {
     expect(page.round(), 1);
     expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
     expect(find.text('2/$pageCount'), findsOneWidget);
+  });
+
+  List<Rect> visibleTextColumnRects(WidgetTester tester) {
+    final Finder clips = find.descendant(
+      of: find.byType(PageView),
+      matching: find.byWidgetPredicate(
+        (Widget widget) => widget is ClipRect && widget.child is CustomPaint,
+        description: 'text column clip',
+      ),
+    );
+    return [
+      for (int i = 0; i < clips.evaluate().length; i++)
+        tester.getRect(clips.at(i)),
+    ];
+  }
+
+  testWidgets('continuous horizontal text pages attach without extra padding', (
+    WidgetTester tester,
+  ) async {
+    await pumpTextReader(
+      tester,
+      layoutMode: 'continuous',
+      direction: 'ltr',
+      twoColumns: false,
+    );
+    expect(tester.getSize(find.byType(PageView)), const Size(360, 800));
+    await tester.drag(find.byType(PageView), const Offset(-100, 0));
+    await tester.pumpAndSettle();
+    final List<Rect> rects = visibleTextColumnRects(tester);
+    expect(rects.length, greaterThanOrEqualTo(2));
+    rects.sort((Rect a, Rect b) => a.left.compareTo(b.left));
+    expect(rects[1].left - rects[0].right, closeTo(0, 0.5));
+  });
+
+  testWidgets('continuous vertical text pages attach without extra padding', (
+    WidgetTester tester,
+  ) async {
+    await pumpTextReader(
+      tester,
+      layoutMode: 'continuous',
+      direction: 'topToBottom',
+      twoColumns: false,
+    );
+    expect(tester.getSize(find.byType(PageView)), const Size(400, 760));
+    await tester.drag(find.byType(PageView), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    final List<Rect> rects = visibleTextColumnRects(tester);
+    expect(rects.length, greaterThanOrEqualTo(2));
+    rects.sort((Rect a, Rect b) => a.top.compareTo(b.top));
+    expect(rects[1].top - rects[0].bottom, lessThan(35));
   });
 
   testWidgets('paged reader still snaps to pages', (WidgetTester tester) async {

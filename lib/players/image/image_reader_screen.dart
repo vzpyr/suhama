@@ -115,8 +115,10 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   final Set<String> _precachedKeys = {};
   final Set<String> _upscalingKeys = {};
   final Set<String> _upscaleSkippedKeys = {};
+  final Map<String, int> _upscaleAttempts = {};
   final Set<int> _probingAspectIndices = {};
   bool _upscalePumpRunning = false;
+  Timer? _upscaleRetryTimer;
   Future<void> _upscaleCachePreparation = Future<void>.value();
 
   PageController _pageController = PageController();
@@ -189,6 +191,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   @override
   void dispose() {
     _emitProgress();
+    _upscaleRetryTimer?.cancel();
     WakelockPlus.disable();
     _pageController.dispose();
     _scrollController.dispose();
@@ -203,6 +206,9 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     _upscaledPaths.clear();
     _upscalingKeys.clear();
     _upscaleSkippedKeys.clear();
+    _upscaleAttempts.clear();
+    _upscaleRetryTimer?.cancel();
+    _upscaleRetryTimer = null;
     _precachedKeys.clear();
     _probingAspectIndices.clear();
     _isZoomed = false;
@@ -321,20 +327,34 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       if (!mounted) {
         return;
       }
-      ref.invalidate(mangaUpscalerStorageProvider);
+      ref.invalidate(mangaUpscalerCacheBytesProvider);
     } catch (_) {}
   }
 
   void _handleUpscaleModelChanged(MangaUpscaleModel model) {
+    _upscaleRetryTimer?.cancel();
+    _upscaleRetryTimer = null;
     if (mounted) {
       setState(() {
         _upscaledPaths.clear();
         _upscalingKeys.clear();
         _upscaleSkippedKeys.clear();
+        _upscaleAttempts.clear();
       });
     }
     _upscaleCachePreparation = _upscaleCachePreparation.then(
       (_) => _prepareUpscaleCache(model),
+    );
+    unawaited(
+      _upscaleCachePreparation.then((_) {
+        if (!mounted) {
+          return;
+        }
+        _maybeUpscaleNearby(
+          _currentPageIndex,
+          ref.read(imageReaderSettingsProvider),
+        );
+      }),
     );
   }
 
@@ -646,7 +666,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     }
     double offset = 0;
     for (int i = 0; i < clamped; i++) {
-      offset += _estimateContinuousExtent(i, settings, viewportSize);
+      offset += _continuousItemExtent(i, settings, viewportSize);
       offset += settings.pageGap;
     }
     final double maxExtent = _scrollController.position.maxScrollExtent;
@@ -667,22 +687,27 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     });
   }
 
-  double _estimateContinuousExtent(
+  double _continuousItemExtent(
     int index,
     ImageReaderSettings settings,
     Size viewportSize,
   ) {
     final double ratio = _aspectRatios[index] ?? (2 / 3);
     if (settings.direction.isHorizontal) {
-      if (settings.fitMode == ReaderFitMode.fitHeight) {
-        return viewportSize.height * ratio;
-      }
-      return viewportSize.width;
+      return switch (settings.fitMode) {
+        ReaderFitMode.fitHeight => viewportSize.height * ratio,
+        ReaderFitMode.fitWidth => viewportSize.width,
+        ReaderFitMode.fitScreen => math.min(
+          viewportSize.width,
+          viewportSize.height * ratio,
+        ),
+      };
     }
-    if (settings.fitMode == ReaderFitMode.fitHeight) {
-      return viewportSize.height;
-    }
-    return viewportSize.width / ratio;
+    return switch (settings.fitMode) {
+      ReaderFitMode.fitHeight => viewportSize.height,
+      ReaderFitMode.fitWidth ||
+      ReaderFitMode.fitScreen => viewportSize.width / ratio,
+    };
   }
 
   void _updateCurrentPageFromContinuousScroll(
@@ -887,8 +912,24 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     if (!hasWork) {
       return;
     }
+    _upscaleRetryTimer?.cancel();
+    _upscaleRetryTimer = null;
     _upscalePumpRunning = true;
     _runUpscalePump();
+  }
+
+  void _scheduleUpscaleRetry() {
+    _upscaleRetryTimer?.cancel();
+    _upscaleRetryTimer = Timer(const Duration(seconds: 2), () {
+      _upscaleRetryTimer = null;
+      if (!mounted) {
+        return;
+      }
+      _maybeUpscaleNearby(
+        _currentPageIndex,
+        ref.read(imageReaderSettingsProvider),
+      );
+    });
   }
 
   Future<void> _runUpscalePump() async {
@@ -932,9 +973,28 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
         if (nextIndex == anchor) {
           setState(() {});
         }
-        final String? path = await ref
-            .read(mangaUpscalerServiceProvider)
-            .upscalePage(page: targetPage, model: model);
+        String? path;
+        try {
+          path = await ref
+              .read(mangaUpscalerServiceProvider)
+              .upscalePage(page: targetPage, model: model);
+        } catch (_) {
+          _upscalingKeys.remove(targetKey);
+          if (!mounted) {
+            return;
+          }
+          if (ref.read(imageReaderSettingsProvider).upscaleModel != model) {
+            continue;
+          }
+          final int attempts = (_upscaleAttempts[targetKey] ?? 0) + 1;
+          _upscaleAttempts[targetKey] = attempts;
+          if (attempts >= 2) {
+            _upscaleSkippedKeys.add(targetKey);
+            continue;
+          }
+          _scheduleUpscaleRetry();
+          return;
+        }
         _upscalingKeys.remove(targetKey);
         if (!mounted) {
           return;
@@ -949,15 +1009,17 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
           }
           continue;
         }
+        _upscaleAttempts.remove(targetKey);
+        final String upscaledPath = path;
         try {
-          await precacheImage(FileImage(File(path)), context);
+          await precacheImage(FileImage(File(upscaledPath)), context);
         } catch (_) {}
         if (!mounted) {
           return;
         }
-        ref.invalidate(mangaUpscalerStorageProvider);
+        ref.invalidate(mangaUpscalerCacheBytesProvider);
         setState(() {
-          _upscaledPaths[targetKey] = path;
+          _upscaledPaths[targetKey] = upscaledPath;
         });
       }
     } finally {
@@ -1365,7 +1427,6 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                   index,
                   () => GlobalKey(),
                 );
-                final double ratio = _aspectRatios[index] ?? (2 / 3);
                 final Widget imageWidget = _buildPageImage(
                   index,
                   pages[index],
@@ -1375,37 +1436,22 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                   invertColors: settings.invertColors,
                   upscaleModel: settings.upscaleModel,
                 );
-
-                Widget sizedItem;
-                if (isHorizontal) {
-                  sizedItem = settings.fitMode == ReaderFitMode.fitHeight
-                      ? SizedBox(
-                          height: viewportSize.height,
-                          child: AspectRatio(
-                            aspectRatio: ratio,
-                            child: imageWidget,
-                          ),
-                        )
-                      : SizedBox(
-                          width: viewportSize.width,
-                          height: viewportSize.height,
-                          child: imageWidget,
-                        );
-                } else {
-                  sizedItem = settings.fitMode == ReaderFitMode.fitHeight
-                      ? SizedBox(
-                          width: viewportSize.width,
-                          height: viewportSize.height,
-                          child: imageWidget,
-                        )
-                      : SizedBox(
-                          width: viewportSize.width,
-                          child: AspectRatio(
-                            aspectRatio: ratio,
-                            child: imageWidget,
-                          ),
-                        );
-                }
+                final double extent = _continuousItemExtent(
+                  index,
+                  settings,
+                  viewportSize,
+                );
+                final Widget sizedItem = isHorizontal
+                    ? SizedBox(
+                        width: extent,
+                        height: viewportSize.height,
+                        child: imageWidget,
+                      )
+                    : SizedBox(
+                        width: viewportSize.width,
+                        height: extent,
+                        child: imageWidget,
+                      );
 
                 return Padding(
                   key: itemKey,

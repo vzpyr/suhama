@@ -3,85 +3,93 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+enum Anime4kTier {
+  maximum,
+  high,
+  balanced;
+
+  Anime4kTier get fallback => switch (this) {
+    Anime4kTier.maximum => Anime4kTier.high,
+    Anime4kTier.high => Anime4kTier.balanced,
+    Anime4kTier.balanced => Anime4kTier.balanced,
+  };
+
+  static Anime4kTier? tryFromName(String? value) {
+    for (final Anime4kTier tier in Anime4kTier.values) {
+      if (tier.name == value) {
+        return tier;
+      }
+    }
+    return null;
+  }
+}
+
+enum Anime4kMode { a, b, c }
 
 enum Anime4kPreset {
   off,
-  modeAFast,
-  modeAHq,
-  modeBFast,
-  modeBHq,
-  modeCFast,
-  modeCHq;
+  fast,
+  highQuality;
 
   String get label => switch (this) {
     Anime4kPreset.off => 'Off',
-    Anime4kPreset.modeAFast => 'Mode A (fast)',
-    Anime4kPreset.modeAHq => 'Mode A (high quality)',
-    Anime4kPreset.modeBFast => 'Mode B (fast)',
-    Anime4kPreset.modeBHq => 'Mode B (high quality)',
-    Anime4kPreset.modeCFast => 'Mode C (fast)',
-    Anime4kPreset.modeCHq => 'Mode C (high quality)',
+    Anime4kPreset.fast => 'Fast',
+    Anime4kPreset.highQuality => 'High quality',
   };
 
   String get description => switch (this) {
     Anime4kPreset.off => 'Native scaling with zero-copy decoding',
-    Anime4kPreset.modeAFast => 'Sharper lines for clean 1080p video',
-    Anime4kPreset.modeAHq => 'Stronger line restore for 1080p video',
-    Anime4kPreset.modeBFast => 'Softer restore for 720p video',
-    Anime4kPreset.modeBHq => 'Stronger soft restore for 720p video',
-    Anime4kPreset.modeCFast => 'Denoise and upscale for 480p video',
-    Anime4kPreset.modeCHq => 'Heavier denoise and upscale for 480p video',
+    Anime4kPreset.fast => 'Sharper lines with light GPU load',
+    Anime4kPreset.highQuality =>
+      'Strongest quality your device can play smoothly',
   };
 
-  List<String> get shaderFiles => switch (this) {
-    Anime4kPreset.off => const [],
-    Anime4kPreset.modeAFast => const [
+  List<String> shaderFilesFor(int? videoHeight, {Anime4kTier? tier}) {
+    if (this == Anime4kPreset.off) {
+      return const [];
+    }
+    final Anime4kTier effective = this == Anime4kPreset.fast
+        ? Anime4kTier.balanced
+        : (tier ?? Anime4kTier.high);
+    final String suffix = switch (effective) {
+      Anime4kTier.maximum => 'VL',
+      Anime4kTier.high => 'L',
+      Anime4kTier.balanced => 'M',
+    };
+    final Anime4kMode mode = modeForHeight(videoHeight);
+    final String restore = switch (mode) {
+      Anime4kMode.a => 'Anime4K_Restore_CNN_$suffix.glsl',
+      Anime4kMode.b => 'Anime4K_Restore_CNN_Soft_$suffix.glsl',
+      Anime4kMode.c => 'Anime4K_Upscale_Denoise_CNN_x2_$suffix.glsl',
+    };
+    final String upscale = switch (mode) {
+      Anime4kMode.a || Anime4kMode.b => 'Anime4K_Upscale_CNN_x2_$suffix.glsl',
+      Anime4kMode.c => 'Anime4K_Upscale_CNN_x2_M.glsl',
+    };
+    return [
       'Anime4K_Clamp_Highlights.glsl',
-      'Anime4K_Restore_CNN_M.glsl',
-      'Anime4K_Upscale_CNN_x2_M.glsl',
+      restore,
+      upscale,
       'Anime4K_AutoDownscalePre_x2.glsl',
       'Anime4K_AutoDownscalePre_x4.glsl',
       'Anime4K_Upscale_CNN_x2_M.glsl',
-    ],
-    Anime4kPreset.modeAHq => const [
-      'Anime4K_Clamp_Highlights.glsl',
-      'Anime4K_Restore_CNN_VL.glsl',
-      'Anime4K_Upscale_CNN_x2_VL.glsl',
-      'Anime4K_AutoDownscalePre_x2.glsl',
-      'Anime4K_AutoDownscalePre_x4.glsl',
-      'Anime4K_Upscale_CNN_x2_M.glsl',
-    ],
-    Anime4kPreset.modeBFast => const [
-      'Anime4K_Clamp_Highlights.glsl',
-      'Anime4K_Restore_CNN_Soft_M.glsl',
-      'Anime4K_Upscale_CNN_x2_M.glsl',
-      'Anime4K_AutoDownscalePre_x2.glsl',
-      'Anime4K_AutoDownscalePre_x4.glsl',
-      'Anime4K_Upscale_CNN_x2_M.glsl',
-    ],
-    Anime4kPreset.modeBHq => const [
-      'Anime4K_Clamp_Highlights.glsl',
-      'Anime4K_Restore_CNN_Soft_VL.glsl',
-      'Anime4K_Upscale_CNN_x2_VL.glsl',
-      'Anime4K_AutoDownscalePre_x2.glsl',
-      'Anime4K_AutoDownscalePre_x4.glsl',
-      'Anime4K_Upscale_CNN_x2_M.glsl',
-    ],
-    Anime4kPreset.modeCFast => const [
-      'Anime4K_Clamp_Highlights.glsl',
-      'Anime4K_Upscale_Denoise_CNN_x2_M.glsl',
-      'Anime4K_AutoDownscalePre_x2.glsl',
-      'Anime4K_AutoDownscalePre_x4.glsl',
-      'Anime4K_Upscale_CNN_x2_M.glsl',
-    ],
-    Anime4kPreset.modeCHq => const [
-      'Anime4K_Clamp_Highlights.glsl',
-      'Anime4K_Upscale_Denoise_CNN_x2_VL.glsl',
-      'Anime4K_AutoDownscalePre_x2.glsl',
-      'Anime4K_AutoDownscalePre_x4.glsl',
-      'Anime4K_Upscale_CNN_x2_M.glsl',
-    ],
-  };
+    ];
+  }
+
+  static Anime4kMode modeForHeight(int? videoHeight) {
+    if (videoHeight == null || videoHeight <= 0) {
+      return Anime4kMode.a;
+    }
+    if (videoHeight >= 800) {
+      return Anime4kMode.a;
+    }
+    if (videoHeight >= 540) {
+      return Anime4kMode.b;
+    }
+    return Anime4kMode.c;
+  }
 
   static Anime4kPreset fromName(String? value) {
     for (final Anime4kPreset preset in Anime4kPreset.values) {
@@ -110,7 +118,40 @@ class Anime4kShaderManager {
   Anime4kShaderManager._();
 
   static final Anime4kShaderManager instance = Anime4kShaderManager._();
+  static const String _tierPrefPrefix = 'anime4k_tier_';
   final Map<String, String> _extractedPaths = {};
+  Future<void> _queue = Future<void>.value();
+
+  static String _tierPref(Anime4kMode mode) => '$_tierPrefPrefix${mode.name}';
+
+  static Anime4kTier preferredTier({
+    required bool mobile,
+    required String? storedTier,
+  }) {
+    return Anime4kTier.tryFromName(storedTier) ??
+        (mobile ? Anime4kTier.high : Anime4kTier.maximum);
+  }
+
+  Future<Anime4kTier> resolveTier(
+    Anime4kPreset preset, {
+    int? videoHeight,
+  }) async {
+    if (preset != Anime4kPreset.highQuality) {
+      return Anime4kTier.balanced;
+    }
+    final Anime4kMode mode = Anime4kPreset.modeForHeight(videoHeight);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    return preferredTier(
+      mobile: Platform.isAndroid || Platform.isIOS,
+      storedTier: prefs.getString(_tierPref(mode)),
+    );
+  }
+
+  Future<void> rememberTier(int? videoHeight, Anime4kTier tier) async {
+    final Anime4kMode mode = Anime4kPreset.modeForHeight(videoHeight);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_tierPref(mode), tier.name);
+  }
 
   Future<String> _ensureExtracted(String fileName) async {
     final String? cached = _extractedPaths[fileName];
@@ -134,7 +175,25 @@ class Anime4kShaderManager {
     return target.path;
   }
 
-  Future<void> apply(Player player, Anime4kPreset preset) async {
+  Future<void> apply(
+    Player player,
+    Anime4kPreset preset, {
+    int? videoHeight,
+    Anime4kTier? tier,
+  }) {
+    final Future<void> task = _queue.then(
+      (_) => _apply(player, preset, videoHeight, tier),
+    );
+    _queue = task.then<void>((_) {}, onError: (_) {});
+    return task;
+  }
+
+  Future<void> _apply(
+    Player player,
+    Anime4kPreset preset,
+    int? videoHeight,
+    Anime4kTier? tier,
+  ) async {
     final dynamic platform = player.platform;
     if (platform is! NativePlayer) {
       return;
@@ -146,11 +205,15 @@ class Anime4kShaderManager {
     }
 
     final List<String> paths = [];
-    for (final String fileName in preset.shaderFiles) {
+    for (final String fileName in preset.shaderFilesFor(
+      videoHeight,
+      tier: tier,
+    )) {
       paths.add(await _ensureExtracted(fileName));
     }
     final String separator = Platform.isWindows ? ';' : ':';
     await platform.setProperty('hwdec', anime4kHwdec(true));
+    await platform.setProperty('framedrop', 'vo');
     await platform.command([
       'change-list',
       'glsl-shaders',

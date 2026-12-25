@@ -491,6 +491,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen>
           _ActionButtonsRow(
             summary: summary,
             trailerUrl: detail?.trailerUrl,
+            showPrimary: false,
             onPrimaryTap: _scrollToMedia,
             onTrailerTap: detail?.trailerUrl != null
                 ? () => _openUrl(context, detail!.trailerUrl!)
@@ -1149,30 +1150,39 @@ class _ActionButtonsRow extends StatelessWidget {
     required this.trailerUrl,
     required this.onPrimaryTap,
     required this.onTrailerTap,
+    this.showPrimary = true,
   });
 
   final MediaSummary summary;
   final String? trailerUrl;
   final VoidCallback onPrimaryTap;
   final VoidCallback? onTrailerTap;
+  final bool showPrimary;
 
   @override
   Widget build(BuildContext context) {
     final bool isVideo = summary.domain.medium == MediaMedium.video;
+    final bool hasTrailer = trailerUrl != null && trailerUrl!.isNotEmpty;
+    if (!showPrimary && !hasTrailer) {
+      return const SizedBox.shrink();
+    }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
       child: Row(
         children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: onPrimaryTap,
-              icon: Icon(
-                isVideo ? Icons.play_arrow_rounded : Icons.menu_book_rounded,
+          if (showPrimary)
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: onPrimaryTap,
+                icon: Icon(
+                  isVideo ? Icons.play_arrow_rounded : Icons.menu_book_rounded,
+                ),
+                label: Text(summary.domain.actionLabel),
               ),
-              label: Text(summary.domain.actionLabel),
-            ),
-          ),
+            )
+          else
+            const Spacer(),
           AnimatedSize(
             duration: SuhamaMotion.medium,
             curve: SuhamaMotion.enter,
@@ -1182,12 +1192,12 @@ class _ActionButtonsRow extends StatelessWidget {
               switchInCurve: SuhamaMotion.enter,
               switchOutCurve: SuhamaMotion.exit,
               transitionBuilder: _detailFadeScaleTransition,
-              child: trailerUrl != null && trailerUrl!.isNotEmpty
+              child: hasTrailer
                   ? Row(
                       key: const ValueKey<String>('trailer-visible'),
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const SizedBox(width: 10),
+                        if (showPrimary) const SizedBox(width: 10),
                         OutlinedButton.icon(
                           onPressed: onTrailerTap,
                           icon: const Icon(

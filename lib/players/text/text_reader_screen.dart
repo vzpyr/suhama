@@ -1515,15 +1515,22 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
                   safePadding.vertical -
                   settings.textPadding * 2,
             );
-            final double contentLeft = safePadding.left + settings.textPadding;
-            final double contentTop = safePadding.top + settings.textPadding;
+            final bool continuous =
+                settings.layoutMode == TextReaderLayoutMode.continuous;
             final bool doubleColumns =
                 settings.twoColumns &&
                 constraints.maxWidth >= 600 &&
                 contentWidth > 0;
             const double gutter = 32;
             final double columnWidth = doubleColumns
-                ? math.max(0, (contentWidth - gutter) / 2)
+                ? math.max(
+                    0,
+                    (contentWidth -
+                            (continuous && settings.direction.isHorizontal
+                                ? gutter * 2
+                                : gutter)) /
+                        2,
+                  )
                 : contentWidth;
             _lastLayoutContext = _TextLayoutContext(
               sourceContent: sourceContent,
@@ -1534,6 +1541,14 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
               columnWidth: columnWidth,
               contentHeight: contentHeight,
             );
+            final double contentLeft =
+                continuous && settings.direction.isHorizontal
+                ? (doubleColumns ? gutter / 2 : 0)
+                : safePadding.left + settings.textPadding;
+            final double contentTop =
+                continuous && !settings.direction.isHorizontal
+                ? 0
+                : safePadding.top + settings.textPadding;
             final Object layoutKey = (
               layoutContent,
               settings.fontSize,
@@ -1641,11 +1656,30 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
                 ),
               );
             } else {
-              body = _buildPagedReader(
+              final Widget reader = _buildPagedReader(
                 settings: settings,
                 layout: layout,
                 spreads: spreads,
               );
+              if (!continuous) {
+                body = reader;
+              } else if (settings.direction.isHorizontal) {
+                body = Padding(
+                  padding: EdgeInsets.only(
+                    left: safePadding.left + settings.textPadding,
+                    right: safePadding.right + settings.textPadding,
+                  ),
+                  child: reader,
+                );
+              } else {
+                body = Padding(
+                  padding: EdgeInsets.only(
+                    top: safePadding.top + settings.textPadding,
+                    bottom: safePadding.bottom + settings.textPadding,
+                  ),
+                  child: reader,
+                );
+              }
             }
 
             return Stack(

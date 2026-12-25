@@ -46,195 +46,24 @@ class ImageReaderSettingsSheet extends ConsumerStatefulWidget {
 
 class _ImageReaderSettingsSheetState
     extends ConsumerState<ImageReaderSettingsSheet> {
-  MangaUpscaleModel? _downloadingModel;
-  double _downloadProgress = 0;
   bool _busy = false;
-  String? _downloadError;
 
   Future<void> _selectUpscaleModel(MangaUpscaleModel model) async {
-    if (_busy || _downloadingModel != null) {
+    if (_busy) {
       return;
     }
-    final ImageReaderSettingsNotifier notifier = ref.read(
-      imageReaderSettingsProvider.notifier,
-    );
-    if (!model.isEnabled) {
-      setState(() => _downloadError = null);
-      await notifier.setUpscaleModel(model);
-      return;
-    }
-    final MangaUpscalerService service = ref.read(mangaUpscalerServiceProvider);
-    final bool downloaded = await service.isModelDownloaded(model);
-    if (!mounted) {
-      return;
-    }
-    if (downloaded) {
-      setState(() => _downloadError = null);
-      await notifier.setUpscaleModel(model);
-      return;
-    }
-    await _downloadModel(model, activate: true);
-  }
-
-  Future<void> _downloadModel(
-    MangaUpscaleModel model, {
-    required bool activate,
-  }) async {
-    if (_busy || _downloadingModel != null || !model.isEnabled) {
-      return;
-    }
-    setState(() {
-      _downloadingModel = model;
-      _downloadProgress = 0;
-      _downloadError = null;
-    });
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref
-          .read(mangaUpscalerServiceProvider)
-          .downloadModel(
-            model,
-            onProgress: (double progress) {
-              if (mounted) {
-                setState(() => _downloadProgress = progress);
-              }
-            },
-          );
-      ref.invalidate(mangaUpscalerStorageProvider);
-      if (!mounted) {
-        return;
-      }
-      if (activate) {
-        await ref
-            .read(imageReaderSettingsProvider.notifier)
-            .setUpscaleModel(model);
-      }
-      if (mounted) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Downloaded ${model.label}')));
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _downloadError =
-              'Could not download model: ${describeAppError(error)}';
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _downloadingModel = null);
-      }
-    }
-  }
-
-  Future<void> _deleteModel(MangaUpscaleModel model) async {
-    if (_busy || _downloadingModel != null) {
-      return;
-    }
-    setState(() => _busy = true);
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(mangaUpscalerServiceProvider).deleteModel(model);
-      if (ref.read(imageReaderSettingsProvider).upscaleModel == model) {
-        await ref
-            .read(imageReaderSettingsProvider.notifier)
-            .setUpscaleModel(MangaUpscaleModel.off);
-      }
-      ref.invalidate(mangaUpscalerStorageProvider);
-      if (mounted) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Deleted ${model.label}')));
-      }
-    } catch (error) {
-      if (mounted) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                'Could not delete model: ${describeAppError(error)}',
-              ),
-            ),
-          );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-  }
-
-  Future<void> _confirmDeleteAllModels() async {
-    if (_busy || _downloadingModel != null) {
-      return;
-    }
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Delete all models?'),
-        content: const Text(
-          'This removes every downloaded Waifu2x model and turns off the manga upscaler.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) {
-      return;
-    }
-    setState(() => _busy = true);
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(mangaUpscalerServiceProvider).deleteAllModels();
-      await ref
-          .read(imageReaderSettingsProvider.notifier)
-          .setUpscaleModel(MangaUpscaleModel.off);
-      ref.invalidate(mangaUpscalerStorageProvider);
-      if (mounted) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Deleted downloaded models')),
-          );
-      }
-    } catch (error) {
-      if (mounted) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                'Could not delete models: ${describeAppError(error)}',
-              ),
-            ),
-          );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
+    await ref.read(imageReaderSettingsProvider.notifier).setUpscaleModel(model);
   }
 
   Future<void> _clearCache() async {
-    if (_busy || _downloadingModel != null) {
+    if (_busy) {
       return;
     }
     setState(() => _busy = true);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(mangaUpscalerServiceProvider).clearCache();
-      ref.invalidate(mangaUpscalerStorageProvider);
+      ref.invalidate(mangaUpscalerCacheBytesProvider);
       if (mounted) {
         messenger
           ..hideCurrentSnackBar()
@@ -261,50 +90,6 @@ class _ImageReaderSettingsSheetState
     }
   }
 
-  String _upscaleSubtitle(
-    MangaUpscaleModel model, {
-    required bool downloaded,
-    required bool active,
-  }) {
-    final bool isDownloading = _downloadingModel == model;
-    final String sizeText = MangaUpscalerStorageInfo.formatBytes(
-      model.approxBytes,
-    );
-    if (isDownloading) {
-      return 'Downloading ${(_downloadProgress * 100).round()}%';
-    }
-    if (downloaded) {
-      return active ? '$sizeText · Active' : '$sizeText · Downloaded';
-    }
-    return '$sizeText · Not downloaded';
-  }
-
-  Widget? _buildUpscaleTrailing(
-    MangaUpscaleModel model, {
-    required bool downloaded,
-  }) {
-    if (_downloadingModel == model) {
-      return const SizedBox(
-        width: 20,
-        height: 20,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
-    }
-    final bool disabled = _busy || _downloadingModel != null;
-    if (downloaded) {
-      return IconButton(
-        tooltip: 'Delete model',
-        onPressed: disabled ? null : () => _deleteModel(model),
-        icon: const Icon(Icons.delete_outline_rounded),
-      );
-    }
-    return IconButton(
-      tooltip: 'Download model',
-      onPressed: disabled ? null : () => _downloadModel(model, activate: false),
-      icon: const Icon(Icons.download_rounded),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final ImageReaderSettings settings = ref.watch(imageReaderSettingsProvider);
@@ -316,11 +101,10 @@ class _ImageReaderSettingsSheetState
     final TextTheme text = theme.textTheme;
     final bool isContinuous =
         settings.layoutMode == ReaderLayoutMode.continuous;
-    final MangaUpscalerStorageInfo storageInfo =
-        ref.watch(mangaUpscalerStorageProvider).value ??
-        const MangaUpscalerStorageInfo();
-    final List<MangaUpscaleModel> downloadableUpscaleModels =
-        MangaUpscaleModel.downloadable;
+    final int cacheBytes =
+        ref.watch(mangaUpscalerCacheBytesProvider).value ?? 0;
+    final List<MangaUpscaleModel> bundledUpscaleModels =
+        MangaUpscaleModel.bundled;
 
     return _ReaderModalShell(
       title: 'Reader settings',
@@ -442,7 +226,7 @@ class _ImageReaderSettingsSheetState
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Downloads a Waifu2x model on demand and skips already high-resolution pages',
+                  'Uses bundled Waifu2x models and skips already high-resolution pages',
                   style: text.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -452,135 +236,26 @@ class _ImageReaderSettingsSheetState
                   title: MangaUpscaleModel.off.label,
                   subtitle: MangaUpscaleModel.off.description,
                   active: settings.upscaleModel == MangaUpscaleModel.off,
-                  onTap: _busy || _downloadingModel != null
+                  onTap: _busy
                       ? null
                       : () => _selectUpscaleModel(MangaUpscaleModel.off),
                 ),
-                for (final MangaUpscaleModel model
-                    in downloadableUpscaleModels) ...[
+                for (final MangaUpscaleModel model in bundledUpscaleModels) ...[
                   const Divider(height: 1),
                   _UpscaleOptionTile(
                     title: model.label,
-                    subtitle: _upscaleSubtitle(
-                      model,
-                      downloaded: storageInfo.isDownloaded(model),
-                      active: settings.upscaleModel == model,
-                    ),
+                    subtitle: model.description,
                     active: settings.upscaleModel == model,
-                    onTap: _busy || _downloadingModel != null
-                        ? null
-                        : () => _selectUpscaleModel(model),
-                    trailing: _buildUpscaleTrailing(
-                      model,
-                      downloaded: storageInfo.isDownloaded(model),
-                    ),
+                    onTap: _busy ? null : () => _selectUpscaleModel(model),
                   ),
                 ],
-                AnimatedSize(
-                  duration: SuhamaMotion.medium,
-                  curve: SuhamaMotion.enter,
-                  alignment: Alignment.topCenter,
-                  child: AnimatedSwitcher(
-                    duration: SuhamaMotion.fast,
-                    switchInCurve: SuhamaMotion.enter,
-                    switchOutCurve: SuhamaMotion.exit,
-                    child: _downloadingModel == null
-                        ? const SizedBox.shrink(
-                            key: ValueKey<String>('upscale-download-idle'),
-                          )
-                        : Column(
-                            key: ValueKey<String>(
-                              'upscale-download-${_downloadingModel!.name}',
-                            ),
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Downloading ${_downloadingModel!.label}',
-                                      style: text.bodySmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${(_downloadProgress * 100).round()}%',
-                                    style: text.labelSmall?.copyWith(
-                                      color: scheme.primary,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              ClipRRect(
-                                borderRadius: SuhamaRadii.pill,
-                                child: LinearProgressIndicator(
-                                  value: _downloadProgress > 0
-                                      ? _downloadProgress
-                                      : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
-                AnimatedSize(
-                  duration: SuhamaMotion.medium,
-                  curve: SuhamaMotion.enter,
-                  alignment: Alignment.topCenter,
-                  child: AnimatedSwitcher(
-                    duration: SuhamaMotion.fast,
-                    switchInCurve: SuhamaMotion.enter,
-                    switchOutCurve: SuhamaMotion.exit,
-                    child: _downloadError == null
-                        ? const SizedBox.shrink(
-                            key: ValueKey<String>('upscale-error-hidden'),
-                          )
-                        : Padding(
-                            key: ValueKey<String>(
-                              'upscale-error-$_downloadError',
-                            ),
-                            padding: const EdgeInsets.only(top: 10),
-                            child: Text(
-                              _downloadError!,
-                              style: text.bodySmall?.copyWith(
-                                color: scheme.error,
-                              ),
-                            ),
-                          ),
-                  ),
-                ),
                 const Divider(height: 20),
                 _ReaderActionTile(
                   icon: Icons.cleaning_services_outlined,
                   title: 'Clear upscaled cache',
-                  subtitle: MangaUpscalerStorageInfo.formatBytes(
-                    storageInfo.cacheBytes,
-                  ),
-                  enabled:
-                      !_busy &&
-                      _downloadingModel == null &&
-                      storageInfo.cacheBytes > 0,
+                  subtitle: formatByteSize(cacheBytes),
+                  enabled: !_busy && cacheBytes > 0,
                   onTap: _clearCache,
-                ),
-                const Divider(height: 1),
-                _ReaderActionTile(
-                  icon: Icons.delete_outline_rounded,
-                  title: 'Delete all models',
-                  subtitle: MangaUpscalerStorageInfo.formatBytes(
-                    storageInfo.modelsBytes,
-                  ),
-                  enabled:
-                      !_busy &&
-                      _downloadingModel == null &&
-                      storageInfo.downloadedModels.isNotEmpty,
-                  onTap: _confirmDeleteAllModels,
                 ),
               ],
             ),
@@ -775,14 +450,12 @@ class _UpscaleOptionTile extends StatelessWidget {
     required this.subtitle,
     required this.active,
     required this.onTap,
-    this.trailing,
   });
 
   final String title;
   final String subtitle;
   final bool active;
   final VoidCallback? onTap;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -809,7 +482,6 @@ class _UpscaleOptionTile extends StatelessWidget {
           color: scheme.onSurfaceVariant,
         ),
       ),
-      trailing: trailing,
       onTap: onTap,
     );
   }

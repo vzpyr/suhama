@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http2/http2.dart' as http2;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:suhama/core/config.dart';
@@ -209,6 +210,125 @@ void main() {
       resolver.resolve('blocked.test', dohUrl: dohUrl),
       throwsA(isA<SocketException>()),
     );
+  });
+
+  test('DohResolver retries an HTTP 505 response over HTTP/2', () async {
+    final HttpServer dohServer = await HttpServer.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(dohServer.close);
+    dohServer.listen((HttpRequest req) async {
+      await req.drain<void>();
+      req.response.statusCode = HttpStatus.httpVersionNotSupported;
+      await req.response.close();
+    });
+
+    final ServerSocket h2Server = await ServerSocket.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(h2Server.close);
+    h2Server.listen((Socket socket) {
+      final http2.ServerTransportConnection connection =
+          http2.ServerTransportConnection.viaSocket(socket);
+      connection.incomingStreams.listen((http2.ServerTransportStream stream) {
+        final BytesBuilder body = BytesBuilder(copy: false);
+        stream.incomingMessages.listen(
+          (http2.StreamMessage message) {
+            if (message is http2.DataStreamMessage) {
+              body.add(message.bytes);
+            }
+          },
+          onDone: () async {
+            final Uint8List packet = _buildDnsResponse(
+              body.takeBytes(),
+              ipv4: [127, 0, 0, 1],
+              ttl: 60,
+            );
+            stream.outgoingMessages.add(
+              http2.HeadersStreamMessage([
+                http2.Header.ascii(':status', '200'),
+                http2.Header.ascii('content-type', 'application/dns-message'),
+              ]),
+            );
+            stream.outgoingMessages.add(http2.DataStreamMessage(packet));
+            await stream.outgoingMessages.close();
+          },
+        );
+      });
+    });
+
+    final DohResolver resolver = DohResolver(
+      http2SocketFactory: (Uri endpoint) =>
+          Socket.connect(InternetAddress.loopbackIPv4, h2Server.port),
+    );
+    addTearDown(resolver.close);
+    final List<InternetAddress> addresses = await resolver.resolve(
+      'quad9.test',
+      dohUrl: 'http://127.0.0.1:${dohServer.port}/dns-query',
+    );
+    expect(addresses.map((InternetAddress a) => a.address), ['127.0.0.1']);
+  });
+
+  test('DohResolver retries a reset HTTP/1.1 request over HTTP/2', () async {
+    final HttpServer dohServer = await HttpServer.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(dohServer.close);
+    dohServer.listen((HttpRequest req) async {
+      final Socket socket = await req.response.detachSocket(
+        writeHeaders: false,
+      );
+      socket.destroy();
+    });
+
+    final ServerSocket h2Server = await ServerSocket.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(h2Server.close);
+    h2Server.listen((Socket socket) {
+      final http2.ServerTransportConnection connection =
+          http2.ServerTransportConnection.viaSocket(socket);
+      connection.incomingStreams.listen((http2.ServerTransportStream stream) {
+        final BytesBuilder body = BytesBuilder(copy: false);
+        stream.incomingMessages.listen(
+          (http2.StreamMessage message) {
+            if (message is http2.DataStreamMessage) {
+              body.add(message.bytes);
+            }
+          },
+          onDone: () async {
+            final Uint8List packet = _buildDnsResponse(
+              body.takeBytes(),
+              ipv4: [127, 0, 0, 1],
+              ttl: 60,
+            );
+            stream.outgoingMessages.add(
+              http2.HeadersStreamMessage([
+                http2.Header.ascii(':status', '200'),
+                http2.Header.ascii('content-type', 'application/dns-message'),
+              ]),
+            );
+            stream.outgoingMessages.add(http2.DataStreamMessage(packet));
+            await stream.outgoingMessages.close();
+          },
+        );
+      });
+    });
+
+    final DohResolver resolver = DohResolver(
+      http2SocketFactory: (Uri endpoint) =>
+          Socket.connect(InternetAddress.loopbackIPv4, h2Server.port),
+    );
+    addTearDown(resolver.close);
+    final List<InternetAddress> addresses = await resolver.resolve(
+      'reset.test',
+      dohUrl: 'http://127.0.0.1:${dohServer.port}/dns-query',
+    );
+    expect(addresses.map((InternetAddress a) => a.address), ['127.0.0.1']);
   });
 
   test('DohLoopbackProxy handles HTTP, CONNECT, and fails closed', () async {

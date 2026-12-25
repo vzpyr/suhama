@@ -3,10 +3,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:http2/http2.dart' as http2;
+
 class DohResolver {
-  DohResolver({this.timeout = const Duration(seconds: 6)});
+  DohResolver({
+    this.timeout = const Duration(seconds: 6),
+    Future<Socket> Function(Uri endpoint)? http2SocketFactory,
+  }) : _http2SocketFactory = http2SocketFactory;
 
   final Duration timeout;
+  final Future<Socket> Function(Uri endpoint)? _http2SocketFactory;
 
   static const int _recordTypeA = 1;
   static const int _recordTypeAAAA = 28;
@@ -213,11 +219,13 @@ class DohResolver {
     String host,
     int recordType,
   ) async {
+    Object? http1Error;
     try {
       final Uint8List query = encodeDnsQuery(host, recordType);
       final HttpClientRequest request = await _ensureClient()
           .postUrl(endpoint)
           .timeout(timeout);
+      request.persistentConnection = false;
       request.headers.set(
         HttpHeaders.contentTypeHeader,
         'application/dns-message',
@@ -228,20 +236,159 @@ class DohResolver {
       final HttpClientResponse response = await request.close().timeout(
         timeout,
       );
-      final BytesBuilder builder = BytesBuilder(copy: false);
-      await for (final List<int> chunk in response.timeout(timeout)) {
-        builder.add(chunk);
+      if (response.statusCode == HttpStatus.httpVersionNotSupported) {
+        try {
+          await response.drain<void>().timeout(timeout);
+        } catch (_) {}
+        try {
+          final DohDnsResponse parsed = await _queryTypeHttp2(
+            endpoint,
+            host,
+            recordType,
+          );
+          return _QueryOutcome.success(parsed);
+        } catch (_) {
+          return _QueryOutcome.failure(
+            SocketException('DoH server returned HTTP ${response.statusCode}'),
+          );
+        }
       }
       if (response.statusCode != HttpStatus.ok) {
+        try {
+          await response.drain<void>().timeout(timeout);
+        } catch (_) {}
         return _QueryOutcome.failure(
           SocketException('DoH server returned HTTP ${response.statusCode}'),
         );
       }
+      final BytesBuilder builder = BytesBuilder(copy: false);
+      await for (final List<int> chunk in response.timeout(timeout)) {
+        builder.add(chunk);
+      }
       final DohDnsResponse parsed = decodeDnsResponse(builder.takeBytes());
       return _QueryOutcome.success(parsed);
     } catch (error) {
-      return _QueryOutcome.failure(error);
+      http1Error = error;
     }
+    try {
+      final DohDnsResponse parsed = await _queryTypeHttp2(
+        endpoint,
+        host,
+        recordType,
+      );
+      return _QueryOutcome.success(parsed);
+    } catch (_) {
+      return _QueryOutcome.failure(http1Error);
+    }
+  }
+
+  Future<DohDnsResponse> _queryTypeHttp2(
+    Uri endpoint,
+    String host,
+    int recordType,
+  ) async {
+    final Uint8List query = encodeDnsQuery(host, recordType);
+    final Future<Socket> socketFuture = _http2SocketFactory != null
+        ? _http2SocketFactory(endpoint)
+        : _connectHttp2(endpoint);
+    final Socket socket = await socketFuture.timeout(timeout);
+    final http2.ClientTransportConnection connection =
+        http2.ClientTransportConnection.viaSocket(socket);
+    try {
+      final String path = endpoint.path.isEmpty ? '/' : endpoint.path;
+      final String requestPath = endpoint.hasQuery
+          ? '$path?${endpoint.query}'
+          : path;
+      final String authority = endpoint.hasPort
+          ? '${endpoint.host}:${endpoint.port}'
+          : endpoint.host;
+      final http2.ClientTransportStream stream = connection.makeRequest([
+        http2.Header.ascii(':method', 'POST'),
+        http2.Header.ascii(':scheme', endpoint.scheme),
+        http2.Header.ascii(':authority', authority),
+        http2.Header.ascii(':path', requestPath),
+        http2.Header.ascii('content-type', 'application/dns-message'),
+        http2.Header.ascii('accept', 'application/dns-message'),
+        http2.Header.ascii('content-length', '${query.length}'),
+      ]);
+      stream.sendData(query, endStream: true);
+      int? status;
+      final BytesBuilder builder = BytesBuilder(copy: false);
+      await for (final http2.StreamMessage message
+          in stream.incomingMessages.timeout(timeout)) {
+        if (message is http2.HeadersStreamMessage) {
+          for (final http2.Header header in message.headers) {
+            if (utf8.decode(header.name) == ':status') {
+              status = int.tryParse(utf8.decode(header.value));
+            }
+          }
+        } else if (message is http2.DataStreamMessage) {
+          builder.add(message.bytes);
+        }
+      }
+      if (status != HttpStatus.ok) {
+        throw SocketException('DoH server returned HTTP $status');
+      }
+      return decodeDnsResponse(builder.takeBytes());
+    } finally {
+      try {
+        await connection.finish().timeout(timeout);
+      } catch (_) {
+        await connection.terminate();
+      }
+      socket.destroy();
+    }
+  }
+
+  Future<Socket> _connectHttp2(Uri endpoint) async {
+    final String host = endpoint.host;
+    final int port = endpoint.hasPort
+        ? endpoint.port
+        : (endpoint.scheme == 'https' ? 443 : 80);
+    if (endpoint.scheme != 'https') {
+      return Socket.connect(host, port, timeout: timeout);
+    }
+    final String normalized = _normalizeHost(host);
+    final List<String>? bootstrapIps = _bootstrapHosts[normalized];
+    if (bootstrapIps == null || bootstrapIps.isEmpty) {
+      final SecureSocket secured = await SecureSocket.connect(
+        host,
+        port,
+        supportedProtocols: const ['h2'],
+        timeout: timeout,
+      );
+      if (secured.selectedProtocol != 'h2') {
+        secured.destroy();
+        throw SocketException('$host did not negotiate HTTP/2');
+      }
+      return secured;
+    }
+    final List<InternetAddress> addresses = [
+      for (final String ip in bootstrapIps) ?InternetAddress.tryParse(ip),
+    ];
+    Object? lastError;
+    for (final InternetAddress address in addresses) {
+      Socket? raw;
+      try {
+        raw = await Socket.connect(address, port, timeout: timeout);
+        final SecureSocket secured = await SecureSocket.secure(
+          raw,
+          host: host,
+          supportedProtocols: const ['h2'],
+        ).timeout(timeout);
+        if (secured.selectedProtocol != 'h2') {
+          secured.destroy();
+          throw SocketException('$host did not negotiate HTTP/2');
+        }
+        return secured;
+      } catch (error) {
+        raw?.destroy();
+        lastError = error;
+      }
+    }
+    throw SocketException(
+      'Could not connect to $host: ${lastError ?? 'no reachable address'}',
+    );
   }
 
   void _storeCache(String key, _DnsCacheEntry entry) {

@@ -9,10 +9,24 @@ class VoeExtractor implements StreamExtractor {
 
   final ExtractorNetwork network;
 
+  static const String defaultUserAgent =
+      'Mozilla/5.0 (Linux; Android 13; 22081212UG Build/TKQ1.220829.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/114.0.5735.131 Mobile Safari/537.36';
+
   @override
   Future<ExtractorResult> extract(String url, ExtractorOptions options) async {
     try {
-      final Map<String, String> headers = options.headers;
+      final Map<String, String> headers = {...options.headers};
+      final bool hasUserAgent = headers.entries.any(
+        (MapEntry<String, String> entry) =>
+            entry.key.toLowerCase() == 'user-agent' &&
+            entry.value.trim().isNotEmpty,
+      );
+      if (!hasUserAgent) {
+        headers.removeWhere(
+          (String key, String value) => key.toLowerCase() == 'user-agent',
+        );
+        headers['User-Agent'] = defaultUserAgent;
+      }
       ExtractorResponse response = await network.get(url, headers: headers);
       String baseUrl = url;
       String scriptData = '';

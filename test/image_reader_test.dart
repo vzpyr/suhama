@@ -107,7 +107,7 @@ void main() {
   });
 
   testWidgets(
-    'reader settings includes merged upscaler list and storage actions',
+    'reader settings includes bundled upscaler list and cache action',
     (WidgetTester tester) async {
       final Uint8List redPage = (await tester.runAsync(
         () => _solidPng(40, 60, const Color.fromARGB(255, 220, 20, 20)),
@@ -118,13 +118,7 @@ void main() {
             mangaUpscalerServiceProvider.overrideWithValue(
               _FakeUpscalerService('/tmp/upscaled.png'),
             ),
-            mangaUpscalerStorageProvider.overrideWith(
-              (ref) async => const MangaUpscalerStorageInfo(
-                downloadedModels: {MangaUpscaleModel.cunetClean},
-                modelsBytes: 2048,
-                cacheBytes: 4096,
-              ),
-            ),
+            mangaUpscalerCacheBytesProvider.overrideWith((ref) async => 4096),
           ],
           child: MaterialApp(
             home: ImageReaderScreen(
@@ -146,14 +140,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Reader settings'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Delete all models'),
+        find.text('Clear upscaled cache'),
         150,
         scrollable: find.byType(Scrollable).last,
       );
       expect(find.text('Image upscaler'), findsOneWidget);
       expect(find.text('Waifu2x fast'), findsOneWidget);
       expect(find.text('Clear upscaled cache'), findsOneWidget);
-      expect(find.text('Delete all models'), findsOneWidget);
+      expect(find.text('Delete all models'), findsNothing);
       expect(
         find.ancestor(
           of: find.text('Waifu2x fast'),
@@ -161,10 +155,72 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byTooltip('Delete model'), findsOneWidget);
-      expect(find.byTooltip('Download model'), findsNWidgets(2));
+      expect(find.byTooltip('Delete model'), findsNothing);
+      expect(find.byTooltip('Download model'), findsNothing);
     },
   );
+
+  testWidgets('changing upscale model reactively upscales current page', (
+    WidgetTester tester,
+  ) async {
+    final Uint8List redPage = (await tester.runAsync(
+      () => _solidPng(40, 60, const Color.fromARGB(255, 220, 20, 20)),
+    ))!;
+    final Uint8List bluePage = (await tester.runAsync(
+      () => _solidPng(80, 120, const Color.fromARGB(255, 20, 20, 220)),
+    ))!;
+    final Directory temp = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('suhama_image_upscale_test_'),
+    ))!;
+    addTearDown(() async {
+      if (await temp.exists()) {
+        await temp.delete(recursive: true);
+      }
+    });
+    final File upscaled = File('${temp.path}/upscaled.png');
+    await tester.runAsync(() => upscaled.writeAsBytes(bluePage, flush: true));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          mangaUpscalerServiceProvider.overrideWithValue(
+            _FakeUpscalerService(upscaled.path),
+          ),
+          mangaUpscalerCacheBytesProvider.overrideWith((ref) async => 0),
+        ],
+        child: MaterialApp(
+          home: ImageReaderScreen(
+            title: 'Test Manga',
+            chapterLabel: 'Chapter 1',
+            sources: [
+              ReaderChapterSource(
+                label: 'Chapter 1',
+                pages: [MangaPageSource.memory(id: 'p1', bytes: redPage)],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final Finder reader = find.byType(ImageReaderScreen);
+    final ProviderContainer container = ProviderScope.containerOf(
+      tester.element(reader),
+    );
+    await container
+        .read(imageReaderSettingsProvider.notifier)
+        .setUpscaleModel(MangaUpscaleModel.upconv7Fast);
+    await tester.pump();
+    final Finder upscaledImage = find.byKey(
+      const ValueKey('p1_upconv7Fast_upscaled'),
+    );
+    for (int i = 0; i < 20 && upscaledImage.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(upscaledImage, findsOneWidget);
+  });
 
   testWidgets('save button saves original single page bytes', (
     WidgetTester tester,
@@ -281,9 +337,7 @@ void main() {
             mangaUpscalerServiceProvider.overrideWithValue(
               _FakeUpscalerService(upscaled.path),
             ),
-            mangaUpscalerStorageProvider.overrideWith(
-              (ref) async => const MangaUpscalerStorageInfo(),
-            ),
+            mangaUpscalerCacheBytesProvider.overrideWith((ref) async => 0),
           ],
           child: MaterialApp(
             home: ImageReaderScreen(
@@ -367,9 +421,7 @@ void main() {
           mangaUpscalerServiceProvider.overrideWithValue(
             _FakeUpscalerService(null, pending: pending.future),
           ),
-          mangaUpscalerStorageProvider.overrideWith(
-            (ref) async => const MangaUpscalerStorageInfo(),
-          ),
+          mangaUpscalerCacheBytesProvider.overrideWith((ref) async => 0),
         ],
         child: MaterialApp(
           home: ImageReaderScreen(
@@ -665,6 +717,72 @@ void main() {
     expect(find.text('Could not load pages'), findsNothing);
     expect(find.text('1/1'), findsOneWidget);
   });
+
+  testWidgets(
+    'continuous horizontal pages sit flush with their aspect ratio on wide screens',
+    (WidgetTester tester) async {
+      final Uint8List p1 = (await tester.runAsync(
+        () => _solidPng(40, 60, const Color.fromARGB(255, 255, 0, 0)),
+      ))!;
+      final Uint8List p2 = (await tester.runAsync(
+        () => _solidPng(40, 60, const Color.fromARGB(255, 0, 255, 0)),
+      ))!;
+      SharedPreferences.setMockInitialValues({
+        'image_reader_direction': 'rtl',
+        'image_reader_layout_mode': 'continuous',
+      });
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: ImageReaderScreen(
+              title: 'Wide Test',
+              chapterLabel: 'Chapter 1',
+              sources: [
+                ReaderChapterSource(
+                  label: 'Chapter 1',
+                  pages: [
+                    MangaPageSource.memory(
+                      id: 'p1',
+                      bytes: p1,
+                      aspectRatio: 2 / 3,
+                    ),
+                    MangaPageSource.memory(
+                      id: 'p2',
+                      bytes: p2,
+                      aspectRatio: 2 / 3,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+
+      final Finder first = find.byKey(const ValueKey<String>('p1_0'));
+      final Finder second = find.byKey(const ValueKey<String>('p2_0'));
+      expect(first, findsOneWidget);
+      expect(second, findsOneWidget);
+      final Size firstSize = tester.getSize(first);
+      expect(firstSize.width, closeTo(768 * 2 / 3, 0.5));
+      expect(firstSize.height, closeTo(768, 0.5));
+      final Offset firstPosition = tester.getTopLeft(first);
+      final Offset secondPosition = tester.getTopLeft(second);
+      expect(
+        (secondPosition.dx - firstPosition.dx).abs(),
+        closeTo(firstSize.width, 0.5),
+      );
+    },
+  );
 
   testWidgets('paged rtl swipes advance cleanly even when diagonal', (
     WidgetTester tester,

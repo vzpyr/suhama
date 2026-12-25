@@ -1,10 +1,35 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:suhama/extensions/cookie_jar.dart';
 import 'package:suhama/extensions/stream_extractors/extractor_support.dart';
+import 'package:suhama/extensions/stream_extractors/providers/voe.dart';
 import 'package:suhama/extensions/stream_extractors/stream_extractors.dart';
+
+String _rot13(String input) {
+  final StringBuffer buffer = StringBuffer();
+  for (final int code in input.codeUnits) {
+    if (code >= 65 && code <= 90) {
+      buffer.writeCharCode(((code - 65 + 13) % 26) + 65);
+    } else if (code >= 97 && code <= 122) {
+      buffer.writeCharCode(((code - 97 + 13) % 26) + 97);
+    } else {
+      buffer.writeCharCode(code);
+    }
+  }
+  return buffer.toString();
+}
+
+String _encodeVoePayload(String json) {
+  final String reversed = base64.encode(utf8.encode(json));
+  final String shifted = String.fromCharCodes(reversed.codeUnits.reversed);
+  final String latin = String.fromCharCodes(
+    shifted.codeUnits.map((int code) => (code + 3) & 0xffff),
+  );
+  return _rot13(base64.encode(latin.codeUnits));
+}
 
 void main() {
   group('stream extractor helpers', () {
@@ -128,6 +153,62 @@ index-v1.m3u8
         expect(result.sources.single.quality, '720p');
       },
     );
+
+    test('voe extractor defaults to a mobile user agent', () async {
+      final List<String?> observedAgents = [];
+      final HttpServer server = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(server.close);
+      server.listen((HttpRequest request) async {
+        observedAgents.add(request.headers.value(HttpHeaders.userAgentHeader));
+        if (request.uri.path == '/embed') {
+          final String payload = _encodeVoePayload(
+            jsonEncode({
+              'source': 'http://127.0.0.1:${server.port}/master.m3u8',
+              'fallback': [
+                {
+                  'file': 'http://127.0.0.1:${server.port}/video.mp4',
+                  'type': 'mp4',
+                  'label': '720',
+                },
+              ],
+              'captions': <Object?>[],
+            }),
+          );
+          request.response.write(
+            '<script type="application/json">["$payload"]</script>',
+          );
+        } else if (request.uri.path == '/master.m3u8') {
+          request.response.write('''
+#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="default",DEFAULT=YES,URI="audio.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=3000,RESOLUTION=1280x720,AUDIO="audio0"
+video.m3u8
+''');
+        }
+        await request.response.close();
+      });
+      final ExtractorNetwork network = ExtractorNetwork(Dio(), CookieJar());
+      final ExtractorResult result = await VoeExtractor(network).extract(
+        'http://127.0.0.1:${server.port}/embed',
+        const ExtractorOptions(),
+      );
+      expect(result.sources.length, 2);
+      expect(result.sources.first.label, 'VOE:MP4 - 720p');
+      expect(result.sources.last.label, 'VOE:720p');
+      for (final ExtractorSource source in result.sources) {
+        expect(source.headers['User-Agent'], VoeExtractor.defaultUserAgent);
+      }
+      expect(observedAgents, isNotEmpty);
+      expect(
+        observedAgents.every(
+          (String? agent) => agent == VoeExtractor.defaultUserAgent,
+        ),
+        isTrue,
+      );
+    });
 
     test('parses dash mpd video representations', () async {
       final HttpServer server = await HttpServer.bind(

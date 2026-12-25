@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as image;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:suhama/players/image/image_page_model.dart';
 import 'package:suhama/players/image/image_reader_settings.dart';
@@ -14,11 +15,8 @@ void main() {
   late Directory tempRoot;
   late Directory supportDir;
   late Directory cacheDir;
-  int releaseCalls = 0;
-
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    releaseCalls = 0;
     tempRoot = await Directory.systemTemp.createTemp('suhama_upscaler_test_');
     supportDir = Directory('${tempRoot.path}/support')..createSync();
     cacheDir = Directory('${tempRoot.path}/cache')..createSync();
@@ -27,7 +25,6 @@ void main() {
           MethodCall call,
         ) async {
           if (call.method == 'releaseModel') {
-            releaseCalls += 1;
             return true;
           }
           return false;
@@ -69,39 +66,55 @@ void main() {
     );
   });
 
-  test('storage inspection, delete models, and clear cache work', () async {
+  test('bundles Waifu2x model assets on disk', () {
+    for (final MangaUpscaleModel model in MangaUpscaleModel.bundled) {
+      expect(File(model.paramAsset!).existsSync(), isTrue);
+      expect(File(model.binAsset!).existsSync(), isTrue);
+    }
+  });
+
+  test('extracts bundled Waifu2x model files on first use', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('me.suhama/upscaler'), (
+          MethodCall call,
+        ) async {
+          return false;
+        });
     final MangaUpscalerService service = MangaUpscalerService(
       supportDirProvider: () async => supportDir,
       tempDirProvider: () async => cacheDir,
     );
+    await service.upscalePage(
+      page: MangaPageSource.memory(
+        id: 'p1',
+        bytes: image.encodePng(image.Image(width: 2, height: 2)),
+      ),
+      model: MangaUpscaleModel.upconv7Fast,
+    );
+    final File param = await service.paramFile(MangaUpscaleModel.upconv7Fast);
+    final File bin = await service.binFile(MangaUpscaleModel.upconv7Fast);
+    expect(await param.exists(), isTrue);
+    expect(await bin.exists(), isTrue);
+    expect(await param.length(), greaterThan(0));
+    expect(await bin.length(), greaterThan(0));
+  });
 
-    final File param = await service.paramFile(MangaUpscaleModel.cunetClean);
-    final File bin = await service.binFile(MangaUpscaleModel.cunetClean);
-    await param.parent.create(recursive: true);
-    await param.writeAsBytes(List<int>.filled(512, 1));
-    await bin.writeAsBytes(List<int>.filled(1536, 2));
+  test('cache inspection and clear cache work', () async {
+    final MangaUpscalerService service = MangaUpscalerService(
+      supportDirProvider: () async => supportDir,
+      tempDirProvider: () async => cacheDir,
+    );
 
     final Directory upscaledDir = Directory('${cacheDir.path}/upscaler/outputs')
       ..createSync(recursive: true);
     final File cachedImage = File('${upscaledDir.path}/sample.webp');
     await cachedImage.writeAsBytes(List<int>.filled(4096, 3));
 
-    final MangaUpscalerStorageInfo info = await service.inspectStorage();
-    expect(info.downloadedModels, {MangaUpscaleModel.cunetClean});
-    expect(info.modelsBytes, 2048);
-    expect(info.cacheBytes, 4096);
-    expect(MangaUpscalerStorageInfo.formatBytes(info.cacheBytes), '4.0 kB');
+    expect(await service.cacheBytes(), 4096);
+    expect(formatByteSize(4096), '4.0 kB');
 
     await service.clearCache();
-    final MangaUpscalerStorageInfo afterCache = await service.inspectStorage();
-    expect(afterCache.cacheBytes, 0);
-    expect(afterCache.modelsBytes, 2048);
-
-    await service.deleteAllModels();
-    expect(releaseCalls, 1);
-    final MangaUpscalerStorageInfo afterDelete = await service.inspectStorage();
-    expect(afterDelete.downloadedModels, isEmpty);
-    expect(afterDelete.modelsBytes, 0);
+    expect(await service.cacheBytes(), 0);
   });
 
   test('prepareChapterCache keeps only the last chapter and clears on chapter or model change', () async {
@@ -124,33 +137,33 @@ void main() {
       model: MangaUpscaleModel.upconv7Fast,
     );
     await writeCacheFile();
-    expect((await service.inspectStorage()).cacheBytes, 4096);
+    expect(await service.cacheBytes(), 4096);
 
     await service.prepareChapterCache(
       chapterKey: 'chapter-a',
       model: MangaUpscaleModel.upconv7Fast,
     );
-    expect((await service.inspectStorage()).cacheBytes, 4096);
+    expect(await service.cacheBytes(), 4096);
 
     await service.prepareChapterCache(
       chapterKey: 'chapter-b',
       model: MangaUpscaleModel.upconv7Fast,
     );
-    expect((await service.inspectStorage()).cacheBytes, 0);
+    expect(await service.cacheBytes(), 0);
 
     await writeCacheFile();
     await service.prepareChapterCache(
       chapterKey: 'chapter-b',
       model: MangaUpscaleModel.cunetClean,
     );
-    expect((await service.inspectStorage()).cacheBytes, 0);
+    expect(await service.cacheBytes(), 0);
 
     await writeCacheFile();
     await service.prepareChapterCache(
       chapterKey: 'chapter-b',
       model: MangaUpscaleModel.cunetClean,
     );
-    expect((await service.inspectStorage()).cacheBytes, 4096);
+    expect(await service.cacheBytes(), 4096);
   });
 
   test('chapter cache key changes with chapter and pages', () {
@@ -214,7 +227,9 @@ void main() {
       await param.writeAsBytes(const [1]);
       await bin.writeAsBytes(const [2]);
       final File input = File('${tempRoot.path}/big_page.png');
-      await input.writeAsBytes(const [1, 2, 3, 4]);
+      await input.writeAsBytes(
+        image.encodePng(image.Image(width: 2, height: 2)),
+      );
       final source = MangaPageSource.file(id: 'big1', uri: input.path);
 
       final String? first = await service.upscalePage(
