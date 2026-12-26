@@ -57,9 +57,19 @@ class DetailMediaTabState extends ChangeNotifier {
   String? extensionError;
   String? loadingEntryId;
   int loadToken = 0;
+  bool _disposed = false;
 
   void notify() {
+    if (_disposed) {
+      return;
+    }
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 
@@ -1025,7 +1035,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
         extensionServiceProvider.future,
       );
       final ExtensionPagedResult paged = await service.search(record, query, 1);
-      if (token != _loadToken) {
+      if (!mounted || token != _loadToken) {
         return;
       }
       if (paged.items.isEmpty) {
@@ -1043,7 +1053,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       _state.notify();
       await _loadDetail(record, first.id, token, service: service);
     } catch (error) {
-      if (token != _loadToken) {
+      if (!mounted || token != _loadToken) {
         return;
       }
       _extensionDetail = null;
@@ -1087,7 +1097,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
       _extensionError = detail.entries.isEmpty ? emptyMessage : null;
       _state.notify();
     } catch (error) {
-      if (token != _loadToken) {
+      if (!mounted || token != _loadToken) {
         return;
       }
       _extensionDetail = null;
@@ -1263,6 +1273,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                 initialPosition: initialPosition,
                 isAnime: domain == MediaDomain.anime && !summary.isMovie,
                 malId: int.tryParse(widget.detail.externalIds['mal'] ?? ''),
+                coverUrl: summary.coverUrl,
                 onEpisodeProgressChanged:
                     (int episodeIndex, Duration position, Duration duration) {
                       if (episodeIndex < 0 ||
@@ -1358,6 +1369,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               builder: (_) => ImageReaderScreen(
                 title: summary.title,
                 chapterLabel: label,
+                coverUrl: summary.coverUrl,
                 initialSourceIndex: initialIndex,
                 initialPageIndex: initialPageIndex,
                 onChapterProgressChanged:
@@ -1456,6 +1468,7 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               builder: (_) => TextReaderScreen(
                 title: summary.title,
                 chapterLabel: label,
+                coverUrl: summary.coverUrl,
                 initialSourceIndex: initialIndex,
                 initialPageIndex: initialPageIndex,
                 onChapterProgressChanged:

@@ -12,6 +12,7 @@ import '../../widgets/suhama_adaptive.dart';
 import 'about_screen.dart';
 import 'app_lock_screen.dart';
 import 'color_and_theme_screen.dart';
+import 'discord_screen.dart';
 import 'font_picker_screen.dart';
 import 'licenses_screen.dart';
 import 'network_screen.dart';
@@ -98,13 +99,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: 'AniList, Simkl, Hardcover, and Yamtrack',
             builder: (bool embedded) => TrackersScreen(embedded: embedded),
           ),
+          _SettingsDestination(
+            index: 3,
+            icon: Icons.sports_esports_outlined,
+            title: 'Discord',
+            subtitle: 'Rich Presence for watching and reading',
+            builder: (bool embedded) => DiscordScreen(embedded: embedded),
+          ),
         ],
       ),
       _SettingsSection(
         title: 'Security',
         rows: [
           _SettingsDestination(
-            index: 3,
+            index: 4,
             icon: Icons.lock_outline_rounded,
             title: 'App lock',
             subtitle: appLockState.settings.statusLabel,
@@ -116,7 +124,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: 'Network',
         rows: [
           _SettingsDestination(
-            index: 4,
+            index: 5,
             icon: Icons.dns_outlined,
             title: 'DNS and user agent',
             subtitle:
@@ -129,14 +137,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: 'About',
         rows: [
           _SettingsDestination(
-            index: 5,
+            index: 6,
             icon: Icons.info_outline_rounded,
             title: AppConfig.appName,
             subtitle: 'Version ${AppConfig.appVersion}',
             builder: (bool embedded) => AboutScreen(embedded: embedded),
           ),
           _SettingsDestination(
-            index: 6,
+            index: 7,
             icon: Icons.description_outlined,
             title: 'Licenses',
             subtitle: 'Open source licenses and notices',

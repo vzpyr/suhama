@@ -11,6 +11,8 @@ import 'core/config.dart';
 import 'core/network.dart';
 import 'core/network_settings.dart';
 import 'core/platform.dart';
+import 'discord/discord_models.dart';
+import 'discord/discord_providers.dart';
 import 'players/text/text_reader_settings.dart';
 import 'security/app_lock_models.dart';
 import 'security/app_lock_providers.dart';
@@ -43,6 +45,8 @@ Future<void> main() async {
       AppLockNotifier.readFromPreferences(prefs);
   final NetworkSettings initialNetworkSettings =
       NetworkSettingsNotifier.readFromPreferences(prefs);
+  final DiscordSettings initialDiscordSettings =
+      DiscordSettingsNotifier.readFromPreferences(prefs);
   installNetworkOverrides(initialNetworkSettings);
   final CustomFontService customFontService = CustomFontService(createAppDio());
   await Future.wait([
@@ -85,6 +89,9 @@ Future<void> main() async {
         ),
         initialNetworkSettingsProvider.overrideWithValue(
           initialNetworkSettings,
+        ),
+        initialDiscordSettingsProvider.overrideWithValue(
+          initialDiscordSettings,
         ),
       ],
       child: const SuhamaApp(),

@@ -14,6 +14,8 @@ import '../../ai/ai_settings.dart';
 import '../../core/fullscreen.dart';
 import '../../core/network.dart';
 import '../../core/platform.dart';
+import '../../discord/discord_models.dart';
+import '../../discord/discord_providers.dart';
 import '../../theme/custom_font.dart';
 import '../../widgets/state_views.dart';
 import 'text_ai_manager_sheet.dart';
@@ -39,6 +41,7 @@ class TextReaderScreen extends ConsumerStatefulWidget {
     super.key,
     required this.title,
     required this.chapterLabel,
+    this.coverUrl,
     this.sources = const [],
     this.initialSourceIndex = 0,
     this.initialPageIndex = 0,
@@ -48,6 +51,7 @@ class TextReaderScreen extends ConsumerStatefulWidget {
 
   final String title;
   final String chapterLabel;
+  final String? coverUrl;
   final List<ReaderTextSource> sources;
   final int initialSourceIndex;
   final int initialPageIndex;
@@ -80,6 +84,11 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
   Timer? _aiCacheSaveTimer;
   bool _aiCacheChecked = false;
   Future<void> _aiCacheWriteQueue = Future<void>.value();
+  late final DiscordPresenceController _discord;
+  final Object _discordOwner = Object();
+  final DateTime _discordStartedAt = DateTime.now();
+  String? _lastDiscordKey;
+  bool _disposing = false;
 
   ReaderTextSource? get _activeSource {
     if (_sources.isEmpty) {
@@ -118,6 +127,8 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     );
     _aiCacheStore = ref.read(aiCacheStoreProvider);
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
+    _discord = ref.read(discordPresenceControllerProvider.notifier);
+    _updateDiscordPresence();
     if (_sources.isNotEmpty && !_sources[_activeSourceIndex].isLoaded) {
       _loadingSource = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -128,10 +139,41 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
     }
   }
 
+  void _updateDiscordPresence() {
+    if (_disposing) {
+      return;
+    }
+    final int pageCount = _layout?.pages.length ?? 0;
+    final String chapter = _activeSourceLabel.trim();
+    final String progress = pageCount > 0
+        ? '${_currentPageIndex.clamp(0, pageCount - 1) + 1}/$pageCount'
+        : '';
+    final String subtitle = [
+      if (chapter.isNotEmpty) chapter,
+      if (progress.isNotEmpty) progress,
+    ].join(' · ');
+    final String key = '${widget.title}|$subtitle';
+    if (_lastDiscordKey == key) {
+      return;
+    }
+    _lastDiscordKey = key;
+    _discord.setActivity(
+      _discordOwner,
+      DiscordActivity(
+        kind: DiscordActivityKind.book,
+        title: widget.title,
+        subtitle: subtitle.isEmpty ? null : subtitle,
+        coverUrl: widget.coverUrl,
+        startedAt: _discordStartedAt,
+      ),
+    );
+  }
+
   void _emitProgress() {
     final int pageCount = _layout?.pages.length ?? 0;
     if (pageCount <= 0) {
       widget.onChapterProgressChanged?.call(_activeSourceIndex, 0, 0);
+      _updateDiscordPresence();
       return;
     }
     final int pageIndex = _currentPageIndex.clamp(0, pageCount - 1);
@@ -141,10 +183,13 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
       pageIndex,
       pageCount,
     );
+    _updateDiscordPresence();
   }
 
   @override
   void dispose() {
+    _disposing = true;
+    _discord.clearActivity(_discordOwner);
     _emitProgress();
     _cancelAiCacheTimer();
     final AiTextJob? job = _currentAiJob;

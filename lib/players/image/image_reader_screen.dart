@@ -12,6 +12,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/fullscreen.dart';
 import '../../core/network.dart';
 import '../../core/platform.dart';
+import '../../discord/discord_models.dart';
+import '../../discord/discord_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import '../../widgets/state_views.dart';
 import 'image_gallery_saver.dart';
@@ -73,6 +75,7 @@ class ImageReaderScreen extends ConsumerStatefulWidget {
     super.key,
     required this.title,
     required this.chapterLabel,
+    this.coverUrl,
     this.sources = const [],
     this.initialSourceIndex = 0,
     this.initialPageIndex = 0,
@@ -82,6 +85,7 @@ class ImageReaderScreen extends ConsumerStatefulWidget {
 
   final String title;
   final String chapterLabel;
+  final String? coverUrl;
   final List<ReaderChapterSource> sources;
   final int initialSourceIndex;
   final int initialPageIndex;
@@ -127,6 +131,11 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       ValueNotifier<_ReaderZoomRequest?>(null);
   int _zoomRequestId = 0;
   Size _lastViewportSize = Size.zero;
+  late final DiscordPresenceController _discord;
+  final Object _discordOwner = Object();
+  final DateTime _discordStartedAt = DateTime.now();
+  String? _lastDiscordKey;
+  bool _disposing = false;
 
   List<MangaPageSource> get _pages {
     if (_sources.isEmpty) {
@@ -168,6 +177,8 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       initialSettings.upscaleModel,
     );
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
+    _discord = ref.read(discordPresenceControllerProvider.notifier);
+    _updateDiscordPresence();
     if (_sources.isNotEmpty && !_sources[_activeSourceIndex].isLoaded) {
       _loadingSource = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -178,6 +189,36 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     }
   }
 
+  void _updateDiscordPresence() {
+    if (_disposing) {
+      return;
+    }
+    final int pageCount = _pages.length;
+    final String chapter = _activeChapterLabel.trim();
+    final String progress = pageCount > 0
+        ? '${_currentPageIndex + 1}/$pageCount'
+        : '';
+    final String subtitle = [
+      if (chapter.isNotEmpty) chapter,
+      if (progress.isNotEmpty) progress,
+    ].join(' · ');
+    final String key = '${widget.title}|$subtitle';
+    if (_lastDiscordKey == key) {
+      return;
+    }
+    _lastDiscordKey = key;
+    _discord.setActivity(
+      _discordOwner,
+      DiscordActivity(
+        kind: DiscordActivityKind.manga,
+        title: widget.title,
+        subtitle: subtitle.isEmpty ? null : subtitle,
+        coverUrl: widget.coverUrl,
+        startedAt: _discordStartedAt,
+      ),
+    );
+  }
+
   void _emitProgress() {
     final int pageCount = _pages.length;
     widget.onProgressChanged?.call(_currentPageIndex, pageCount);
@@ -186,10 +227,13 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       _currentPageIndex,
       pageCount,
     );
+    _updateDiscordPresence();
   }
 
   @override
   void dispose() {
+    _disposing = true;
+    _discord.clearActivity(_discordOwner);
     _emitProgress();
     _upscaleRetryTimer?.cancel();
     WakelockPlus.disable();

@@ -58,12 +58,16 @@ dependencies:
   woff2:
     path: packages/woff2_local
   xml: ^7.2.0
+  dart_discord_presence: ^1.2.2
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
 dependency_overrides:
+  flutter_secure_storage_linux:
+    path: packages/flutter_secure_storage_linux
   media_kit_video:
     path: packages/media_kit_video
   media_kit_libs_ios_video:

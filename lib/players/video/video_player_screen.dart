@@ -17,6 +17,8 @@ import '../../core/network.dart';
 import '../../core/network_settings.dart';
 import '../../core/pip.dart';
 import '../../core/platform.dart';
+import '../../discord/discord_models.dart';
+import '../../discord/discord_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import 'anime4k.dart';
 import 'aniskip_client.dart';
@@ -48,6 +50,7 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
     this.initialPosition,
     this.isAnime = false,
     this.malId,
+    this.coverUrl,
     this.onProgressChanged,
     this.onEpisodeProgressChanged,
   });
@@ -59,6 +62,7 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
   final Duration? initialPosition;
   final bool isAnime;
   final int? malId;
+  final String? coverUrl;
   final void Function(Duration position, Duration duration)? onProgressChanged;
   final void Function(int episodeIndex, Duration position, Duration duration)?
   onEpisodeProgressChanged;
@@ -113,6 +117,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   bool _isMuted = false;
   double _volumeBeforeMute = 0.5;
   bool _desktopFullscreenBefore = false;
+  bool _desktopFullscreen = false;
 
   _VerticalGestureKind? _gestureKind;
   double _gestureStartValue = 0;
@@ -142,6 +147,14 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   StreamSubscription<SuhamaPipEvent>? _pipSubscription;
   bool _pipSupported = false;
   bool _isPip = false;
+  late final DiscordPresenceController _discord;
+  final Object _discordOwner = Object();
+  Duration _lastDiscordPosition = Duration.zero;
+  DateTime? _lastDiscordSyncAt;
+  bool _lastDiscordPlaying = false;
+  int _lastDiscordEpisodeIndex = -1;
+  Duration _lastDiscordDuration = Duration.zero;
+  bool _disposing = false;
 
   PlayerEpisodeItem get _currentEpisode => widget.episodes[_episodeIndex];
 
@@ -204,12 +217,19 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _position = initialPosition;
     }
 
-    _enterFullscreen();
+    if (suhamaIsDesktopPlatform) {
+      _desktopFullscreenBefore = SuhamaFullscreen.isDesktopFullScreen;
+      _desktopFullscreen = _desktopFullscreenBefore;
+    } else {
+      _enterFullscreen();
+    }
     if (suhamaIsMobilePlatform) {
       VolumeController.instance.showSystemUI = false;
     }
     _attachStreams();
     _scheduleProgressSave();
+    _discord = ref.read(discordPresenceControllerProvider.notifier);
+    _updateDiscordPresence(force: true);
     _pipSubscription = SuhamaPip.events.listen(
       _handlePipEvent,
       onError: (Object _) {},
@@ -434,6 +454,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         if (!mounted) return;
         setState(() => _isPlaying = playing);
         _maybeUpdatePipPlayback(force: true);
+        _updateDiscordPresence(force: true);
         if (playing) {
           _scheduleAutoHide();
         } else {
@@ -464,6 +485,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           }
         });
         _maybeUpdatePipPlayback();
+        if ((position - _lastDiscordPosition).abs().inMilliseconds > 5000) {
+          _updateDiscordPresence();
+        }
         _maybeAutoSkipIntro(position);
       }),
     );
@@ -472,6 +496,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         if (!mounted) return;
         setState(() => _duration = duration);
         _maybeUpdatePipPlayback(force: true);
+        if (duration > Duration.zero && _lastDiscordDuration == Duration.zero) {
+          _updateDiscordPresence(force: true);
+        }
         if (duration > Duration.zero) {
           _maybeFetchAniSkip(duration);
         }
@@ -987,6 +1014,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _loadingEpisodeSources = false;
     });
     _emitProgress();
+    _updateDiscordPresence(force: true);
     unawaited(_player.stop());
     if (_sources.isNotEmpty) {
       await _openSource(0);
@@ -1096,7 +1124,13 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       lockLandscape: true,
       restoreOrientation: false,
     );
-    if (mounted && _controlsVisible) {
+    if (!mounted) {
+      return;
+    }
+    if (suhamaIsDesktopPlatform) {
+      setState(() => _desktopFullscreen = SuhamaFullscreen.isDesktopFullScreen);
+    }
+    if (_controlsVisible) {
       _scheduleAutoHide();
     }
   }
@@ -1452,8 +1486,57 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     return '$mm:$ss';
   }
 
+  void _updateDiscordPresence({bool force = false}) {
+    if (_disposing) {
+      return;
+    }
+    final DateTime now = DateTime.now();
+    if (!force &&
+        _lastDiscordEpisodeIndex == _episodeIndex &&
+        _lastDiscordPlaying == _isPlaying &&
+        _lastDiscordSyncAt != null &&
+        now.difference(_lastDiscordSyncAt!).inMilliseconds < 2000) {
+      return;
+    }
+    _lastDiscordSyncAt = now;
+    _lastDiscordPosition = _position;
+    _lastDiscordPlaying = _isPlaying;
+    _lastDiscordEpisodeIndex = _episodeIndex;
+    _lastDiscordDuration = _duration;
+    final PlayerEpisodeItem episode = _currentEpisode;
+    final String epTitle = episode.title.trim();
+    final String subtitle = widget.episodes.length == 1 && epTitle.isEmpty
+        ? 'Movie'
+        : epTitle.isEmpty
+        ? 'Episode ${episode.number}'
+        : epTitle.toLowerCase().startsWith('episode ') ||
+              epTitle.toLowerCase().startsWith('ep ')
+        ? epTitle
+        : 'Episode ${episode.number} · $epTitle';
+    final DateTime startedAt = now.subtract(_position);
+    final DateTime? endsAt = _duration > _position
+        ? now.add(_duration - _position)
+        : null;
+    _discord.setActivity(
+      _discordOwner,
+      DiscordActivity(
+        kind: widget.isAnime
+            ? DiscordActivityKind.anime
+            : DiscordActivityKind.video,
+        title: widget.title,
+        subtitle: subtitle,
+        coverUrl: widget.coverUrl,
+        startedAt: startedAt,
+        endsAt: endsAt,
+        isPaused: !_isPlaying,
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    _disposing = true;
+    _discord.clearActivity(_discordOwner);
     try {
       _emitProgress();
     } catch (_) {}
@@ -2113,6 +2196,23 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                                 ],
                               ),
                         ),
+                        if (suhamaIsDesktop(context)) ...[
+                          const SizedBox(width: SuhamaSpacing.xs),
+                          IconButton(
+                            tooltip: _desktopFullscreen
+                                ? 'Exit fullscreen'
+                                : 'Enter fullscreen',
+                            iconSize: SuhamaSizes.icon,
+                            color: SuhamaColors.onMedia,
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              _desktopFullscreen
+                                  ? Icons.fullscreen_exit_rounded
+                                  : Icons.fullscreen_rounded,
+                            ),
+                            onPressed: _toggleFullscreen,
+                          ),
+                        ],
                       ],
                     ),
                   ],

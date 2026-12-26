@@ -31,4 +31,9 @@ abstract final class AppConfig {
   static const String hardcoverEndpoint =
       'https://api.hardcover.app/v1/graphql';
   static const String hardcoverApiKeysUrl = 'https://hardcover.app/account/api';
+  static const String discordApplicationId = '1586501127120363694';
+  static const String discordApiBase = 'https://discord.com/api/v10';
+  static const String discordGatewayUrl =
+      'wss://gateway.discord.gg/?v=10&encoding=json';
+  static const String discordLoginUrl = 'https://discord.com/login';
 }
