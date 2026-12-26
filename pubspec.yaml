@@ -5,8 +5,12 @@ version: 1.0.0+1
 flutter:
   uses-material-design: true
   assets:
+    - LICENSE
+    - assets/fonts/OFL.txt
     - assets/models/
     - assets/shaders/
+    - native/ncnn/LICENSE.txt
+    - packages/suhama_ios_native/LICENSE.openmp.txt
   fonts:
     - family: GoogleSansFlex
       fonts:

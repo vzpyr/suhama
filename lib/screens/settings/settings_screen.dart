@@ -13,6 +13,7 @@ import 'about_screen.dart';
 import 'app_lock_screen.dart';
 import 'color_and_theme_screen.dart';
 import 'font_picker_screen.dart';
+import 'licenses_screen.dart';
 import 'network_screen.dart';
 import 'settings_widgets.dart';
 import 'trackers_screen.dart';
@@ -133,6 +134,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: AppConfig.appName,
             subtitle: 'Version ${AppConfig.appVersion}',
             builder: (bool embedded) => AboutScreen(embedded: embedded),
+          ),
+          _SettingsDestination(
+            index: 6,
+            icon: Icons.description_outlined,
+            title: 'Licenses',
+            subtitle: 'Open source licenses and notices',
+            builder: (bool embedded) => LicensesScreen(embedded: embedded),
           ),
         ],
       ),
