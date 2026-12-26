@@ -32,7 +32,7 @@ A cross-platform entertainment media client, built with Flutter
 
 - Built-in local library (with status, rating, progress, dates, repeat counts, and notes) and history
 - Orthogonal support for remote trackers (AniList, Hardcover, Simkl and Yamtrack)
-- Checkbox-based JSON backup export and import for library, history, settings, and extensions, with merge or replace mode
+- JSON backup export and import for library, history, settings, and extensions, with merge or replace mode
 
 ### Integrations
 
