@@ -24,7 +24,7 @@ A cross-platform entertainment media client, built with Flutter
 
 ### Players/Readers
 
-- Extensive video player with customizable subtitles, speed controls, gestures, AniSkip and upscaling (Anime4K)
+- Extensive video player with customizable subtitles, speed controls, gestures, AniSkip, upscaling (Anime4K), and native picture-in-picture on mobile
 - Extensive image viewer with display options (Continuous/Paged, LTR/RTL/TTB/BTT, double-page spread), color inversion, and upscaling (waifu2x)
 - Extensive text reader with display options (Continuous/Paged, LTR/RTL/TTB, double-page spread), custom fonts via Bunny Fonts, size/padding options, and AI modifications (OpenAI-compatible, e.g. for translations)
 
