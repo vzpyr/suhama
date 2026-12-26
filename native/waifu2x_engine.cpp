@@ -8,6 +8,7 @@
 #include "ncnn/net.h"
 #else
 #include "cpu.h"
+#include "gpu.h"
 #include "net.h"
 #endif
 
@@ -39,14 +40,32 @@ bool ensure_model_locked(
   }
   release_model_locked();
   ncnn::Net* net = new ncnn::Net();
-  net->opt.use_vulkan_compute = false;
+  bool use_vulkan = false;
+#if NCNN_VULKAN
+  ncnn::create_gpu_instance();
+  if (ncnn::get_gpu_count() > 0) {
+    const int gpu_index = ncnn::get_default_gpu_index();
+    ncnn::VulkanDevice* vkdev = ncnn::get_gpu_device(gpu_index);
+    if (vkdev != nullptr) {
+      net->set_vulkan_device(vkdev);
+      net->opt.use_vulkan_compute = true;
+      use_vulkan = true;
+    }
+  }
+#endif
   net->opt.use_fp16_packed = true;
   net->opt.use_fp16_storage = true;
+#if defined(__ARM_NEON) || defined(__aarch64__)
   net->opt.use_fp16_arithmetic = true;
+#else
+  net->opt.use_fp16_arithmetic = use_vulkan;
+#endif
   net->opt.use_int8_storage = false;
-  net->opt.openmp_blocktime = 0;
-  ncnn::set_cpu_powersave(2);
-  net->opt.num_threads = std::max(1, std::min(4, ncnn::get_big_cpu_count()));
+  if (!use_vulkan) {
+    net->opt.openmp_blocktime = 0;
+    const int big_cpus = ncnn::get_big_cpu_count();
+    net->opt.num_threads = std::max(1, big_cpus > 0 ? big_cpus : ncnn::get_cpu_count());
+  }
   if (net->load_param(param_path.c_str()) != 0 ||
       net->load_model(bin_path.c_str()) != 0) {
     if (error != nullptr) {
