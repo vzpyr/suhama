@@ -911,23 +911,30 @@ class _HeroBannerHeader extends StatelessWidget {
 
     return Stack(
       fit: StackFit.expand,
+      clipBehavior: Clip.hardEdge,
       children: [
         if (banner != null && banner.isNotEmpty)
           MediaImage(url: banner, fit: BoxFit.cover, memCacheWidth: 1080)
         else
           Container(color: scheme.surfaceContainerHighest),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const [0.0, 0.35, 0.72, 1.0],
-              colors: [
-                Colors.transparent,
-                scheme.surface.withValues(alpha: 0.35),
-                scheme.surface.withValues(alpha: 0.92),
-                scheme.surface,
-              ],
+        Positioned(
+          left: -1,
+          top: -1,
+          right: -1,
+          bottom: -1,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0.0, 0.35, 0.72, 1.0],
+                colors: [
+                  Colors.transparent,
+                  scheme.surface.withValues(alpha: 0.35),
+                  scheme.surface.withValues(alpha: 0.92),
+                  scheme.surface,
+                ],
+              ),
             ),
           ),
         ),

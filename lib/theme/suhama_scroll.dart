@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/platform.dart';
@@ -68,6 +69,9 @@ class _SuhamaHorizontalScrollState extends State<SuhamaHorizontalScroll> {
 
   void _handlePointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || !_controller.hasClients) {
+      return;
+    }
+    if (!HardwareKeyboard.instance.isShiftPressed) {
       return;
     }
     final double dy = event.scrollDelta.dy;

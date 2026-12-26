@@ -2179,6 +2179,7 @@ class _EpisodeCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Stack(
+                  clipBehavior: Clip.hardEdge,
                   children: [
                     AspectRatio(
                       aspectRatio: 16 / 9,
@@ -2187,7 +2188,11 @@ class _EpisodeCard extends StatelessWidget {
                         memCacheWidth: 720,
                       ),
                     ),
-                    Positioned.fill(
+                    Positioned(
+                      left: -1,
+                      top: -1,
+                      right: -1,
+                      bottom: -1,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(

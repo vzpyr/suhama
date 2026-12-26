@@ -292,6 +292,7 @@ class _HeroBannerCard extends StatelessWidget {
 
     return ClipRRect(
       borderRadius: SuhamaRadii.xxl,
+      clipBehavior: Clip.antiAliasWithSaveLayer,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -300,18 +301,24 @@ class _HeroBannerCard extends StatelessWidget {
             fit: BoxFit.cover,
             memCacheWidth: 1200,
           ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0, 0.34, 0.68, 1],
-                colors: [
-                  SuhamaColors.scrim.withValues(alpha: 0.30),
-                  SuhamaColors.scrim.withValues(alpha: 0.10),
-                  SuhamaColors.scrim.withValues(alpha: 0.70),
-                  SuhamaColors.scrim.withValues(alpha: 0.94),
-                ],
+          Positioned(
+            left: -1,
+            top: -1,
+            right: -1,
+            bottom: -1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0, 0.34, 0.68, 1],
+                  colors: [
+                    SuhamaColors.scrim.withValues(alpha: 0.30),
+                    SuhamaColors.scrim.withValues(alpha: 0.10),
+                    SuhamaColors.scrim.withValues(alpha: 0.70),
+                    SuhamaColors.scrim.withValues(alpha: 0.94),
+                  ],
+                ),
               ),
             ),
           ),

@@ -97,6 +97,7 @@ class _MediaCardState extends State<MediaCard> {
 
     final Widget poster = ClipRRect(
       borderRadius: SuhamaRadii.lg,
+      clipBehavior: Clip.antiAliasWithSaveLayer,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -109,10 +110,10 @@ class _MediaCardState extends State<MediaCard> {
               : imageWidget,
           if (bottomBadge.isNotEmpty)
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 52,
+              left: -1,
+              right: -1,
+              bottom: -1,
+              height: 53,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
