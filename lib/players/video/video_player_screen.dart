@@ -173,7 +173,22 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         : widget.initialSourceIndex.clamp(0, _sources.length - 1);
 
     _player = Player(
-      configuration: const PlayerConfiguration(libass: false, title: 'Suhama'),
+      configuration: const PlayerConfiguration(
+        libass: false,
+        title: 'Suhama',
+        protocolWhitelist: [
+          'udp',
+          'rtp',
+          'tcp',
+          'tls',
+          'data',
+          'file',
+          'http',
+          'https',
+          'crypto',
+          'httpproxy',
+        ],
+      ),
     );
     final PlayerSettings initialSettings = ref.read(playerSettingsProvider);
     _controller = VideoController(
