@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../core/enums.dart';
 import '../core/network_settings.dart';
 import 'extension_models.dart';
 import 'extension_runtime.dart';
@@ -89,6 +90,7 @@ class InstalledExtensionsNotifier extends AsyncNotifier<List<ExtensionRecord>> {
     required Uint8List bytes,
     int sourceIndex = 0,
     MangayomiInspectionResult? inspection,
+    MediaDomain? domain,
   }) async {
     try {
       final ExtensionService service = await ref.read(
@@ -100,6 +102,7 @@ class InstalledExtensionsNotifier extends AsyncNotifier<List<ExtensionRecord>> {
             bytes: bytes,
             sourceIndex: sourceIndex,
             inspection: inspection,
+            domain: domain,
           );
       state = AsyncData(await _loadInstalled());
       return result;

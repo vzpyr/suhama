@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../core/network_settings.dart';
+import '../core/enums.dart';
 import 'extension_models.dart';
 import 'extension_providers.dart';
 import 'extension_repo_models.dart';
@@ -155,11 +156,17 @@ class ExtensionReposNotifier extends AsyncNotifier<List<ExtensionRepoRecord>> {
     return failures;
   }
 
-  Future<ExtensionImportResult> installEntry(ExtensionRepoEntry entry) async {
+  Future<ExtensionImportResult> installEntry(
+    ExtensionRepoEntry entry, {
+    MediaDomain? domain,
+  }) async {
     final ExtensionRepoService service = await ref.read(
       extensionRepoServiceProvider.future,
     );
-    final ExtensionImportResult result = await service.installEntry(entry);
+    final ExtensionImportResult result = await service.installEntry(
+      entry,
+      domain: domain,
+    );
     await ref.read(installedExtensionsProvider.notifier).reload();
     return result;
   }

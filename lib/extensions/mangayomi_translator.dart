@@ -282,6 +282,7 @@ class MangayomiTranslator {
     String source, {
     int sourceIndex = 0,
     MangayomiInspectionResult? inspection,
+    MediaDomain? domain,
   }) async {
     final MangayomiInspectionResult inspected =
         inspection ?? await inspect(source);
@@ -297,6 +298,7 @@ class MangayomiTranslator {
     final String wrapped = buildSuhamaWrapper(
       mangayomiSource: source,
       candidate: candidate,
+      domain: domain,
     );
     final String slug = _fileSlug(candidate.title, candidate.id);
     return MangayomiTranslationResult(
@@ -346,6 +348,21 @@ class MangayomiTranslator {
     }
     return candidates;
   }
+}
+
+MediaDomain resolveMangayomiDomain(
+  MangayomiSourceCandidate candidate,
+  MediaDomain? domain,
+) {
+  if (domain == null || domain == candidate.domain) {
+    return candidate.domain;
+  }
+  if (candidate.domain == MediaDomain.anime && domain == MediaDomain.tv) {
+    return domain;
+  }
+  throw const ExtensionException(
+    'selected type is not compatible with this extension',
+  );
 }
 
 MangayomiSourceCandidate _candidateFromJson(
@@ -1639,7 +1656,9 @@ void _checkSelectorPseudos(List<_JsToken> tokens, Set<String> found) {
 String buildSuhamaWrapper({
   required String mangayomiSource,
   required MangayomiSourceCandidate candidate,
+  MediaDomain? domain,
 }) {
+  final MediaDomain effectiveDomain = resolveMangayomiDomain(candidate, domain);
   final Map<String, Object?> sourceObject = {
     'id': candidate.id,
     'name': candidate.title,
@@ -1656,7 +1675,7 @@ String buildSuhamaWrapper({
     ..writeln('  title: ${jsonEncode(candidate.title)},')
     ..writeln('  version: ${jsonEncode(candidate.version)},')
     ..writeln('  versionCode: ${candidate.versionCode},')
-    ..writeln('  domain: ${jsonEncode(candidate.domain.name)},');
+    ..writeln('  domain: ${jsonEncode(effectiveDomain.name)},');
   if (candidate.iconUrl != null) {
     metadata.writeln('  iconUrl: ${jsonEncode(candidate.iconUrl)},');
   }
@@ -1668,7 +1687,7 @@ String buildSuhamaWrapper({
   }
   metadata.writeln('  nsfw: ${candidate.nsfw ? 'true' : 'false'},');
 
-  final String contentMethod = switch (candidate.domain) {
+  final String contentMethod = switch (effectiveDomain) {
     MediaDomain.anime || MediaDomain.tv =>
       '''
   async streams(entryId, ctx) {

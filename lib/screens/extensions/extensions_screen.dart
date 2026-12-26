@@ -421,6 +421,15 @@ class _ExtensionsScreenState extends ConsumerState<ExtensionsScreen>
     );
   }
 
+  ExtensionRecord? _installedRecordFor(String id) {
+    final List<ExtensionRecord> installed =
+        ref.read(installedExtensionsProvider).value ?? const [];
+    for (final ExtensionRecord record in installed) {
+      if (record.metadata.id == id) return record;
+    }
+    return null;
+  }
+
   Future<void> _installOrUpdateEntry(ExtensionRepoEntry entry) async {
     if (_busyEntryIds.contains(entry.id) || _updatingAll) {
       return;
@@ -429,9 +438,24 @@ class _ExtensionsScreenState extends ConsumerState<ExtensionsScreen>
       _busyEntryIds.add(entry.id);
     });
     try {
+      MediaDomain? domain;
+      if (entry.isMangayomi && entry.domain == MediaDomain.anime) {
+        final ExtensionRecord? existing = _installedRecordFor(entry.id);
+        if (existing != null &&
+            (existing.metadata.domain == MediaDomain.anime ||
+                existing.metadata.domain == MediaDomain.tv)) {
+          domain = existing.metadata.domain;
+        } else {
+          final MediaDomain? picked = await _pickMangayomiDomain();
+          if (picked == null || !mounted) {
+            return;
+          }
+          domain = picked;
+        }
+      }
       final ExtensionImportResult result = await ref
           .read(extensionReposProvider.notifier)
-          .installEntry(entry);
+          .installEntry(entry, domain: domain);
       if (!mounted) {
         return;
       }
@@ -468,10 +492,25 @@ class _ExtensionsScreenState extends ConsumerState<ExtensionsScreen>
     final ExtensionReposNotifier notifier = ref.read(
       extensionReposProvider.notifier,
     );
+    final List<ExtensionRecord> installed =
+        ref.read(installedExtensionsProvider).value ?? const [];
+    final Map<String, ExtensionRecord> installedById = {
+      for (final ExtensionRecord record in installed)
+        record.metadata.id: record,
+    };
     try {
       for (final ExtensionRepoEntry entry in entries) {
         try {
-          await notifier.installEntry(entry);
+          MediaDomain? domain;
+          if (entry.isMangayomi && entry.domain == MediaDomain.anime) {
+            final ExtensionRecord? existing = installedById[entry.id];
+            if (existing != null &&
+                (existing.metadata.domain == MediaDomain.anime ||
+                    existing.metadata.domain == MediaDomain.tv)) {
+              domain = existing.metadata.domain;
+            }
+          }
+          await notifier.installEntry(entry, domain: domain);
           updated++;
         } catch (_) {
           failed++;
@@ -597,12 +636,23 @@ class _ExtensionsScreenState extends ConsumerState<ExtensionsScreen>
         }
         selectedIndex = picked;
       }
+      final MangayomiSourceCandidate selected =
+          inspection.sources[selectedIndex];
+      MediaDomain? domain;
+      if (selected.domain == MediaDomain.anime) {
+        final MediaDomain? picked = await _pickMangayomiDomain();
+        if (picked == null || !mounted) {
+          return;
+        }
+        domain = picked;
+      }
       final ExtensionImportResult result = await notifier
           .importMangayomiExtension(
             fileName: file.name,
             bytes: bytes,
             sourceIndex: selectedIndex,
             inspection: inspection,
+            domain: domain,
           );
       if (!mounted) {
         return;
@@ -693,6 +743,73 @@ class _ExtensionsScreenState extends ConsumerState<ExtensionsScreen>
                 );
               },
             ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<MediaDomain?> _pickMangayomiDomain() {
+    const List<MediaDomain> options = [MediaDomain.anime, MediaDomain.tv];
+    return showDialog<MediaDomain>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        final ThemeData theme = Theme.of(dialogContext);
+        final ColorScheme scheme = theme.colorScheme;
+        final TextTheme text = theme.textTheme;
+        return AlertDialog(
+          title: const Text('Choose extension type'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final MediaDomain domain in options) ...[
+                if (domain != options.first)
+                  const SizedBox(height: SuhamaSpacing.sm),
+                Material(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: SuhamaRadii.lg,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.of(dialogContext).pop(domain),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SuhamaSpacing.lg,
+                        vertical: SuhamaSizes.rowVerticalPadding,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            domain == MediaDomain.anime
+                                ? Icons.movie_filter_outlined
+                                : Icons.tv_outlined,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: SuhamaSpacing.md),
+                          Expanded(
+                            child: Text(
+                              domain.label,
+                              style: text.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           actions: [
             TextButton(

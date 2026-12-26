@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
+import '../core/enums.dart';
 import '../core/network.dart';
 import '../core/network_settings.dart';
 import 'extension_models.dart';
@@ -96,7 +97,10 @@ class ExtensionRepoService {
     );
   }
 
-  Future<ExtensionImportResult> installEntry(ExtensionRepoEntry entry) async {
+  Future<ExtensionImportResult> installEntry(
+    ExtensionRepoEntry entry, {
+    MediaDomain? domain,
+  }) async {
     if (entry.apiVersion != 1) {
       throw ExtensionException('apiVersion ${entry.apiVersion} is unsupported');
     }
@@ -118,7 +122,12 @@ class ExtensionRepoService {
       throw const ExtensionException('file is empty');
     }
     if (entry.format == ExtensionFormat.mangayomi) {
-      return _installMangayomiEntry(entry, fileName: fileName, bytes: bytes);
+      return _installMangayomiEntry(
+        entry,
+        fileName: fileName,
+        bytes: bytes,
+        domain: domain,
+      );
     }
     final Object? descriptor = await extensionService.runtime.inspectSource(
       source,
@@ -146,6 +155,7 @@ class ExtensionRepoService {
     ExtensionRepoEntry entry, {
     required String fileName,
     required Uint8List bytes,
+    MediaDomain? domain,
   }) async {
     final MangayomiInspectionResult inspection = await extensionService
         .inspectMangayomi(fileName: fileName, bytes: bytes);
@@ -173,16 +183,24 @@ class ExtensionRepoService {
       }
     }
     final MangayomiSourceCandidate selected = inspection.sources[selectedIndex];
-    if (selected.domain != entry.domain) {
+    if (selected.domain.medium != entry.domain.medium) {
       throw const ExtensionException(
         'Extension domain does not match repository manifest',
       );
     }
+    final MediaDomain effectiveDomain = resolveMangayomiDomain(
+      selected,
+      domain ??
+          (selected.domain.medium == MediaMedium.video
+              ? entry.domain
+              : selected.domain),
+    );
     return extensionService.importMangayomiExtension(
       fileName: fileName,
       bytes: bytes,
       sourceIndex: selectedIndex,
       inspection: inspection,
+      domain: effectiveDomain,
     );
   }
 

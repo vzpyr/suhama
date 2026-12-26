@@ -96,12 +96,36 @@ class _FakeReposNotifier extends ExtensionReposNotifier {
   _FakeReposNotifier(this._repos);
 
   final List<ExtensionRepoRecord> _repos;
+  ExtensionRepoEntry? lastInstalledEntry;
+  MediaDomain? lastInstalledDomain;
 
   @override
   Future<List<ExtensionRepoRecord>> build() async => _repos;
 
   @override
   Future<int> refreshAll() async => 0;
+
+  @override
+  Future<ExtensionImportResult> installEntry(
+    ExtensionRepoEntry entry, {
+    MediaDomain? domain,
+  }) async {
+    lastInstalledEntry = entry;
+    lastInstalledDomain = domain;
+    return ExtensionImportResult(
+      record: ExtensionRecord(
+        metadata: ExtensionMetadata(
+          apiVersion: 1,
+          id: entry.id,
+          title: entry.title,
+          version: entry.version,
+          versionCode: entry.versionCode,
+          domain: domain ?? entry.domain,
+        ),
+      ),
+      updated: false,
+    );
+  }
 }
 
 class _FakeRuntime extends ExtensionRuntime {
@@ -628,6 +652,74 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Two source'), findsOneWidget);
         expect(find.text('One source'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'prompts for anime source type before installing from a repository',
+      (WidgetTester tester) async {
+        const ExtensionRepoRecord repo = ExtensionRepoRecord(
+          url: 'https://example.com/anime.json',
+          kind: ExtensionRepoKind.mangayomi,
+          name: 'Example repo',
+          description: '',
+          iconUrl: '',
+          entries: [
+            ExtensionRepoEntry(
+              apiVersion: 1,
+              id: 'mangayomi.77',
+              rawId: '77',
+              title: 'Video source',
+              version: '1.0.0',
+              versionCode: 1000,
+              domain: MediaDomain.anime,
+              format: ExtensionFormat.mangayomi,
+              url: 'https://example.com/video.js',
+              iconUrl: '',
+              language: 'de',
+              description: '',
+              nsfw: false,
+              repoUrl: 'https://example.com/anime.json',
+              repoName: 'Example repo',
+            ),
+          ],
+        );
+        final _FakeReposNotifier reposNotifier = _FakeReposNotifier([repo]);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              installedExtensionsProvider.overrideWith(
+                () => _FakeInstalledNotifier(const []),
+              ),
+              extensionReposProvider.overrideWith(() => reposNotifier),
+            ],
+            child: const MaterialApp(home: ExtensionsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Downloadable'));
+        await tester.pumpAndSettle();
+        expect(find.text('Video source'), findsOneWidget);
+        await tester.tap(find.text('Install'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Choose extension type'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Anime'),
+          ),
+          findsOneWidget,
+        );
+        final Finder tvOption = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('TV and movies'),
+        );
+        expect(tvOption, findsOneWidget);
+        await tester.tap(tvOption);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(reposNotifier.lastInstalledDomain, MediaDomain.tv);
       },
     );
 

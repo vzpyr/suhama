@@ -389,6 +389,7 @@ A raw Mangayomi `index.json` array URL can also be added directly. The host auto
 
 - Only JavaScript entries (`sourceCodeLanguage == 1`, or `.js` `sourceCodeUrl` when `sourceCodeLanguage` is omitted) are imported.
 - Domains map from `itemType` (`0` = `manga`, `1` = `anime`, `2` = `books`, or `isManga == true` = `manga`).
+- Video sources that map to `anime` can be imported as either `anime` or `tv`; manual imports and new repository installs prompt for the type, and updates keep the installed domain.
 - Entry IDs are prefixed with `mangayomi.` and `versionCode` is computed using the same version mapping as manual Mangayomi imports.
 - Entries are translated through the built-in Mangayomi translator on install and update.
 - Across all repositories, entries are deduplicated by `id` using the highest `versionCode` (preferring `suhama` on ties).

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../core/enums.dart';
 import 'extension_models.dart';
 import 'extension_runtime.dart';
 import 'extension_storage.dart';
@@ -40,6 +41,7 @@ class ExtensionService {
     required Uint8List bytes,
     int sourceIndex = 0,
     MangayomiInspectionResult? inspection,
+    MediaDomain? domain,
   }) {
     return _guard(() async {
       final String source = _decodeSourceFile(fileName: fileName, bytes: bytes);
@@ -47,6 +49,7 @@ class ExtensionService {
         source,
         sourceIndex: sourceIndex,
         inspection: inspection,
+        domain: domain,
       );
       return importExtension(
         fileName: translated.suggestedFileName,

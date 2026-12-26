@@ -249,6 +249,34 @@ class DefaultExtension extends MProvider {
       expect(wrapped, contains('sub.url || sub.file'));
     });
 
+    test('allows overriding an anime source to TV and movies', () {
+      const MangayomiSourceCandidate candidate = MangayomiSourceCandidate(
+        index: 0,
+        id: 'mangayomi.3001',
+        title: 'Sample Anime',
+        domain: MediaDomain.anime,
+        version: '0.1.0',
+        versionCode: 1000,
+        baseUrl: 'https://anime.example',
+        language: 'de',
+      );
+      final String wrapped = buildSuhamaWrapper(
+        mangayomiSource: _animeSource,
+        candidate: candidate,
+        domain: MediaDomain.tv,
+      );
+      expect(wrapped, contains('domain: "tv",'));
+      expect(wrapped, contains('async streams(entryId, ctx)'));
+      expect(
+        () => buildSuhamaWrapper(
+          mangayomiSource: _animeSource,
+          candidate: candidate,
+          domain: MediaDomain.manga,
+        ),
+        throwsA(isA<ExtensionException>()),
+      );
+    });
+
     test('emits novel chapter method converting html to plain text', () {
       const MangayomiSourceCandidate candidate = MangayomiSourceCandidate(
         index: 0,
@@ -273,6 +301,16 @@ class DefaultExtension extends MProvider {
 
   group('MangayomiTranslator', () {
     const MangayomiTranslator translator = MangayomiTranslator();
+
+    test('translates anime sources with a TV and movies override', () async {
+      final MangayomiTranslationResult result = await translator.translate(
+        _animeSource,
+        domain: MediaDomain.tv,
+      );
+      expect(result.candidate.domain, MediaDomain.anime);
+      expect(result.source, contains('domain: "tv",'));
+      expect(result.source, contains('async streams(entryId, ctx)'));
+    });
 
     test(
       'blocks inspect and translate when unsupported APIs are detected',
