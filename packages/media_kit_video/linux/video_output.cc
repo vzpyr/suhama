@@ -68,6 +68,8 @@ static void video_output_dispose(GObject* object) {
       // Restore Flutter's context
       if (flutter_context != EGL_NO_CONTEXT) {
         eglMakeCurrent(current_display, flutter_draw_surface, flutter_read_surface, flutter_context);
+      } else if (self->egl_display != EGL_NO_DISPLAY) {
+        eglMakeCurrent(self->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
       }
     }
     
@@ -145,32 +147,65 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
     EGLContext flutter_context = eglGetCurrentContext();
     EGLSurface flutter_draw_surface = eglGetCurrentSurface(EGL_DRAW);
     EGLSurface flutter_read_surface = eglGetCurrentSurface(EGL_READ);
-    
-    if (flutter_display != EGL_NO_DISPLAY && flutter_context != EGL_NO_CONTEXT) {
-      self->egl_display = flutter_display;
-      
-      // Bind OpenGL ES API (Flutter uses OpenGL ES on Linux)
+
+    EGLDisplay target_display = flutter_display;
+    if (target_display == EGL_NO_DISPLAY) {
+      GdkDisplay* display = gdk_display_get_default();
+      if (display != NULL && GDK_IS_WAYLAND_DISPLAY(display)) {
+        target_display = eglGetDisplay(
+            (EGLNativeDisplayType)gdk_wayland_display_get_wl_display(display));
+      } else if (display != NULL && GDK_IS_X11_DISPLAY(display)) {
+        target_display = eglGetDisplay(
+            (EGLNativeDisplayType)gdk_x11_display_get_xdisplay(display));
+      }
+      if (target_display == EGL_NO_DISPLAY) {
+        target_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+      }
+      if (target_display != EGL_NO_DISPLAY) {
+        if (!eglInitialize(target_display, NULL, NULL)) {
+          target_display = EGL_NO_DISPLAY;
+        }
+      }
+    }
+
+    if (target_display != EGL_NO_DISPLAY) {
+      self->egl_display = target_display;
+
       eglBindAPI(EGL_OPENGL_ES_API);
-      
-      // Query Flutter's EGL config and reuse it for compatibility
+
       EGLConfig config = NULL;
       EGLint config_id = 0;
-      
-      if (eglQueryContext(self->egl_display, flutter_context, EGL_CONFIG_ID, &config_id)) {
+
+      if (flutter_context != EGL_NO_CONTEXT &&
+          eglQueryContext(self->egl_display, flutter_context, EGL_CONFIG_ID, &config_id)) {
         g_print("media_kit: VideoOutput: Flutter's EGL config ID: %d\n", config_id);
-        
-        // Get Flutter's exact config
+
         EGLint num_configs = 0;
         EGLint config_attribs[] = { EGL_CONFIG_ID, config_id, EGL_NONE };
-        
+
         if (eglChooseConfig(self->egl_display, config_attribs, &config, 1, &num_configs) && num_configs > 0) {
           g_print("media_kit: VideoOutput: Using Flutter's EGL config.\n");
         } else {
           g_printerr("media_kit: VideoOutput: Failed to get Flutter's EGL config by ID.\n");
           config = NULL;
         }
-      } else {
-        g_printerr("media_kit: VideoOutput: Failed to query Flutter's EGL config ID.\n");
+      }
+      if (config == NULL) {
+        EGLint num_configs = 0;
+        EGLint fallback_attribs[] = {
+            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+            EGL_RED_SIZE, 8,
+            EGL_GREEN_SIZE, 8,
+            EGL_BLUE_SIZE, 8,
+            EGL_ALPHA_SIZE, 8,
+            EGL_NONE,
+        };
+        if (eglChooseConfig(self->egl_display, fallback_attribs, &config, 1, &num_configs) && num_configs > 0) {
+          g_print("media_kit: VideoOutput: Using fallback EGL config.\n");
+        } else {
+          g_printerr("media_kit: VideoOutput: Failed to choose fallback EGL config.\n");
+          config = NULL;
+        }
       }
       
       if (config != NULL) {        
@@ -238,8 +273,12 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
               g_printerr("media_kit: VideoOutput: Failed to register texture.\n");
             }
             
-            // Restore Flutter's context
-            eglMakeCurrent(flutter_display, flutter_draw_surface, flutter_read_surface, flutter_context);
+            if (flutter_display != EGL_NO_DISPLAY &&
+                flutter_context != EGL_NO_CONTEXT) {
+              eglMakeCurrent(flutter_display, flutter_draw_surface, flutter_read_surface, flutter_context);
+            } else {
+              eglMakeCurrent(self->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+            }
           } else {
             g_printerr("media_kit: VideoOutput: Failed to make isolated EGL context current. Error: 0x%x\n", eglGetError());
           }
