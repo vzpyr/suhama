@@ -114,6 +114,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   bool _isSpeedBoostActive = false;
   bool _speedBoostRight = true;
   double _speedBoostRestoreRate = 1.0;
+  Timer? _spaceHoldTimer;
+  bool _spaceDown = false;
+  bool _spaceBoostTriggered = false;
   bool _isMuted = false;
   double _volumeBeforeMute = 0.5;
   bool _desktopFullscreenBefore = false;
@@ -1062,15 +1065,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _toggleLockHint();
       return;
     }
-    final bool mouseClick =
-        suhamaIsDesktop(context) && details.kind == PointerDeviceKind.mouse;
-    if (mouseClick) {
-      if (!_controlsVisible) {
-        setState(() => _controlsVisible = true);
-      }
-      unawaited(_togglePlayPause());
-      return;
-    }
     _toggleControls();
   }
 
@@ -1120,17 +1114,20 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   }
 
   Future<void> _toggleFullscreen() async {
+    if (suhamaIsDesktopPlatform) {
+      final bool next = !_desktopFullscreen;
+      SuhamaFullscreen.setDesktop(next);
+      setState(() => _desktopFullscreen = next);
+      if (_controlsVisible) {
+        _scheduleAutoHide();
+      }
+      return;
+    }
     await SuhamaFullscreen.toggle(
       lockLandscape: true,
       restoreOrientation: false,
     );
-    if (!mounted) {
-      return;
-    }
-    if (suhamaIsDesktopPlatform) {
-      setState(() => _desktopFullscreen = SuhamaFullscreen.isDesktopFullScreen);
-    }
-    if (_controlsVisible) {
+    if (mounted && _controlsVisible) {
       _scheduleAutoHide();
     }
   }
@@ -1205,11 +1202,23 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    final LogicalKeyboardKey key = event.logicalKey;
     if (event is KeyUpEvent) {
+      if (key == LogicalKeyboardKey.space && _spaceDown) {
+        _spaceHoldTimer?.cancel();
+        _spaceHoldTimer = null;
+        _spaceDown = false;
+        if (_spaceBoostTriggered) {
+          _spaceBoostTriggered = false;
+          unawaited(_endSpeedBoost());
+        } else if (_activePanel == _ActivePanel.none && !_isLocked) {
+          unawaited(_togglePlayPause());
+        }
+        return KeyEventResult.handled;
+      }
       return KeyEventResult.ignored;
     }
     final bool repeat = event is KeyRepeatEvent;
-    final LogicalKeyboardKey key = event.logicalKey;
     final HardwareKeyboard keyboard = HardwareKeyboard.instance;
     if (keyboard.isControlPressed ||
         keyboard.isMetaPressed ||
@@ -1225,7 +1234,28 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     if (_activePanel != _ActivePanel.none || _isLocked) {
       return KeyEventResult.ignored;
     }
-    if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK) {
+    if (key == LogicalKeyboardKey.space) {
+      if (!repeat && !_spaceDown) {
+        _spaceDown = true;
+        _spaceBoostTriggered = false;
+        _spaceHoldTimer?.cancel();
+        _spaceHoldTimer = Timer(const Duration(milliseconds: 250), () {
+          if (!mounted ||
+              !_spaceDown ||
+              _isLocked ||
+              _activePanel != _ActivePanel.none ||
+              !_isPlaying ||
+              _isPlaybackLoading ||
+              _errorMessage != null) {
+            return;
+          }
+          _spaceBoostTriggered = true;
+          unawaited(_beginSpeedBoost(rightSide: true));
+        });
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyK) {
       if (!repeat) {
         unawaited(_togglePlayPause());
       }
@@ -1349,6 +1379,10 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     LongPressStartDetails details,
     double width,
   ) async {
+    await _beginSpeedBoost(rightSide: details.localPosition.dx >= width / 2);
+  }
+
+  Future<void> _beginSpeedBoost({required bool rightSide}) async {
     if (_isLocked ||
         _activePanel != _ActivePanel.none ||
         _errorMessage != null ||
@@ -1362,7 +1396,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     HapticFeedback.selectionClick();
     setState(() {
       _isSpeedBoostActive = true;
-      _speedBoostRight = details.localPosition.dx >= width / 2;
+      _speedBoostRight = rightSide;
       _seekFeedbackSeconds = 0;
     });
     try {
@@ -1546,6 +1580,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _gestureHudTimer?.cancel();
     _progressTimer?.cancel();
     _pollTimer?.cancel();
+    _spaceHoldTimer?.cancel();
     _pipUpdateClock.stop();
     _pipSubscription?.cancel();
     if (_pipSupported) {
