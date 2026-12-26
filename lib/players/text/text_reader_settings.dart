@@ -291,6 +291,9 @@ class TextReaderSettingsNotifier extends Notifier<TextReaderSettings> {
   Future<void> _load() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     TextReaderSettings settings = readFromPreferences(prefs);
+    if (!ref.mounted) {
+      return;
+    }
     final String fontId = settings.fontId;
     if (fontId.isNotEmpty) {
       try {
@@ -301,8 +304,13 @@ class TextReaderSettingsNotifier extends Notifier<TextReaderSettings> {
         await prefs.remove(_keyFontName);
       }
     }
+    if (!ref.mounted) {
+      return;
+    }
     state = settings;
   }
+
+  Future<void> reload() => _load();
 
   Future<void> setTheme(TextReaderTheme theme) async {
     state = state.copyWith(theme: theme);

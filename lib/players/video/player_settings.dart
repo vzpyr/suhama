@@ -153,7 +153,20 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
     if (_mutationVersion != versionAtBuild) {
       return;
     }
-    state = PlayerSettings(
+    state = _settingsFromPreferences(prefs);
+  }
+
+  Future<void> reload() async {
+    _mutationVersion += 1;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) {
+      return;
+    }
+    state = _settingsFromPreferences(prefs);
+  }
+
+  PlayerSettings _settingsFromPreferences(SharedPreferences prefs) {
+    return PlayerSettings(
       fitMode: PlayerFitMode.fromName(prefs.getString(_keyFitMode)),
       playbackSpeed: prefs.getDouble(_keySpeed) ?? 1.0,
       anime4k: Anime4kPreset.fromName(prefs.getString(_keyAnime4k)),

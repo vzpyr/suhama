@@ -145,6 +145,8 @@ class ThemeSettingsNotifier extends Notifier<ThemeSettings> {
     await _loadFont(fontId);
   }
 
+  Future<void> reload() => _load();
+
   Future<void> _loadFont(String fontId) async {
     try {
       await ref.read(customFontServiceProvider).loadFont(fontId);

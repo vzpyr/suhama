@@ -11,6 +11,7 @@ import '../../theme/suhama_tokens.dart';
 import '../../widgets/suhama_adaptive.dart';
 import 'about_screen.dart';
 import 'app_lock_screen.dart';
+import 'backup_screen.dart';
 import 'color_and_theme_screen.dart';
 import 'discord_screen.dart';
 import 'font_picker_screen.dart';
@@ -134,17 +135,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
       _SettingsSection(
-        title: 'About',
+        title: 'Data',
         rows: [
           _SettingsDestination(
             index: 6,
+            icon: Icons.backup_outlined,
+            title: 'Backup',
+            subtitle:
+                'Export and import library, history, settings, and extensions',
+            builder: (bool embedded) => BackupScreen(embedded: embedded),
+          ),
+        ],
+      ),
+      _SettingsSection(
+        title: 'About',
+        rows: [
+          _SettingsDestination(
+            index: 7,
             icon: Icons.info_outline_rounded,
             title: AppConfig.appName,
             subtitle: 'Version ${AppConfig.appVersion}',
             builder: (bool embedded) => AboutScreen(embedded: embedded),
           ),
           _SettingsDestination(
-            index: 7,
+            index: 8,
             icon: Icons.description_outlined,
             title: 'Licenses',
             subtitle: 'Open source licenses and notices',

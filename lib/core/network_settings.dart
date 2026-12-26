@@ -273,6 +273,8 @@ class NetworkSettingsNotifier extends Notifier<NetworkSettings> {
     onSettingsChanged?.call(loaded);
   }
 
+  Future<void> reload() => _load();
+
   Future<void> setDohPreset(DohPreset preset) async {
     final NetworkSettings next = state.copyWith(dohPreset: preset);
     state = next;

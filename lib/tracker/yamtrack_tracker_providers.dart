@@ -136,18 +136,27 @@ class PrimaryTrackerNotifier extends Notifier<PrimaryTracker> {
     return PrimaryTracker.native;
   }
 
-  Future<void> _load(int version) async {
+  Future<void> _load(int version, {bool reset = false}) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    if (_mutationVersion != version) {
+    if (_mutationVersion != version || !ref.mounted) {
       return;
     }
     final String? raw = prefs.getString(_prefKey);
+    PrimaryTracker resolved = PrimaryTracker.native;
     for (final PrimaryTracker value in PrimaryTracker.values) {
       if (value.name == raw) {
-        state = value;
-        return;
+        resolved = value;
+        break;
       }
     }
+    if (reset || raw != null) {
+      state = resolved;
+    }
+  }
+
+  Future<void> reload() {
+    final int version = ++_mutationVersion;
+    return _load(version, reset: true);
   }
 
   Future<void> setPrimary(PrimaryTracker next) async {

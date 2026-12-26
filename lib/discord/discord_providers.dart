@@ -50,6 +50,14 @@ class DiscordSettingsNotifier extends Notifier<DiscordSettings> {
   @override
   DiscordSettings build() => ref.watch(initialDiscordSettingsProvider);
 
+  Future<void> reload() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) {
+      return;
+    }
+    state = readFromPreferences(prefs);
+  }
+
   Future<void> update(DiscordSettings next) async {
     state = next;
     final SharedPreferences prefs = await SharedPreferences.getInstance();

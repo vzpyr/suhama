@@ -194,6 +194,19 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
     if (_mutationVersion != versionAtBuild) {
       return;
     }
+    state = _settingsFromPreferences(prefs);
+  }
+
+  Future<void> reload() async {
+    _mutationVersion += 1;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) {
+      return;
+    }
+    state = _settingsFromPreferences(prefs);
+  }
+
+  ImageReaderSettings _settingsFromPreferences(SharedPreferences prefs) {
     final int loadedPreload = (prefs.getInt(_keyPreloadCount) ?? 3).clamp(1, 8);
     final double loadedGap = (prefs.getDouble(_keyPageGap) ?? 0.0).clamp(
       0.0,
@@ -202,7 +215,7 @@ class ImageReaderSettingsNotifier extends Notifier<ImageReaderSettings> {
     final MangaUpscaleModel loadedUpscale = MangaUpscaleModel.fromName(
       prefs.getString(_keyUpscaleModel),
     );
-    state = ImageReaderSettings(
+    return ImageReaderSettings(
       direction: ReaderDirection.fromName(prefs.getString(_keyDirection)),
       layoutMode: ReaderLayoutMode.fromName(prefs.getString(_keyLayoutMode)),
       background: ReaderBackground.fromName(prefs.getString(_keyBackground)),

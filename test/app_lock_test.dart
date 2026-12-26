@@ -190,6 +190,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Security'), findsOneWidget);
+    final Finder settingsList = find
+        .ancestor(of: find.text('Security'), matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('App lock'),
+      120,
+      scrollable: settingsList,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Off'), findsOneWidget);
     await tester.tap(find.text('App lock'));
     await tester.pumpAndSettle();
