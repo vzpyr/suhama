@@ -373,15 +373,26 @@ class _TextReaderScreenState extends ConsumerState<TextReaderScreen> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.pageDown ||
-        key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.arrowDown) {
       _turnPage(1);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.pageUp ||
-        key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowUp) {
+    if (key == LogicalKeyboardKey.pageUp || key == LogicalKeyboardKey.arrowUp) {
       _turnPage(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      final bool isRtl =
+          ref.read(textReaderSettingsProvider).direction ==
+          TextReaderDirection.rtl;
+      _turnPage(isRtl ? -1 : 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      final bool isRtl =
+          ref.read(textReaderSettingsProvider).direction ==
+          TextReaderDirection.rtl;
+      _turnPage(isRtl ? 1 : -1);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.home) {

@@ -122,6 +122,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
   final Map<String, int> _upscaleAttempts = {};
   final Set<int> _probingAspectIndices = {};
   bool _upscalePumpRunning = false;
+  int? _previousImageCacheBytes;
   Timer? _upscaleRetryTimer;
   Future<void> _upscaleCachePreparation = Future<void>.value();
 
@@ -177,6 +178,14 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       initialSettings.upscaleModel,
     );
     WakelockPlus.toggle(enable: initialSettings.keepScreenOn);
+    final ImageCache imageCache = PaintingBinding.instance.imageCache;
+    final int targetCacheBytes = suhamaIsDesktopPlatform
+        ? 384 * 1024 * 1024
+        : 192 * 1024 * 1024;
+    if (imageCache.maximumSizeBytes < targetCacheBytes) {
+      _previousImageCacheBytes = imageCache.maximumSizeBytes;
+      imageCache.maximumSizeBytes = targetCacheBytes;
+    }
     _discord = ref.read(discordPresenceControllerProvider.notifier);
     _updateDiscordPresence();
     if (_sources.isNotEmpty && !_sources[_activeSourceIndex].isLoaded) {
@@ -236,6 +245,10 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     _discord.clearActivity(_discordOwner);
     _emitProgress();
     _upscaleRetryTimer?.cancel();
+    final int? previousCacheBytes = _previousImageCacheBytes;
+    if (previousCacheBytes != null) {
+      PaintingBinding.instance.imageCache.maximumSizeBytes = previousCacheBytes;
+    }
     WakelockPlus.disable();
     _pageController.dispose();
     _scrollController.dispose();
@@ -530,15 +543,26 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.pageDown ||
-        key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.arrowDown) {
       _turnPage(1);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.pageUp ||
-        key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowUp) {
+    if (key == LogicalKeyboardKey.pageUp || key == LogicalKeyboardKey.arrowUp) {
       _turnPage(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      final bool isRtl =
+          ref.read(imageReaderSettingsProvider).direction ==
+          ReaderDirection.rtl;
+      _turnPage(isRtl ? -1 : 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      final bool isRtl =
+          ref.read(imageReaderSettingsProvider).direction ==
+          ReaderDirection.rtl;
+      _turnPage(isRtl ? 1 : -1);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.home) {
@@ -899,7 +923,7 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
     if (pages.isEmpty) {
       return;
     }
-    final int start = math.max(0, anchorIndex - 1);
+    final int start = math.max(0, anchorIndex - 3);
     final int end = math.min(
       pages.length - 1,
       anchorIndex + settings.preloadCount,
@@ -908,14 +932,26 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
       final MangaPageSource page = pages[i];
       final int retryToken = _retryTokens[i] ?? 0;
       final String key = '${page.id}_${cacheWidth}_$retryToken';
-      if (!_precachedKeys.add(key)) {
-        continue;
-      }
       final ImageProvider<Object> provider = _providerForPage(
         page,
         cacheWidth,
         retryToken: retryToken,
       );
+      if (!_precachedKeys.add(key)) {
+        provider.obtainKey(createLocalImageConfiguration(context)).then((
+          Object cacheKey,
+        ) {
+          if (!mounted) {
+            return;
+          }
+          final ImageCacheStatus? status = PaintingBinding.instance.imageCache
+              .statusForKey(cacheKey);
+          if (status == null || status.untracked) {
+            precacheImage(provider, context, onError: (_, _) {});
+          }
+        });
+        continue;
+      }
       precacheImage(provider, context, onError: (_, _) {});
       if (i <= anchorIndex + 2) {
         _probeAspectRatioIfNeeded(i, page, cacheWidth);
@@ -1162,7 +1198,10 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
               int? frame,
               bool wasSynchronouslyLoaded,
             ) {
-              final bool ready = frame != null || wasSynchronouslyLoaded;
+              if (wasSynchronouslyLoaded) {
+                return _maybeInvert(child, invertColors);
+              }
+              final bool ready = frame != null;
               return AnimatedSwitcher(
                 duration: SuhamaMotion.medium,
                 switchInCurve: SuhamaMotion.enter,
@@ -1185,60 +1224,14 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                           'upscaled-loading-${page.id}_$retryToken',
                         ),
                         child: Center(
-                          child: SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: scheme.primary,
-                            ),
+                          child: ExpressiveLoader(
+                            size: 36,
+                            color: scheme.primary,
                           ),
                         ),
                       ),
               );
             },
-      );
-    }
-
-    if (page.kind == MangaPageKind.network) {
-      return CachedNetworkImage(
-        key: ValueKey('${page.id}_$retryToken'),
-        imageUrl: page.uri,
-        httpHeaders: activeNetworkSettings.applyUserAgent(page.headers),
-        cacheKey: retryToken == 0 ? null : '${page.id}_retry_$retryToken',
-        memCacheWidth: cacheWidth,
-        fit: fit,
-        alignment: alignment,
-        fadeInDuration: SuhamaMotion.medium,
-        fadeOutDuration: SuhamaMotion.fast,
-        fadeInCurve: SuhamaMotion.enter,
-        imageBuilder: (BuildContext context, ImageProvider<Object> provider) {
-          _probeAspectRatioIfNeeded(pageIndex, page, cacheWidth);
-          return _maybeInvert(
-            Image(image: provider, fit: fit, alignment: alignment),
-            invertColors,
-          );
-        },
-        placeholder: (BuildContext context, String url) => Center(
-          child: SizedBox(
-            width: 32,
-            height: 32,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              color: scheme.primary,
-            ),
-          ),
-        ),
-        errorWidget: (BuildContext context, String url, Object error) =>
-            _PageErrorView(
-              pageNumber: pageIndex + 1,
-              onRetry: () {
-                setState(() {
-                  _retryTokens[pageIndex] = retryToken + 1;
-                  _probingAspectIndices.remove(pageIndex);
-                });
-              },
-            ),
       );
     }
 
@@ -1265,6 +1258,9 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
             if (ready) {
               _probeAspectRatioIfNeeded(pageIndex, page, cacheWidth);
             }
+            if (wasSynchronouslyLoaded) {
+              return _maybeInvert(child, invertColors);
+            }
             return AnimatedSwitcher(
               duration: SuhamaMotion.medium,
               switchInCurve: SuhamaMotion.enter,
@@ -1289,13 +1285,9 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                         'page-loading-${page.id}_$retryToken',
                       ),
                       child: Center(
-                        child: SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: scheme.primary,
-                          ),
+                        child: ExpressiveLoader(
+                          size: 36,
+                          color: scheme.primary,
                         ),
                       ),
                     ),
@@ -1594,13 +1586,9 @@ class _ImageReaderScreenState extends ConsumerState<ImageReaderScreen> {
                             switchOutCurve: SuhamaMotion.exit,
                             transitionBuilder: _readerFadeScaleTransition,
                             child: _savingImage
-                                ? const SizedBox(
+                                ? const ExpressiveLoader(
                                     key: ValueKey<String>('saving-image'),
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
+                                    size: 20,
                                   )
                                 : const Icon(
                                     Icons.download_rounded,

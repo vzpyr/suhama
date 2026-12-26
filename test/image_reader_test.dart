@@ -651,7 +651,7 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(ExpressiveLoader), findsNothing);
       expect(find.text('1/1'), findsOneWidget);
       expect(chapterIndices, contains(1));
