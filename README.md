@@ -3,8 +3,8 @@
 A cross-platform entertainment media client, built with Flutter
 
 <p align="center">
-  <img src="screenshots/ipad.png" height="400" alt="Suhama detail screen on iPad" />
   <img src="screenshots/mobile.png" height="400" alt="Suhama browse screen on mobile" />
+  <img src="screenshots/ipad.png" height="400" alt="Suhama detail screen on iPad" />
 </p>
 
 # Features
