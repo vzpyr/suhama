@@ -84,7 +84,7 @@ class DohResolver {
     final String normalizedHost = _normalizeHost(uri.host);
     final List<String>? bootstrapIps = _bootstrapHosts[normalizedHost];
     if (bootstrapIps == null || proxyHost != null) {
-      final int port = uri.hasPort
+      final int port = uri.hasPort && uri.port > 0
           ? uri.port
           : (uri.scheme == 'https' ? 443 : 80);
       return uri.scheme == 'https'
@@ -94,7 +94,7 @@ class DohResolver {
     final List<InternetAddress> addresses = [
       for (final String ip in bootstrapIps) ?InternetAddress.tryParse(ip),
     ];
-    final int port = uri.hasPort
+    final int port = uri.hasPort && uri.port > 0
         ? uri.port
         : (uri.scheme == 'https' ? 443 : 80);
     return _startConnectToAddresses(
@@ -410,7 +410,7 @@ class DohResolver {
     required DohResolver resolver,
     Duration connectTimeout = const Duration(seconds: 6),
   }) async {
-    final int port = uri.hasPort
+    final int port = uri.hasPort && uri.port > 0
         ? uri.port
         : (uri.scheme == 'https' || uri.scheme == 'wss' ? 443 : 80);
     final bool secure = uri.scheme == 'https' || uri.scheme == 'wss';

@@ -58,7 +58,7 @@ class SuhamaHttpOverrides extends HttpOverrides {
       if (dohUrl == null ||
           proxyHost != null ||
           DohResolver.shouldBypassDoh(uri.host)) {
-        final int port = uri.hasPort
+        final int port = uri.hasPort && uri.port > 0
             ? uri.port
             : (uri.scheme == 'https' || uri.scheme == 'wss' ? 443 : 80);
         return uri.scheme == 'https' || uri.scheme == 'wss'
@@ -108,7 +108,7 @@ Dio createAppDio({NetworkSettings? settings}) {
         if (dohUrl == null ||
             proxyHost != null ||
             DohResolver.shouldBypassDoh(uri.host)) {
-          final int port = uri.hasPort
+          final int port = uri.hasPort && uri.port > 0
               ? uri.port
               : (uri.scheme == 'https' || uri.scheme == 'wss' ? 443 : 80);
           return uri.scheme == 'https' || uri.scheme == 'wss'
