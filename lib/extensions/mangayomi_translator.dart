@@ -1814,11 +1814,14 @@ $metadata  lists: __lists,
     const data = raw && typeof raw === 'object' ? raw : {};
     const detailId = __nonEmpty(String(data.link || '')) || String(id);
     const title = __nonEmpty(String(data.name || '')) || detailId;
-    const rawEntries = Array.isArray(data.chapters)
+    const rawEntries = (Array.isArray(data.chapters)
       ? data.chapters
       : Array.isArray(data.episodes)
       ? data.episodes
-      : [];
+      : []
+    )
+      .slice()
+      .reverse();
     const entries = [];
     for (const entry of rawEntries) {
       if (!entry || typeof entry !== 'object') {

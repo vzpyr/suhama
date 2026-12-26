@@ -221,6 +221,7 @@ class DefaultExtension extends MProvider {
       expect(wrapped, contains('async pages(entryId, ctx)'));
       expect(wrapped, contains('Number.isInteger(entry.number)'));
       expect(wrapped, contains('__instance.getDetail(id)'));
+      expect(wrapped, contains('.slice()\n      .reverse()'));
       expect(wrapped, isNot(contains('author:')));
       expect(wrapped, isNot(contains('artist:')));
       expect(wrapped, isNot(contains('scanlator:')));
