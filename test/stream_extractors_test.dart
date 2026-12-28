@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:suhama/core/network_settings.dart';
 import 'package:suhama/extensions/cookie_jar.dart';
 import 'package:suhama/extensions/stream_extractors/extractor_support.dart';
+import 'package:suhama/extensions/stream_extractors/providers/embed4me.dart';
 import 'package:suhama/extensions/stream_extractors/providers/voe.dart';
 import 'package:suhama/extensions/stream_extractors/stream_extractors.dart';
 
@@ -259,6 +260,61 @@ video.m3u8
       );
       expect(result.sources.last.label, 'Dash - 1080p');
     });
+
+    test(
+      'embed4me extractor forwards caller referer and falls back to origin',
+      () async {
+        final List<Uri> apiUris = [];
+        final List<String?> apiReferers = [];
+        final List<String?> hlsReferers = [];
+        final HttpServer server = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        addTearDown(server.close);
+        server.listen((HttpRequest request) async {
+          if (request.uri.path == '/api/v1/video') {
+            apiUris.add(request.uri);
+            apiReferers.add(request.headers.value(HttpHeaders.refererHeader));
+            request.response.write(
+              jsonEncode({
+                'source': 'http://127.0.0.1:${server.port}/master.m3u8',
+              }),
+            );
+          } else if (request.uri.path == '/master.m3u8') {
+            hlsReferers.add(request.headers.value(HttpHeaders.refererHeader));
+            request.response.write('''
+#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="default",DEFAULT=YES,URI="audio.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=3000,RESOLUTION=1280x720,AUDIO="audio0"
+video.m3u8
+''');
+          }
+          await request.response.close();
+        });
+        final ExtractorNetwork network = ExtractorNetwork(Dio(), CookieJar());
+        final String embedUrl = 'http://127.0.0.1:${server.port}/#abc123';
+        final ExtractorResult custom = await Embed4MeExtractor(network).extract(
+          embedUrl,
+          const ExtractorOptions({'referer': 'https://caller.example/watch'}),
+        );
+        expect(
+          custom.sources.single.headers['Referer'],
+          'https://caller.example/watch',
+        );
+        expect(apiUris.first.queryParameters['r'], 'caller.example');
+        expect(apiReferers.first, 'https://caller.example/watch');
+        expect(hlsReferers.first, 'https://caller.example/watch');
+
+        final ExtractorResult fallback = await Embed4MeExtractor(network)
+            .extract(embedUrl, const ExtractorOptions());
+        final String expectedOrigin = 'http://127.0.0.1:${server.port}';
+        expect(fallback.sources.single.headers['Referer'], '$expectedOrigin/');
+        expect(apiUris.last.queryParameters['r'], '127.0.0.1');
+        expect(apiReferers.last, '$expectedOrigin/');
+        expect(hlsReferers.last, '$expectedOrigin/');
+      },
+    );
 
     test('unknown provider returns empty result', () async {
       final ExtractorNetwork network = ExtractorNetwork(Dio(), CookieJar());

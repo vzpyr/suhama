@@ -9,18 +9,18 @@ String _extractId(String url) {
   if (fragment.trim().isEmpty) {
     return '';
   }
-  return substringBefore(
-    substringBefore(substringBefore(fragment, '&'), '?'),
-    '/',
-  ).trim();
+  final String beforeAmp = substringBefore(fragment, '&', fragment);
+  final String beforeQuery = substringBefore(beforeAmp, '?', beforeAmp);
+  return substringBefore(beforeQuery, '/', beforeQuery).trim();
 }
 
 String _extractOrigin(String url) {
-  final String withoutFragment = substringBefore(url, '#');
+  final String withoutFragment = substringBefore(url, '#', url);
   try {
     final Uri uri = Uri.parse(withoutFragment);
-    if (uri.scheme.isNotEmpty && uri.host.isNotEmpty) {
-      return '${uri.scheme}://${uri.host}';
+    if ((uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
+      return uri.origin;
     }
   } catch (_) {}
   final String base = substringBefore(
@@ -38,7 +38,15 @@ String _extractOrigin(String url) {
   return _defaultOrigin;
 }
 
-String _buildApiUrl(String origin, String id) {
+String _extractRefererHost(String referer, String embedOrigin) {
+  final Uri? refererUri = Uri.tryParse(referer);
+  if (refererUri != null && refererUri.host.isNotEmpty) {
+    return refererUri.host;
+  }
+  return Uri.tryParse(embedOrigin)?.host ?? '';
+}
+
+String _buildApiUrl(String origin, String id, String refererHost) {
   try {
     final Uri base = Uri.parse(origin);
     if (base.host.isNotEmpty) {
@@ -49,14 +57,17 @@ String _buildApiUrl(String origin, String id) {
               'id': id,
               'w': '1920',
               'h': '1080',
-              'r': 'anime-sama.to',
+              if (refererHost.isNotEmpty) 'r': refererHost,
             },
           )
           .toString();
     }
   } catch (_) {}
+  final String refererParam = refererHost.isNotEmpty
+      ? '&r=${Uri.encodeQueryComponent(refererHost)}'
+      : '';
   return '$origin/api/v1/video?id=${Uri.encodeQueryComponent(id)}'
-      '&w=1920&h=1080&r=anime-sama.to';
+      '&w=1920&h=1080$refererParam';
 }
 
 String? _decryptIfNeeded(String raw) {

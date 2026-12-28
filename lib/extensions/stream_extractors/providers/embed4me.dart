@@ -17,13 +17,21 @@ class Embed4MeExtractor implements StreamExtractor {
         return ExtractorResult.empty;
       }
       final String embedOrigin = _extractOrigin(url);
-      final String apiUrl = _buildApiUrl(embedOrigin, id);
-      final Map<String, String> apiHeaders = {
-        ...options.headers,
-        'Referer': 'https://anime-sama.to/',
-        'Origin': embedOrigin,
-        'Accept': '*/*',
-      };
+      final String referer = options.referer.trim().isNotEmpty
+          ? options.referer.trim()
+          : '$embedOrigin/';
+      final String refererHost = _extractRefererHost(referer, embedOrigin);
+      final String apiUrl = _buildApiUrl(embedOrigin, id, refererHost);
+      final Map<String, String> hlsHeaders = withHeader(
+        withHeader(options.headers, 'Referer', referer),
+        'Origin',
+        embedOrigin,
+      );
+      final Map<String, String> apiHeaders = withHeader(
+        hlsHeaders,
+        'Accept',
+        '*/*',
+      );
       final ExtractorResponse response = await network.get(
         apiUrl,
         headers: apiHeaders,
@@ -40,11 +48,6 @@ class Embed4MeExtractor implements StreamExtractor {
       if (candidates.isEmpty) {
         return ExtractorResult.empty;
       }
-      final Map<String, String> hlsHeaders = {
-        ...options.headers,
-        'Referer': 'https://anime-sama.to/',
-        'Origin': embedOrigin,
-      };
       final String prefix = options.prefix.trim();
       final List<ExtractorSource> sources = [];
       final List<ExtractorTrack> subtitles = [];
