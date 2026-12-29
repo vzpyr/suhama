@@ -7,6 +7,16 @@
   import QuartzCore
   import UIKit
 
+  private final class SuhamaPipDisplayView: UIView {
+    override class var layerClass: AnyClass {
+      AVSampleBufferDisplayLayer.self
+    }
+
+    var displayLayer: AVSampleBufferDisplayLayer {
+      layer as! AVSampleBufferDisplayLayer
+    }
+  }
+
   final class SuhamaPipController: NSObject, AVPictureInPictureControllerDelegate,
     AVPictureInPictureSampleBufferPlaybackDelegate
   {
@@ -26,12 +36,18 @@
     private var playing = false
     private var positionMs: Int64 = 0
     private var durationMs: Int64 = 0
+    private var aspectWidth: CGFloat = 16
+    private var aspectHeight: CGFloat = 9
     private var pipActive = false
     private var appActive = true
     private var lastDeliveredTime: CFTimeInterval = 0
+    private var hasEnqueuedFrame = false
     private var observersInstalled = false
+    private var possibleObservation: NSKeyValueObservation?
+    private var pendingStart = false
 
     private var controller: AVPictureInPictureController?
+    private var pipView: SuhamaPipDisplayView?
     private var layer: AVSampleBufferDisplayLayer?
     private var pool: CVPixelBufferPool?
     private var poolWidth = 0
@@ -73,6 +89,18 @@
       }
     }
 
+    func wantsFrame() -> Bool {
+      lock.lock()
+      defer { lock.unlock() }
+      guard enabled else {
+        return false
+      }
+      if pipActive || !appActive {
+        return true
+      }
+      return CACurrentMediaTime() - lastDeliveredTime >= 0.25
+    }
+
     @objc private func appWillResignActive() {
       lock.lock()
       appActive = false
@@ -94,16 +122,16 @@
       case "setEnabled":
         let args = call.arguments as? [String: Any]
         let enabled = args?["enabled"] as? Bool ?? false
-        setEnabled(enabled)
+        let width = (args?["width"] as? NSNumber)?.doubleValue ?? 0
+        let height = (args?["height"] as? NSNumber)?.doubleValue ?? 0
+        setEnabled(enabled, width: width, height: height)
         result(AVPictureInPictureController.isPictureInPictureSupported())
       case "enter":
         result(startPictureInPicture())
       case "updatePlayback":
         let args = call.arguments as? [String: Any]
-        let position =
-          (args?["positionMs"] as? NSNumber)?.int64Value ?? 0
-        let duration =
-          (args?["durationMs"] as? NSNumber)?.int64Value ?? 0
+        let position = (args?["positionMs"] as? NSNumber)?.int64Value ?? 0
+        let duration = (args?["durationMs"] as? NSNumber)?.int64Value ?? 0
         let playing = args?["playing"] as? Bool ?? false
         updatePlayback(positionMs: position, durationMs: duration, playing: playing)
         result(nil)
@@ -112,15 +140,22 @@
       }
     }
 
-    private func setEnabled(_ value: Bool) {
+    private func setEnabled(_ value: Bool, width: Double, height: Double) {
       lock.lock()
       enabled = value
+      if width > 0 && height > 0 {
+        aspectWidth = CGFloat(width)
+        aspectHeight = CGFloat(height)
+      }
       lock.unlock()
       if value {
         configureAudioSession()
         prepareIfNeeded()
+        updatePipViewLayout()
         controller?.canStartPictureInPictureAutomaticallyFromInline = true
+        controller?.invalidatePlaybackState()
       } else {
+        pendingStart = false
         controller?.canStartPictureInPictureAutomaticallyFromInline = false
         if controller?.isPictureInPictureActive == true {
           controller?.stopPictureInPicture()
@@ -134,26 +169,52 @@
       guard AVPictureInPictureController.isPictureInPictureSupported() else {
         return false
       }
+      configureAudioSession()
       prepareIfNeeded()
+      updatePipViewLayout()
       guard let controller else {
         return false
       }
+      controller.invalidatePlaybackState()
       if controller.isPictureInPictureActive {
         return true
       }
-      guard controller.isPictureInPicturePossible else {
-        return false
+      if controller.isPictureInPicturePossible {
+        pendingStart = false
+        controller.startPictureInPicture()
+        return true
       }
-      controller.startPictureInPicture()
-      return true
+      pendingStart = true
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+        guard let self, self.pendingStart else {
+          return
+        }
+        self.pendingStart = false
+        guard let controller = self.controller else {
+          return
+        }
+        if controller.isPictureInPicturePossible {
+          controller.startPictureInPicture()
+        } else {
+          self.emit([
+            "event": "failed",
+            "message": "Picture in picture is not ready yet",
+          ])
+        }
+      }
+      return false
     }
 
     private func configureAudioSession() {
-      try? AVAudioSession.sharedInstance().setCategory(
-        .playback,
-        mode: .moviePlayback,
-        options: []
-      )
+      let session = AVAudioSession.sharedInstance()
+      do {
+        try session.setCategory(
+          .playback,
+          mode: .moviePlayback,
+          options: []
+        )
+        try session.setActive(true)
+      } catch {}
     }
 
     private func prepareIfNeeded() {
@@ -161,59 +222,118 @@
       guard let window = currentWindow() else {
         return
       }
-      if let layer {
-        if layer.superview == nil {
-          layer.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
-          layer.opacity = 0.01
-          layer.isHidden = false
-          window.addSubview(layer)
+      if let pipView {
+        if pipView.superview !== window {
+          window.insertSubview(pipView, at: 0)
         }
+        updatePipViewLayout()
         if controller == nil {
-          let source = AVPictureInPictureController.ContentSource(
-            sampleBufferDisplayLayer: layer,
-            playbackDelegate: self
-          )
-          let controller = AVPictureInPictureController(contentSource: source)
-          controller.delegate = self
-          controller.canStartPictureInPictureAutomaticallyFromInline = enabled
-          self.controller = controller
+          attachController(to: pipView.displayLayer)
         }
         return
       }
-      let layer = AVSampleBufferDisplayLayer()
-      layer.videoGravity = .resizeAspect
-      layer.backgroundColor = UIColor.black.cgColor
-      layer.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
-      layer.opacity = 0.01
-      layer.isHidden = false
+      let view = SuhamaPipDisplayView(frame: fittedFrame(in: window.bounds))
+      view.isUserInteractionEnabled = false
+      view.isHidden = false
+      view.alpha = 1
+      view.backgroundColor = .black
+      view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      let displayLayer = view.displayLayer
+      displayLayer.videoGravity = .resizeAspect
+      displayLayer.backgroundColor = UIColor.black.cgColor
       var timebase: CMTimebase?
       if CMTimebaseCreateWithSourceClock(
         allocator: kCFAllocatorDefault,
         sourceClock: CMClockGetHostTimeClock(),
         timebaseOut: &timebase
       ) == noErr, let timebase {
-        CMTimebaseSetTime(timebase, time: .zero)
-        CMTimebaseSetRate(timebase, rate: 0)
-        layer.controlTimebase = timebase
+        lock.lock()
+        let initialPosition = positionMs
+        let initialPlaying = playing
+        lock.unlock()
+        CMTimebaseSetTime(
+          timebase,
+          time: CMTime(value: max(0, initialPosition), timescale: 1000)
+        )
+        CMTimebaseSetRate(timebase, rate: initialPlaying ? 1 : 0)
+        displayLayer.controlTimebase = timebase
       }
-      window.addSubview(layer)
+      window.insertSubview(view, at: 0)
+      pipView = view
+      lock.lock()
+      layer = displayLayer
+      hasEnqueuedFrame = false
+      lock.unlock()
+      attachController(to: displayLayer)
+    }
+
+    private func attachController(to displayLayer: AVSampleBufferDisplayLayer) {
       let source = AVPictureInPictureController.ContentSource(
-        sampleBufferDisplayLayer: layer,
+        sampleBufferDisplayLayer: displayLayer,
         playbackDelegate: self
       )
       let controller = AVPictureInPictureController(contentSource: source)
       controller.delegate = self
       controller.canStartPictureInPictureAutomaticallyFromInline = enabled
+      possibleObservation = controller.observe(
+        \.isPictureInPicturePossible,
+        options: [.new]
+      ) { [weak self] pipController, _ in
+        DispatchQueue.main.async {
+          guard let self else {
+            return
+          }
+          if pipController.isPictureInPicturePossible && self.pendingStart {
+            self.pendingStart = false
+            pipController.startPictureInPicture()
+          }
+        }
+      }
       self.controller = controller
+      controller.invalidatePlaybackState()
+    }
+
+    private func fittedFrame(in bounds: CGRect) -> CGRect {
+      guard bounds.width > 0, bounds.height > 0 else {
+        return CGRect(x: 0, y: 0, width: 16, height: 9)
+      }
       lock.lock()
-      self.layer = layer
+      let w = aspectWidth
+      let h = aspectHeight
       lock.unlock()
+      guard w > 0, h > 0 else {
+        return bounds
+      }
+      let scale = min(bounds.width / w, bounds.height / h)
+      let fittedW = max(16, w * scale)
+      let fittedH = max(9, h * scale)
+      return CGRect(
+        x: (bounds.width - fittedW) / 2,
+        y: (bounds.height - fittedH) / 2,
+        width: fittedW,
+        height: fittedH
+      )
+    }
+
+    private func updatePipViewLayout() {
+      dispatchPrecondition(condition: .onQueue(.main))
+      guard let pipView, let window = pipView.superview ?? currentWindow() else {
+        return
+      }
+      pipView.frame = fittedFrame(in: window.bounds)
+      pipView.setNeedsLayout()
+      pipView.layoutIfNeeded()
     }
 
     private func teardown() {
       dispatchPrecondition(condition: .onQueue(.main))
+      pendingStart = false
+      possibleObservation?.invalidate()
+      possibleObservation = nil
       controller?.delegate = nil
       controller = nil
+      let oldView = pipView
+      pipView = nil
       lock.lock()
       let oldLayer = layer
       layer = nil
@@ -225,23 +345,31 @@
       formatWidth = 0
       formatHeight = 0
       pipActive = false
+      hasEnqueuedFrame = false
       lock.unlock()
-      oldLayer?.removeFromSuperview()
+      if let oldLayer {
+        if #available(iOS 17.0, *) {
+          oldLayer.sampleBufferRenderer.flush(removingDisplayedImage: true)
+        } else {
+          oldLayer.flushAndRemoveImage()
+        }
+      }
+      oldView?.removeFromSuperview()
     }
 
     private func currentWindow() -> UIWindow? {
-      for scene in UIApplication.shared.connectedScenes {
-        guard let windowScene = scene as? UIWindowScene else {
-          continue
-        }
+      let scenes = UIApplication.shared.connectedScenes.compactMap {
+        $0 as? UIWindowScene
+      }
+      let orderedScenes =
+        scenes.filter { $0.activationState == .foregroundActive }
+        + scenes.filter { $0.activationState != .foregroundActive }
+      for windowScene in orderedScenes {
         if let keyWindow = windowScene.windows.first(where: { $0.isKeyWindow }) {
           return keyWindow
         }
       }
-      for scene in UIApplication.shared.connectedScenes {
-        guard let windowScene = scene as? UIWindowScene else {
-          continue
-        }
+      for windowScene in orderedScenes {
         if let window = windowScene.windows.first {
           return window
         }
@@ -261,6 +389,10 @@
       self.durationMs = max(0, durationMs)
       self.playing = playing
       lock.unlock()
+      if enabled && controller == nil {
+        configureAudioSession()
+        prepareIfNeeded()
+      }
       syncTimebase(positionMs: positionMs, playing: playing)
       if playingChanged || durationChanged {
         controller?.invalidatePlaybackState()
@@ -281,7 +413,7 @@
 
     func pushFrame(_ pixelBuffer: CVPixelBuffer) {
       lock.lock()
-      guard enabled else {
+      guard enabled, layer != nil else {
         lock.unlock()
         return
       }
@@ -361,12 +493,12 @@
       guard status == noErr, let sampleBuffer else {
         return
       }
-      CMSetAttachment(
+      if let attachments = CMSampleBufferGetSampleAttachmentsArray(
         sampleBuffer,
-        key: kCMSampleAttachmentKey_DisplayImmediately,
-        value: kCFBooleanTrue,
-        attachmentMode: kCMAttachmentMode_ShouldPropagate
-      )
+        createIfNecessary: true
+      ) as? [NSMutableDictionary], let first = attachments.first {
+        first[kCMSampleAttachmentKey_DisplayImmediately] = true
+      }
       frameQueue.async { [weak self] in
         self?.enqueue(sampleBuffer)
       }
@@ -445,11 +577,37 @@
       guard let currentLayer else {
         return
       }
-      if currentLayer.status == .failed {
-        currentLayer.flush()
+      var enqueued = false
+      if #available(iOS 17.0, *) {
+        let renderer = currentLayer.sampleBufferRenderer
+        if renderer.status == .failed {
+          renderer.flush()
+        }
+        if renderer.isReadyForMoreMediaData {
+          renderer.enqueue(sampleBuffer)
+          enqueued = true
+        }
+      } else {
+        if currentLayer.status == .failed {
+          currentLayer.flush()
+        }
+        if currentLayer.isReadyForMoreMediaData {
+          currentLayer.enqueue(sampleBuffer)
+          enqueued = true
+        }
       }
-      if currentLayer.isReadyForMoreMediaData {
-        currentLayer.enqueue(sampleBuffer)
+      if enqueued {
+        lock.lock()
+        let notifyFirst = !hasEnqueuedFrame
+        if notifyFirst {
+          hasEnqueuedFrame = true
+        }
+        lock.unlock()
+        if notifyFirst {
+          DispatchQueue.main.async { [weak self] in
+            self?.controller?.invalidatePlaybackState()
+          }
+        }
       }
     }
 
@@ -472,7 +630,13 @@
       let isPlaying = playing
       lock.unlock()
       syncTimebase(positionMs: position, playing: isPlaying)
-      layer?.flush()
+      if let layer {
+        if #available(iOS 17.0, *) {
+          layer.sampleBufferRenderer.flush()
+        } else {
+          layer.flush()
+        }
+      }
       emit(["event": "started"])
     }
 
@@ -512,9 +676,12 @@
       lock.lock()
       let duration = max(durationMs, 0)
       lock.unlock()
+      if duration <= 0 {
+        return CMTimeRange(start: .zero, duration: .positiveInfinity)
+      }
       return CMTimeRange(
         start: .zero,
-        duration: CMTime(value: max(duration, 1), timescale: 1000)
+        duration: CMTime(value: duration, timescale: 1000)
       )
     }
 

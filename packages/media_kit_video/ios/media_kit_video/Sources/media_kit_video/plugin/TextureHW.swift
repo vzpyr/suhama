@@ -182,9 +182,12 @@ public class TextureHW: NSObject, FlutterTexture, ResizableTextureProtocol {
 
     mpv_render_context_render(renderContext, &params)
 
-    glFlush()
-
-    SuhamaPipController.shared.pushFrame(textureContext!.pixelBuffer)
+    if SuhamaPipController.shared.wantsFrame() {
+      glFinish()
+      SuhamaPipController.shared.pushFrame(textureContext!.pixelBuffer)
+    } else {
+      glFlush()
+    }
 
     textureContexts.pushAsReady(textureContext!)
   }

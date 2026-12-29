@@ -255,6 +255,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _handlePipEvent(const SuhamaPipEvent.started());
     }
     await _syncPipEnabled();
+    _maybeUpdatePipPlayback(force: true);
   }
 
   Future<void> _syncPipEnabled() async {
@@ -1640,6 +1641,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                           controller: _controller,
                           controls: NoVideoControls,
                           fit: settings.fitMode.boxFit,
+                          pauseUponEnteringBackgroundMode: !_pipSupported,
                           subtitleViewConfiguration: SubtitleViewConfiguration(
                             style: TextStyle(
                               height: 1.35,
