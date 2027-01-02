@@ -232,15 +232,16 @@ class PlayerSettingsPanel extends StatelessWidget {
             },
           ),
           const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Volume and brightness gestures'),
-            subtitle: const Text(
-              'Swipe vertically on the left or right side to adjust',
+          if (suhamaIsMobile(context))
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Volume and brightness gestures'),
+              subtitle: const Text(
+                'Swipe vertically on the left or right side to adjust',
+              ),
+              value: settings.volumeBrightnessGestures,
+              onChanged: onVolumeBrightnessGesturesChanged,
             ),
-            value: settings.volumeBrightnessGestures,
-            onChanged: onVolumeBrightnessGesturesChanged,
-          ),
           if (suhamaIsDesktop(context)) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

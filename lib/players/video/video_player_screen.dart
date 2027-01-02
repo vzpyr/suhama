@@ -1435,6 +1435,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   ) async {
     if (_isLocked ||
         _activePanel != _ActivePanel.none ||
+        !suhamaIsMobilePlatform ||
         !ref.read(playerSettingsProvider).volumeBrightnessGestures) {
       return;
     }
@@ -1468,6 +1469,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     final _VerticalGestureKind? kind = _gestureKind;
     if (kind == null ||
         _isLocked ||
+        !suhamaIsMobilePlatform ||
         !ref.read(playerSettingsProvider).volumeBrightnessGestures) {
       return;
     }
@@ -1621,6 +1623,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       },
     );
     final PlayerSettings settings = ref.watch(playerSettingsProvider);
+    final bool verticalGesturesEnabled =
+        suhamaIsMobile(context) && settings.volumeBrightnessGestures;
     final List<AudioTrack> realAudioTracks = _tracks.audio
         .where((track) => track.id != 'auto' && track.id != 'no')
         .toList();
@@ -1708,22 +1712,22 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                             _startSpeedBoost(details, constraints.maxWidth),
                         onLongPressEnd: (_) => _endSpeedBoost(),
                         onLongPressCancel: _endSpeedBoost,
-                        onVerticalDragStart: settings.volumeBrightnessGestures
+                        onVerticalDragStart: verticalGesturesEnabled
                             ? (details) => _onVerticalDragStart(
                                 details,
                                 constraints.maxWidth,
                               )
                             : null,
-                        onVerticalDragUpdate: settings.volumeBrightnessGestures
+                        onVerticalDragUpdate: verticalGesturesEnabled
                             ? (details) => _onVerticalDragUpdate(
                                 details,
                                 constraints.maxHeight,
                               )
                             : null,
-                        onVerticalDragEnd: settings.volumeBrightnessGestures
+                        onVerticalDragEnd: verticalGesturesEnabled
                             ? _onVerticalDragEnd
                             : null,
-                        onVerticalDragCancel: settings.volumeBrightnessGestures
+                        onVerticalDragCancel: verticalGesturesEnabled
                             ? _onVerticalDragCancel
                             : null,
                       ),

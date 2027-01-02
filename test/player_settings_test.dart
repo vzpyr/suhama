@@ -348,6 +348,10 @@ void main() {
       ),
     );
 
+    final Finder gestureSwitch = find.widgetWithText(
+      SwitchListTile,
+      'Volume and brightness gestures',
+    );
     final Finder cursorSwitch = find.widgetWithText(
       SwitchListTile,
       'Ignore cursor movement',
@@ -356,6 +360,7 @@ void main() {
       SwitchListTile,
       'Keep cursor visible',
     );
+    expect(gestureSwitch, findsOneWidget);
     expect(cursorSwitch, findsNothing);
     expect(keepCursorSwitch, findsNothing);
 
@@ -396,6 +401,7 @@ void main() {
       120,
       scrollable: find.byType(Scrollable),
     );
+    expect(gestureSwitch, findsNothing);
     expect(cursorSwitch, findsOneWidget);
     expect(keepCursorSwitch, findsOneWidget);
     expect(tester.widget<SwitchListTile>(cursorSwitch).value, isFalse);
