@@ -194,7 +194,10 @@ public:
   }
 
   bool storeToKeyring(nlohmann::json value) {
-    const std::string output = value.dump();
+    const std::string raw = value.dump();
+    g_autofree gchar *encoded_ptr = g_base64_encode(
+        reinterpret_cast<const guchar *>(raw.data()), raw.size());
+    const std::string output = encoded_ptr != nullptr ? encoded_ptr : "";
     for (int attempt = 0; attempt < 5; ++attempt) {
       g_autoptr(GError) err = nullptr;
       bool result = secret_password_storev_sync(
@@ -214,6 +217,15 @@ public:
           &the_schema, m_attributes.getGHashTable(), nullptr, &checkErr);
       if (!checkErr && check != nullptr && output == check) {
         return true;
+      }
+
+      if (!shouldSkipKeyringWarmup() && setSecretOnExistingItem(output)) {
+        g_autoptr(GError) verifyErr = nullptr;
+        secret_autofree gchar *verified = secret_password_lookupv_sync(
+            &the_schema, m_attributes.getGHashTable(), nullptr, &verifyErr);
+        if (!verifyErr && verified != nullptr && output == verified) {
+          return true;
+        }
       }
     }
 
@@ -235,13 +247,47 @@ public:
     if (err) {
       throw LibsecretError("secret_password_lookupv_sync", err);
     }
-    if(result != NULL && strcmp(result, "") != 0){
-      value = nlohmann::json::parse(result);
+    if (result != NULL && strcmp(result, "") != 0) {
+      gsize decoded_len = 0;
+      g_autofree guchar *decoded = g_base64_decode(result, &decoded_len);
+      if (decoded != nullptr && decoded_len > 0) {
+        value = nlohmann::json::parse(
+            reinterpret_cast<const char *>(decoded),
+            reinterpret_cast<const char *>(decoded) + decoded_len);
+      }
     }
     return value;
   }
 
 private:
+  bool setSecretOnExistingItem(const std::string &output) {
+    g_autoptr(GError) err = nullptr;
+    SecretService *service = secret_service_get_sync(
+        SECRET_SERVICE_OPEN_SESSION, nullptr, &err);
+    if (!service) {
+      return false;
+    }
+    GList *items = secret_service_search_sync(
+        service, &the_schema, m_attributes.getGHashTable(),
+        static_cast<SecretSearchFlags>(SECRET_SEARCH_ALL |
+                                       SECRET_SEARCH_UNLOCK),
+        nullptr, &err);
+    bool updated = false;
+    if (!err && items != nullptr) {
+      SecretItem *item = SECRET_ITEM(items->data);
+      SecretValue *secret_value =
+          secret_value_new(output.c_str(), output.size(), "text/plain");
+      g_autoptr(GError) setErr = nullptr;
+      updated = secret_item_set_secret_sync(item, secret_value, nullptr,
+                                            &setErr) == TRUE;
+      secret_value_unref(secret_value);
+    }
+    if (items != nullptr) {
+      g_list_free_full(items, g_object_unref);
+    }
+    g_object_unref(service);
+    return updated;
+  }
   // Ensures the default keyring is accessible and distinguishes a locked
   // collection from other storage errors. A missing default collection is
   // the normal state of a fresh profile, not a locked keyring. Do not load
