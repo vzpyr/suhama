@@ -140,6 +140,11 @@ void main() {
         contains('Anime4K_Upscale_Denoise_CNN_x2_VL.glsl'),
       );
       expect(Anime4kPreset.off.shaderFilesFor(1080), isEmpty);
+      expect(Anime4kPreset.off.signatureFor(1080), 'off');
+      expect(Anime4kPreset.medium.signatureFor(null), 'medium:a');
+      expect(Anime4kPreset.medium.signatureFor(1080), 'medium:a');
+      expect(Anime4kPreset.large.signatureFor(720), 'large:b');
+      expect(Anime4kPreset.veryLarge.signatureFor(480), 'veryLarge:c');
     });
   });
 

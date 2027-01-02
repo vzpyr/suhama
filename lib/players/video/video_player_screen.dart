@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,7 +79,8 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
   ConsumerState<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
 }
 
-class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
+class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen>
+    with WidgetsBindingObserver {
   late final Player _player;
   late final VideoController _controller;
 
@@ -100,6 +102,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   Timer? _skipNoticeTimer;
   Timer? _gestureHudTimer;
   Timer? _progressTimer;
+  Timer? _resizeTimer;
   Duration? _pendingResumePosition;
 
   SkipInterval? _introInterval;
@@ -142,6 +145,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   String? _errorMessage;
   int _openToken = 0;
   int _episodeLoadToken = 0;
+  int _anime4kApplyToken = 0;
+  String? _appliedAnime4kSignature;
   int _videoWidth = 0;
   int _videoHeight = 0;
 
@@ -181,6 +186,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _episodeIndex = widget.initialEpisodeIndex.clamp(
       0,
       widget.episodes.length - 1,
@@ -533,6 +539,34 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     } catch (_) {}
   }
 
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    _scheduleResizeVideoOutput();
+  }
+
+  void _scheduleResizeVideoOutput({bool immediate = false}) {
+    if (defaultTargetPlatform == TargetPlatform.android ||
+        _closing ||
+        _disposing ||
+        _playerDisposed ||
+        _videoWidth <= 0 ||
+        _videoHeight <= 0) {
+      return;
+    }
+    _resizeTimer?.cancel();
+    if (immediate) {
+      unawaited(_resizeVideoOutput(_videoWidth, _videoHeight));
+      return;
+    }
+    _resizeTimer = Timer(const Duration(milliseconds: 80), () {
+      if (!mounted) {
+        return;
+      }
+      unawaited(_resizeVideoOutput(_videoWidth, _videoHeight));
+    });
+  }
+
   Future<void> _closePlayer() async {
     if (_closing) {
       return;
@@ -547,6 +581,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _skipNoticeTimer?.cancel();
     _gestureHudTimer?.cancel();
     _progressTimer?.cancel();
+    _resizeTimer?.cancel();
     if (!_playerDisposed) {
       await _stopPlayer();
     }
@@ -566,13 +601,17 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   void _attachStreams() {
     _subscriptions.add(
       _player.stream.videoParams.listen((params) {
-        final int? width = params.dw;
-        final int? height = params.dh;
+        final int? width = (params.dw != null && params.dw! > 0)
+            ? params.dw
+            : params.w;
+        final int? height = (params.dh != null && params.dh! > 0)
+            ? params.dh
+            : params.h;
         if (!mounted || width == null || height == null) return;
         if (width <= 0 || height <= 0) return;
         _videoWidth = width;
         _videoHeight = height;
-        unawaited(_resizeVideoOutput(width, height));
+        _scheduleResizeVideoOutput(immediate: true);
         unawaited(_applyAnime4kForCurrentVideo());
         if (_pipSupported) {
           unawaited(_syncPipEnabled());
@@ -682,40 +721,81 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     );
   }
 
-  Future<void> _applyAnime4kForCurrentVideo() async {
+  Future<void> _applyAnime4kForCurrentVideo({bool force = false}) async {
+    if (_closing || _disposing || _playerDisposed) {
+      return;
+    }
     final PlayerSettings settings = ref.read(playerSettingsProvider);
     final int? height = _videoHeight > 0 ? _videoHeight : null;
-    await Anime4kShaderManager.instance.apply(
+    final String signature = settings.anime4k.signatureFor(height);
+    if (!force && signature == _appliedAnime4kSignature) {
+      return;
+    }
+    final int token = ++_anime4kApplyToken;
+    final bool ok = await Anime4kShaderManager.instance.apply(
       _player,
       settings.anime4k,
       videoHeight: height,
     );
+    if (!mounted ||
+        token != _anime4kApplyToken ||
+        _closing ||
+        _disposing ||
+        _playerDisposed) {
+      return;
+    }
+    _appliedAnime4kSignature = ok ? signature : null;
   }
 
   Future<void> _resizeVideoOutput(int width, int height) async {
-    final FlutterView view = View.of(context);
-    final Size physical = view.physicalSize;
-    if (!physical.width.isFinite ||
-        !physical.height.isFinite ||
-        physical.width <= 0 ||
-        physical.height <= 0) {
+    if (defaultTargetPlatform == TargetPlatform.android ||
+        !mounted ||
+        _closing ||
+        _disposing ||
+        _playerDisposed ||
+        width <= 0 ||
+        height <= 0) {
       return;
     }
-    final double videoLong = math.max(width, height).toDouble();
-    final double videoShort = math.min(width, height).toDouble();
-    final double screenLong = math.max(physical.width, physical.height);
-    final double screenShort = math.min(physical.width, physical.height);
-    final double scale = math.min(
-      screenLong / videoLong,
-      screenShort / videoShort,
-    );
-    if (!scale.isFinite || scale <= 0) {
+    try {
+      await _controller.platform.future;
+      if (!mounted || _closing || _disposing || _playerDisposed) {
+        return;
+      }
+      if (ref.read(playerSettingsProvider).anime4k == Anime4kPreset.off) {
+        await _controller.setSize();
+        return;
+      }
+      final FlutterView view = View.of(context);
+      final Size physical = view.physicalSize;
+      if (!physical.width.isFinite ||
+          !physical.height.isFinite ||
+          physical.width <= 0 ||
+          physical.height <= 0) {
+        return;
+      }
+      final double scale;
+      if (suhamaIsDesktopPlatform) {
+        scale = math.min(physical.width / width, physical.height / height);
+      } else {
+        final double videoLong = math.max(width, height).toDouble();
+        final double videoShort = math.min(width, height).toDouble();
+        final double screenLong = math.max(physical.width, physical.height);
+        final double screenShort = math.min(physical.width, physical.height);
+        scale = math.min(screenLong / videoLong, screenShort / videoShort);
+      }
+      if (!scale.isFinite || scale <= 0) {
+        return;
+      }
+      await _controller.setSize(
+        width: math.max(1, (width * scale).round()),
+        height: math.max(1, (height * scale).round()),
+      );
+    } on UnsupportedError {
+      return;
+    } catch (_) {
       return;
     }
-    await _controller.setSize(
-      width: math.max(1, (width * scale).round()),
-      height: math.max(1, (height * scale).round()),
-    );
   }
 
   bool _isNonFatalPlayerError(String error) {
@@ -850,6 +930,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           await platform.setProperty('http-proxy', '');
         }
       }
+      await _applyAnime4kForCurrentVideo(force: true);
+      if (!mounted || token != _openToken) return;
       await _player.open(
         Media(
           source.url,
@@ -996,6 +1078,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _buffer = Duration.zero;
       _tracks = const Tracks();
       _track = const Track();
+      _videoWidth = 0;
+      _videoHeight = 0;
+      _appliedAnime4kSignature = null;
       _introInterval = null;
       _fetchedAniSkipEpisodeIndex = null;
       _showSkippedIntroNotice = false;
@@ -1120,6 +1205,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       final bool next = !_desktopFullscreen;
       SuhamaFullscreen.setDesktop(next);
       setState(() => _desktopFullscreen = next);
+      _scheduleResizeVideoOutput();
       if (_controlsVisible) {
         _scheduleAutoHide();
       }
@@ -1580,6 +1666,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   @override
   void dispose() {
     _disposing = true;
+    WidgetsBinding.instance.removeObserver(this);
     _discord.clearActivity(_discordOwner);
     try {
       _emitProgress();
@@ -1589,6 +1676,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _skipNoticeTimer?.cancel();
     _gestureHudTimer?.cancel();
     _progressTimer?.cancel();
+    _resizeTimer?.cancel();
     _spaceHoldTimer?.cancel();
     _pipUpdateClock.stop();
     _pipSubscription?.cancel();
@@ -1619,7 +1707,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         if (previous == next) {
           return;
         }
-        unawaited(_applyAnime4kForCurrentVideo());
+        _scheduleResizeVideoOutput(immediate: true);
+        unawaited(_applyAnime4kForCurrentVideo(force: true));
       },
     );
     final PlayerSettings settings = ref.watch(playerSettingsProvider);

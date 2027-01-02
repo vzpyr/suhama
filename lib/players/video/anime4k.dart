@@ -26,6 +26,13 @@ enum Anime4kPreset {
     Anime4kPreset.veryLarge => 'Highest quality with heaviest GPU load',
   };
 
+  String signatureFor(int? videoHeight) {
+    if (this == Anime4kPreset.off) {
+      return name;
+    }
+    return '$name:${modeForHeight(videoHeight).name}';
+  }
+
   List<String> shaderFilesFor(int? videoHeight) {
     final String? suffix = switch (this) {
       Anime4kPreset.off => null,
@@ -97,65 +104,125 @@ class Anime4kShaderManager {
 
   static final Anime4kShaderManager instance = Anime4kShaderManager._();
   final Map<String, String> _extractedPaths = {};
-  Future<void> _queue = Future<void>.value();
+  final Map<String, int> _expectedLengths = {};
+  final Expando<Future<void>> _queues = Expando<Future<void>>();
 
   Future<String> _ensureExtracted(String fileName) async {
     final String? cached = _extractedPaths[fileName];
-    if (cached != null && await File(cached).exists()) {
-      return cached;
+    final int? expected = _expectedLengths[fileName];
+    if (cached != null && expected != null) {
+      final File cachedFile = File(cached);
+      if (await cachedFile.exists() && await cachedFile.length() == expected) {
+        return cached;
+      }
     }
     final Directory cacheDir = await getTemporaryDirectory();
     final Directory shaderDir = Directory('${cacheDir.path}/shaders');
     if (!await shaderDir.exists()) {
       await shaderDir.create(recursive: true);
     }
+    final ByteData data = await rootBundle.load('assets/shaders/$fileName');
+    final int length = data.lengthInBytes;
     final File target = File('${shaderDir.path}/$fileName');
-    if (!await target.exists()) {
-      final ByteData data = await rootBundle.load('assets/shaders/$fileName');
-      await target.writeAsBytes(
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    if (!await target.exists() || await target.length() != length) {
+      final File temp = File('${target.path}.tmp');
+      await temp.writeAsBytes(
+        data.buffer.asUint8List(data.offsetInBytes, length),
         flush: true,
       );
+      await temp.rename(target.path);
     }
     _extractedPaths[fileName] = target.path;
+    _expectedLengths[fileName] = length;
     return target.path;
   }
 
-  Future<void> apply(Player player, Anime4kPreset preset, {int? videoHeight}) {
-    final Future<void> task = _queue.then(
+  Future<bool> apply(Player player, Anime4kPreset preset, {int? videoHeight}) {
+    final Future<void> previous = _queues[player] ?? Future<void>.value();
+    final Future<bool> task = previous.then(
       (_) => _apply(player, preset, videoHeight),
     );
-    _queue = task.then<void>((_) {}, onError: (_) {});
+    _queues[player] = task.then<void>((_) {}, onError: (_) {});
     return task;
   }
 
-  Future<void> _apply(
+  Future<bool> _apply(
     Player player,
     Anime4kPreset preset,
     int? videoHeight,
   ) async {
     final dynamic platform = player.platform;
-    if (platform is! NativePlayer) {
-      return;
+    if (platform is! NativePlayer || platform.disposed) {
+      return false;
     }
-    if (preset == Anime4kPreset.off) {
-      await platform.command(const ['change-list', 'glsl-shaders', 'clr', '']);
-      await platform.setProperty('hwdec', anime4kHwdec(false));
-      return;
-    }
+    try {
+      await platform.waitForPlayerInitialization;
+      await platform.waitForVideoControllerInitializationIfAttached;
+      if (platform.disposed) {
+        return false;
+      }
 
-    final List<String> paths = [];
-    for (final String fileName in preset.shaderFilesFor(videoHeight)) {
-      paths.add(await _ensureExtracted(fileName));
+      if (preset == Anime4kPreset.off) {
+        await platform.setProperty(
+          'glsl-shaders',
+          '',
+          waitForInitialization: false,
+        );
+        final String targetHwdec = anime4kHwdec(false);
+        final String currentHwdec = (await platform.getProperty(
+          'hwdec',
+          waitForInitialization: false,
+        )).trim();
+        if (currentHwdec != targetHwdec) {
+          await platform.setProperty(
+            'hwdec',
+            targetHwdec,
+            waitForInitialization: false,
+          );
+        }
+        return true;
+      }
+
+      final List<String> paths = [];
+      for (final String fileName in preset.shaderFilesFor(videoHeight)) {
+        paths.add(await _ensureExtracted(fileName));
+      }
+      if (platform.disposed) {
+        return false;
+      }
+      final String targetHwdec = anime4kHwdec(true);
+      final String currentHwdec = (await platform.getProperty(
+        'hwdec',
+        waitForInitialization: false,
+      )).trim();
+      if (currentHwdec != targetHwdec) {
+        await platform.setProperty(
+          'hwdec',
+          targetHwdec,
+          waitForInitialization: false,
+        );
+      }
+      await platform.setProperty(
+        'framedrop',
+        'vo',
+        waitForInitialization: false,
+      );
+      final String separator = Platform.isWindows ? ';' : ':';
+      final String joined = paths.join(separator);
+      await platform.setProperty(
+        'glsl-shaders',
+        joined,
+        waitForInitialization: false,
+      );
+      final String applied = await platform.getProperty(
+        'glsl-shaders',
+        waitForInitialization: false,
+      );
+      return applied.isNotEmpty;
+    } on AssertionError {
+      return false;
+    } catch (_) {
+      return false;
     }
-    final String separator = Platform.isWindows ? ';' : ':';
-    await platform.setProperty('hwdec', anime4kHwdec(true));
-    await platform.setProperty('framedrop', 'vo');
-    await platform.command([
-      'change-list',
-      'glsl-shaders',
-      'set',
-      paths.join(separator),
-    ]);
   }
 }
