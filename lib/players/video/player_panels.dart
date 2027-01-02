@@ -289,25 +289,37 @@ class PlayerSettingsPanel extends StatelessWidget {
                         key: ValueKey<String>('anime4k-active-hidden'),
                       ),
               ),
+              const Spacer(),
+              Text(
+                settings.anime4k.label,
+                style: text.labelLarge?.copyWith(color: SuhamaColors.onMedia),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            'Switches hardware decoding to copy mode so GLSL shaders can run. Presets adapt to the source resolution, and High quality tunes itself to your device. Higher presets use more battery.',
+            settings.anime4k == Anime4kPreset.off
+                ? '${settings.anime4k.description}.'
+                : '${settings.anime4k.description}. Uses copy-back hardware decoding and adapts to the source resolution.',
             style: text.bodySmall?.copyWith(
               color: SuhamaColors.onMedia.withValues(alpha: 0.60),
             ),
           ),
-          const SizedBox(height: 10),
-          for (final Anime4kPreset preset in Anime4kPreset.values) ...[
-            _SelectableRow(
-              title: preset.label,
-              subtitle: preset.description,
-              selected: settings.anime4k == preset,
-              onTap: () => onAnime4kChanged(preset),
-            ),
-            const SizedBox(height: 6),
-          ],
+          Slider(
+            key: const ValueKey<String>('anime4k-slider'),
+            value: settings.anime4k.index.toDouble(),
+            min: 0,
+            max: (Anime4kPreset.values.length - 1).toDouble(),
+            divisions: Anime4kPreset.values.length - 1,
+            label: settings.anime4k.label,
+            onChanged: (value) {
+              final int index = value.round().clamp(
+                0,
+                Anime4kPreset.values.length - 1,
+              );
+              onAnime4kChanged(Anime4kPreset.values[index]);
+            },
+          ),
         ],
       ),
     );

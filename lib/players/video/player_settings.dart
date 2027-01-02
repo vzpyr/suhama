@@ -141,31 +141,7 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
 
   int _mutationVersion = 0;
 
-  @override
-  PlayerSettings build() {
-    final int versionAtBuild = _mutationVersion;
-    Future.microtask(() => _load(versionAtBuild));
-    return const PlayerSettings();
-  }
-
-  Future<void> _load(int versionAtBuild) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    if (_mutationVersion != versionAtBuild) {
-      return;
-    }
-    state = _settingsFromPreferences(prefs);
-  }
-
-  Future<void> reload() async {
-    _mutationVersion += 1;
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    if (!ref.mounted) {
-      return;
-    }
-    state = _settingsFromPreferences(prefs);
-  }
-
-  PlayerSettings _settingsFromPreferences(SharedPreferences prefs) {
+  static PlayerSettings readFromPreferences(SharedPreferences prefs) {
     return PlayerSettings(
       fitMode: PlayerFitMode.fromName(prefs.getString(_keyFitMode)),
       playbackSpeed: prefs.getDouble(_keySpeed) ?? 1.0,
@@ -181,6 +157,34 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
       aniSkipAutoSkip: prefs.getBool(_keyAniSkipAutoSkip) ?? false,
       aniSkipOncePerSession: prefs.getBool(_keyAniSkipOncePerSession) ?? true,
     );
+  }
+
+  @override
+  PlayerSettings build() {
+    final PlayerSettings? initial = ref.read(initialPlayerSettingsProvider);
+    if (initial != null) {
+      return initial;
+    }
+    final int versionAtBuild = _mutationVersion;
+    Future.microtask(() => _load(versionAtBuild));
+    return const PlayerSettings();
+  }
+
+  Future<void> _load(int versionAtBuild) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (_mutationVersion != versionAtBuild || !ref.mounted) {
+      return;
+    }
+    state = readFromPreferences(prefs);
+  }
+
+  Future<void> reload() async {
+    _mutationVersion += 1;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) {
+      return;
+    }
+    state = readFromPreferences(prefs);
   }
 
   Future<void> setFitMode(PlayerFitMode mode) async {
@@ -253,6 +257,8 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
     await prefs.setBool(_keyAniSkipOncePerSession, enabled);
   }
 }
+
+final initialPlayerSettingsProvider = Provider<PlayerSettings?>((ref) => null);
 
 final playerSettingsProvider =
     NotifierProvider<PlayerSettingsNotifier, PlayerSettings>(

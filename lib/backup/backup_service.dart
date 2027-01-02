@@ -47,8 +47,7 @@ const Set<String> excludedPreferenceKeys = {
 };
 
 bool isBackupPreferenceKey(String key) {
-  return !excludedPreferenceKeys.contains(key) &&
-      !key.startsWith('anime4k_tier_');
+  return !excludedPreferenceKeys.contains(key);
 }
 
 class BackupInstalledExtension {

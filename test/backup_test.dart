@@ -136,7 +136,6 @@ void main() {
           'some_list': ['a', 'b'],
           'app_lock_enabled': true,
           'upscaler_cache_chapter': 'cache',
-          'anime4k_tier_a': 'high',
         },
       );
       await service.libraryStorage.write([_libraryEntry()]);
@@ -154,7 +153,6 @@ void main() {
       expect(payload.settings!['some_list'], ['a', 'b']);
       expect(payload.settings!.containsKey('app_lock_enabled'), isFalse);
       expect(payload.settings!.containsKey('upscaler_cache_chapter'), isFalse);
-      expect(payload.settings!.containsKey('anime4k_tier_a'), isFalse);
       expect(payload.extensions!.installed.single.metadata.id, 'test.ext');
       expect(
         payload.extensions!.installed.single.source,

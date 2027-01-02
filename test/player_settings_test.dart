@@ -14,6 +14,23 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('preloads anime4k preset synchronously from initial override', () async {
+    SharedPreferences.setMockInitialValues({'player_anime4k': 'veryLarge'});
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final PlayerSettings preloaded = PlayerSettingsNotifier.readFromPreferences(
+      prefs,
+    );
+    final ProviderContainer container = ProviderContainer(
+      overrides: [initialPlayerSettingsProvider.overrideWithValue(preloaded)],
+    );
+    addTearDown(container.dispose);
+
+    expect(
+      container.read(playerSettingsProvider).anime4k,
+      Anime4kPreset.veryLarge,
+    );
+  });
+
   test('volume and brightness gestures default off and persist', () async {
     final ProviderContainer container = ProviderContainer();
     addTearDown(container.dispose);
@@ -199,5 +216,58 @@ void main() {
     await tester.tap(onceSwitch);
     await tester.pump();
     expect(oncePerSession, isFalse);
+  });
+
+  testWidgets('player settings panel exposes anime4k model slider', (
+    WidgetTester tester,
+  ) async {
+    Anime4kPreset selected = Anime4kPreset.off;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext context) => Theme(
+              data: playerPanelTheme(Theme.of(context).colorScheme),
+              child: PlayerSettingsPanel(
+                settings: PlayerSettings(anime4k: selected),
+                onFitModeChanged: (PlayerFitMode _) {},
+                onSpeedChanged: (double _) {},
+                onAnime4kChanged: (Anime4kPreset preset) {
+                  selected = preset;
+                },
+                onDoubleTapSeekChanged: (int _) {},
+                onVolumeBrightnessGesturesChanged: (bool _) {},
+                onAniSkipAutoSkipChanged: (bool _) {},
+                onAniSkipOncePerSessionChanged: (bool _) {},
+                onClose: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final Finder sliderFinder = find.byKey(
+      const ValueKey<String>('anime4k-slider'),
+    );
+    await tester.scrollUntilVisible(
+      sliderFinder,
+      120,
+      scrollable: find.byType(Scrollable),
+    );
+    final Slider slider = tester.widget<Slider>(sliderFinder);
+    expect(slider.min, 0);
+    expect(slider.max, 3);
+    expect(slider.divisions, 3);
+    expect(slider.value, 0);
+    expect(slider.label, 'Off');
+
+    slider.onChanged?.call(3);
+    expect(selected, Anime4kPreset.veryLarge);
+    slider.onChanged?.call(1);
+    expect(selected, Anime4kPreset.medium);
+    slider.onChanged?.call(2);
+    expect(selected, Anime4kPreset.large);
   });
 }

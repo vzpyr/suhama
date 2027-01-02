@@ -77,91 +77,69 @@ void main() {
   group('Anime4kPreset', () {
     test('references bundled shader assets that exist on disk', () {
       for (final Anime4kPreset preset in Anime4kPreset.values) {
-        for (final Anime4kTier tier in Anime4kTier.values) {
-          for (final int? height in const [null, 480, 720, 1080]) {
-            for (final String fileName in preset.shaderFilesFor(
-              height,
-              tier: tier,
-            )) {
-              expect(
-                File('assets/shaders/$fileName').existsSync(),
-                isTrue,
-                reason: 'Missing shader asset $fileName for ${preset.name}',
-              );
-            }
+        for (final int? height in const [null, 480, 720, 1080]) {
+          for (final String fileName in preset.shaderFilesFor(height)) {
+            expect(
+              File('assets/shaders/$fileName').existsSync(),
+              isTrue,
+              reason: 'Missing shader asset $fileName for ${preset.name}',
+            );
           }
         }
       }
     });
 
-    test('exposes quality tiers that adapt to source resolution', () {
+    test('lists models from off to very large and adapts to resolution', () {
       expect(Anime4kPreset.values, [
         Anime4kPreset.off,
-        Anime4kPreset.fast,
-        Anime4kPreset.highQuality,
+        Anime4kPreset.medium,
+        Anime4kPreset.large,
+        Anime4kPreset.veryLarge,
       ]);
-      expect(Anime4kPreset.fast.label, 'Fast');
-      expect(Anime4kPreset.highQuality.label, 'High quality');
+      expect(Anime4kPreset.off.label, 'Off');
+      expect(Anime4kPreset.medium.label, 'Medium');
+      expect(Anime4kPreset.large.label, 'Large');
+      expect(Anime4kPreset.veryLarge.label, 'Very large');
       expect(
-        Anime4kPreset.fast.shaderFilesFor(1080),
+        Anime4kPreset.medium.shaderFilesFor(1080),
         contains('Anime4K_Restore_CNN_M.glsl'),
       );
       expect(
-        Anime4kPreset.highQuality.shaderFilesFor(1080),
+        Anime4kPreset.large.shaderFilesFor(1080),
         contains('Anime4K_Restore_CNN_L.glsl'),
       );
       expect(
-        Anime4kPreset.fast.shaderFilesFor(720),
-        contains('Anime4K_Restore_CNN_Soft_M.glsl'),
-      );
-      expect(
-        Anime4kPreset.highQuality.shaderFilesFor(720),
-        contains('Anime4K_Restore_CNN_Soft_L.glsl'),
-      );
-      expect(
-        Anime4kPreset.fast.shaderFilesFor(480),
-        contains('Anime4K_Upscale_Denoise_CNN_x2_M.glsl'),
-      );
-      expect(
-        Anime4kPreset.highQuality.shaderFilesFor(480),
-        contains('Anime4K_Upscale_Denoise_CNN_x2_L.glsl'),
-      );
-      expect(
-        Anime4kPreset.highQuality.shaderFilesFor(
-          1080,
-          tier: Anime4kTier.maximum,
-        ),
+        Anime4kPreset.veryLarge.shaderFilesFor(1080),
         containsAll([
           'Anime4K_Restore_CNN_VL.glsl',
           'Anime4K_Upscale_CNN_x2_VL.glsl',
         ]),
       );
       expect(
-        Anime4kPreset.fast.shaderFilesFor(1080, tier: Anime4kTier.maximum),
-        contains('Anime4K_Restore_CNN_M.glsl'),
+        Anime4kPreset.medium.shaderFilesFor(720),
+        contains('Anime4K_Restore_CNN_Soft_M.glsl'),
+      );
+      expect(
+        Anime4kPreset.large.shaderFilesFor(720),
+        contains('Anime4K_Restore_CNN_Soft_L.glsl'),
+      );
+      expect(
+        Anime4kPreset.veryLarge.shaderFilesFor(720),
+        contains('Anime4K_Restore_CNN_Soft_VL.glsl'),
+      );
+      expect(
+        Anime4kPreset.medium.shaderFilesFor(480),
+        contains('Anime4K_Upscale_Denoise_CNN_x2_M.glsl'),
+      );
+      expect(
+        Anime4kPreset.large.shaderFilesFor(480),
+        contains('Anime4K_Upscale_Denoise_CNN_x2_L.glsl'),
+      );
+      expect(
+        Anime4kPreset.veryLarge.shaderFilesFor(480),
+        contains('Anime4K_Upscale_Denoise_CNN_x2_VL.glsl'),
       );
       expect(Anime4kPreset.off.shaderFilesFor(1080), isEmpty);
-    });
-
-    test('picks adaptive high quality tiers per device and fallback level', () {
-      expect(
-        Anime4kShaderManager.preferredTier(mobile: true, storedTier: null),
-        Anime4kTier.high,
-      );
-      expect(
-        Anime4kShaderManager.preferredTier(mobile: false, storedTier: null),
-        Anime4kTier.maximum,
-      );
-      expect(
-        Anime4kShaderManager.preferredTier(
-          mobile: false,
-          storedTier: Anime4kTier.balanced.name,
-        ),
-        Anime4kTier.balanced,
-      );
-      expect(Anime4kTier.maximum.fallback, Anime4kTier.high);
-      expect(Anime4kTier.high.fallback, Anime4kTier.balanced);
-      expect(Anime4kTier.balanced.fallback, Anime4kTier.balanced);
     });
   });
 

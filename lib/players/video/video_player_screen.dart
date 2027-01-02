@@ -82,6 +82,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   final List<ExternalSubtitle> _importedSubtitles = [];
 
   bool _controlsVisible = true;
+  bool _controlsDismissedByTap = false;
   bool _isLocked = false;
   _ActivePanel _activePanel = _ActivePanel.none;
   bool _isSeeking = false;
@@ -92,15 +93,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   Timer? _skipNoticeTimer;
   Timer? _gestureHudTimer;
   Timer? _progressTimer;
-  Timer? _pollTimer;
   Duration? _pendingResumePosition;
-  int _anime4kApplyToken = 0;
-  Anime4kTier? _anime4kCurrentTier;
-  bool _anime4kMonitorBusy = false;
-  int? _anime4kDropBaseline;
-  int _anime4kGraceTicks = 0;
-  int _anime4kWindowTicks = 0;
-  Duration? _anime4kLastPosition;
 
   SkipInterval? _introInterval;
   int? _fetchedAniSkipEpisodeIndex;
@@ -291,6 +284,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         setState(() {
           _isPip = false;
           _controlsVisible = true;
+          _controlsDismissedByTap = false;
         });
         _scheduleAutoHide();
         _maybeUpdatePipPlayback(force: true);
@@ -535,175 +529,14 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     );
   }
 
-  static const int _anime4kGraceTickCount = 3;
-  static const int _anime4kWindowTickCount = 4;
-  static const int _anime4kDropThreshold = 3;
-
   Future<void> _applyAnime4kForCurrentVideo() async {
-    final int token = ++_anime4kApplyToken;
-    _stopAnime4kMonitor();
     final PlayerSettings settings = ref.read(playerSettingsProvider);
     final int? height = _videoHeight > 0 ? _videoHeight : null;
-    final Anime4kTier tier = await Anime4kShaderManager.instance.resolveTier(
-      settings.anime4k,
-      videoHeight: height,
-    );
-    if (!mounted || token != _anime4kApplyToken) {
-      return;
-    }
-    _anime4kCurrentTier = tier;
     await Anime4kShaderManager.instance.apply(
       _player,
       settings.anime4k,
       videoHeight: height,
-      tier: tier,
     );
-    if (!mounted || token != _anime4kApplyToken) {
-      return;
-    }
-    if (settings.anime4k == Anime4kPreset.highQuality &&
-        tier != Anime4kTier.balanced) {
-      _startAnime4kMonitor();
-    }
-  }
-
-  void _startAnime4kMonitor() {
-    _pollTimer?.cancel();
-    _resetAnime4kMonitorWindow();
-    _scheduleAnime4kTick();
-  }
-
-  void _scheduleAnime4kTick() {
-    _pollTimer?.cancel();
-    _pollTimer = Timer(const Duration(milliseconds: 400), _tick);
-  }
-
-  void _tick() {
-    unawaited(_pollAnime4kMonitor());
-    if (mounted && _pollTimer != null) {
-      _scheduleAnime4kTick();
-    }
-  }
-
-  void _stopAnime4kMonitor() {
-    _pollTimer?.cancel();
-    _pollTimer = null;
-    _anime4kDropBaseline = null;
-    _anime4kWindowTicks = 0;
-    _anime4kGraceTicks = 0;
-    _anime4kLastPosition = null;
-  }
-
-  void _resetAnime4kMonitorWindow() {
-    _anime4kDropBaseline = null;
-    _anime4kWindowTicks = 0;
-    _anime4kGraceTicks = _anime4kGraceTickCount;
-    _anime4kLastPosition = null;
-  }
-
-  Future<int?> _readAnime4kFrameDropCount() async {
-    final dynamic platform = _player.platform;
-    if (platform is! NativePlayer) {
-      return null;
-    }
-    try {
-      final String raw = await platform.getProperty('frame-drop-count');
-      final int? drops = int.tryParse(raw.trim());
-      if (drops != null) {
-        return drops;
-      }
-      final String delayed = await platform.getProperty(
-        'vo-delayed-frame-count',
-      );
-      return int.tryParse(delayed.trim());
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _pollAnime4kMonitor() async {
-    if (_anime4kMonitorBusy || !mounted) {
-      return;
-    }
-    if (ref.read(playerSettingsProvider).anime4k != Anime4kPreset.highQuality ||
-        !_isPlaying ||
-        _isBuffering ||
-        _isSeeking ||
-        _loadingEpisodeSources ||
-        _closing) {
-      _resetAnime4kMonitorWindow();
-      return;
-    }
-    final Duration? lastPosition = _anime4kLastPosition;
-    if (lastPosition != null) {
-      final Duration jump = _position - lastPosition;
-      if (jump.isNegative || jump.inSeconds > 2) {
-        _resetAnime4kMonitorWindow();
-      }
-    }
-    _anime4kLastPosition = _position;
-    if (_anime4kGraceTicks > 0) {
-      _anime4kGraceTicks -= 1;
-      return;
-    }
-    _anime4kMonitorBusy = true;
-    int? drops;
-    try {
-      drops = await _readAnime4kFrameDropCount();
-    } finally {
-      _anime4kMonitorBusy = false;
-    }
-    if (!mounted || drops == null) {
-      return;
-    }
-    final int? baseline = _anime4kDropBaseline;
-    if (baseline == null) {
-      _anime4kDropBaseline = drops;
-      _anime4kWindowTicks = 0;
-      return;
-    }
-    _anime4kWindowTicks += 1;
-    if (_anime4kWindowTicks < _anime4kWindowTickCount) {
-      return;
-    }
-    final int delta = drops - baseline;
-    _anime4kDropBaseline = drops;
-    _anime4kWindowTicks = 0;
-    if (delta >= _anime4kDropThreshold) {
-      await _fallbackAnime4kTier();
-    }
-  }
-
-  Future<void> _fallbackAnime4kTier() async {
-    final Anime4kTier? current = _anime4kCurrentTier;
-    if (current == null ||
-        current == Anime4kTier.balanced ||
-        ref.read(playerSettingsProvider).anime4k != Anime4kPreset.highQuality) {
-      _stopAnime4kMonitor();
-      return;
-    }
-    final Anime4kTier next = current.fallback;
-    final int token = ++_anime4kApplyToken;
-    final int? height = _videoHeight > 0 ? _videoHeight : null;
-    _anime4kCurrentTier = next;
-    await Anime4kShaderManager.instance.rememberTier(height, next);
-    if (!mounted || token != _anime4kApplyToken) {
-      return;
-    }
-    await Anime4kShaderManager.instance.apply(
-      _player,
-      Anime4kPreset.highQuality,
-      videoHeight: height,
-      tier: next,
-    );
-    if (!mounted || token != _anime4kApplyToken) {
-      return;
-    }
-    if (next == Anime4kTier.balanced) {
-      _stopAnime4kMonitor();
-    } else {
-      _resetAnime4kMonitorWindow();
-    }
   }
 
   Future<void> _resizeVideoOutput(int width, int height) async {
@@ -842,7 +675,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _tracks = const Tracks();
       _track = const Track();
     });
-    _resetAnime4kMonitorWindow();
     try {
       await _player.stop();
       if (!mounted || token != _openToken) return;
@@ -1053,7 +885,10 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       _scheduleAutoHide();
       return;
     }
-    setState(() => _controlsVisible = !_controlsVisible);
+    setState(() {
+      _controlsVisible = !_controlsVisible;
+      _controlsDismissedByTap = !_controlsVisible;
+    });
     if (_controlsVisible) {
       _scheduleAutoHide();
     } else {
@@ -1088,7 +923,13 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       return;
     }
     if (!_controlsVisible) {
-      setState(() => _controlsVisible = true);
+      if (_controlsDismissedByTap && !_isPlaying) {
+        return;
+      }
+      setState(() {
+        _controlsVisible = true;
+        _controlsDismissedByTap = false;
+      });
     }
     if (_isPlaying && !_isSeeking && _activePanel == _ActivePanel.none) {
       _scheduleAutoHide();
@@ -1330,6 +1171,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     setState(() {
       _activePanel = _activePanel == panel ? _ActivePanel.none : panel;
       _controlsVisible = true;
+      _controlsDismissedByTap = false;
     });
     if (_activePanel == _ActivePanel.none) {
       _scheduleAutoHide();
@@ -1580,7 +1422,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _skipNoticeTimer?.cancel();
     _gestureHudTimer?.cancel();
     _progressTimer?.cancel();
-    _pollTimer?.cancel();
     _spaceHoldTimer?.cancel();
     _pipUpdateClock.stop();
     _pipSubscription?.cancel();
@@ -1603,6 +1444,15 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<Anime4kPreset>(
+      playerSettingsProvider.select((settings) => settings.anime4k),
+      (Anime4kPreset? previous, Anime4kPreset next) {
+        if (previous == next) {
+          return;
+        }
+        unawaited(_applyAnime4kForCurrentVideo());
+      },
+    );
     final PlayerSettings settings = ref.watch(playerSettingsProvider);
     final List<AudioTrack> realAudioTracks = _tracks.audio
         .where((track) => track.id != 'auto' && track.id != 'no')
@@ -1841,6 +1691,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                                           setState(() {
                                             _isLocked = false;
                                             _controlsVisible = true;
+                                            _controlsDismissedByTap = false;
                                           });
                                           _scheduleAutoHide();
                                         },
@@ -2331,7 +2182,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         },
         onAnime4kChanged: (preset) async {
           await ref.read(playerSettingsProvider.notifier).setAnime4k(preset);
-          await _applyAnime4kForCurrentVideo();
         },
         onDoubleTapSeekChanged: (seconds) {
           ref
