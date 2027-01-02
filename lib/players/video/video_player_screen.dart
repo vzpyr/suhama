@@ -13,6 +13,7 @@ import 'package:volume_controller/volume_controller.dart';
 
 import '../../core/fullscreen.dart';
 import '../../core/models.dart';
+import '../../core/mpris.dart';
 import '../../core/network.dart';
 import '../../core/network_settings.dart';
 import '../../core/pip.dart';
@@ -147,6 +148,11 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   final Stopwatch _pipUpdateClock = Stopwatch();
   StreamSubscription<SuhamaPipEvent>? _pipSubscription;
+  final Stopwatch _mprisUpdateClock = Stopwatch();
+  StreamSubscription<SuhamaMprisEvent>? _mprisSubscription;
+  bool _mprisActive = false;
+  double _playerRate = 1.0;
+  double _playerVolume = 1.0;
   bool _pipSupported = false;
   bool _isPip = false;
   late final DiscordPresenceController _discord;
@@ -230,8 +236,19 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
     _attachStreams();
     _scheduleProgressSave();
+    _playerRate = initialSettings.playbackSpeed.clamp(0.25, 3.0);
+    _playerVolume = (_player.state.volume / 100.0).clamp(0.0, 1.0);
     _discord = ref.read(discordPresenceControllerProvider.notifier);
     _updateDiscordPresence(force: true);
+    if (SuhamaMpris.isSupported) {
+      _mprisSubscription = SuhamaMpris.events.listen(
+        _handleMprisEvent,
+        onError: (Object _) {},
+      );
+      _mprisActive = true;
+      unawaited(SuhamaMpris.activate());
+      _updateMpris(force: true);
+    }
     _pipSubscription = SuhamaPip.events.listen(
       _handlePipEvent,
       onError: (Object _) {},
@@ -316,6 +333,108 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     setState(() => _position = target);
     _emitProgress();
     _maybeUpdatePipPlayback(force: true);
+    _emitMprisSeeked(target);
+  }
+
+  void _handleMprisEvent(SuhamaMprisEvent event) {
+    if (!mounted || _closing || _disposing || _playerDisposed) {
+      return;
+    }
+    switch (event.type) {
+      case SuhamaMprisEventType.play:
+        unawaited(_player.play());
+      case SuhamaMprisEventType.pause:
+        unawaited(_player.pause());
+      case SuhamaMprisEventType.playPause:
+        unawaited(_player.playOrPause());
+      case SuhamaMprisEventType.stop:
+        unawaited(_closePlayer());
+      case SuhamaMprisEventType.next:
+        if (_hasNextEpisode) {
+          unawaited(_switchEpisode(_episodeIndex + 1));
+        }
+      case SuhamaMprisEventType.previous:
+        if (_hasPreviousEpisode) {
+          unawaited(_switchEpisode(_episodeIndex - 1));
+        }
+      case SuhamaMprisEventType.seek:
+        unawaited(
+          _seekMprisTo(_position + Duration(microseconds: event.offsetUs)),
+        );
+      case SuhamaMprisEventType.setPosition:
+        unawaited(_seekMprisTo(Duration(microseconds: event.positionUs)));
+      case SuhamaMprisEventType.setVolume:
+        _playerVolume = event.volume.clamp(0.0, 1.0);
+        unawaited(_player.setVolume(_playerVolume * 100.0));
+      case SuhamaMprisEventType.setRate:
+        _playerRate = event.rate.clamp(0.25, 3.0);
+        unawaited(_player.setRate(_playerRate));
+    }
+  }
+
+  Future<void> _seekMprisTo(Duration rawTarget) async {
+    final Duration target = _clampDuration(rawTarget);
+    await _player.seek(target);
+    if (!mounted) {
+      return;
+    }
+    _pendingResumePosition = null;
+    setState(() => _position = target);
+    _emitProgress();
+    _maybeUpdatePipPlayback(force: true);
+    _emitMprisSeeked(target);
+  }
+
+  void _emitMprisSeeked(Duration position) {
+    if (!_mprisActive || _closing || _disposing) {
+      return;
+    }
+    _mprisUpdateClock
+      ..reset()
+      ..start();
+    unawaited(SuhamaMpris.seeked(position));
+  }
+
+  void _deactivateMpris() {
+    if (!_mprisActive) {
+      return;
+    }
+    _mprisActive = false;
+    _mprisUpdateClock.stop();
+    unawaited(SuhamaMpris.deactivate());
+  }
+
+  void _updateMpris({bool force = false}) {
+    if (!_mprisActive || _closing || _disposing) {
+      return;
+    }
+    if (!force &&
+        _mprisUpdateClock.isRunning &&
+        _mprisUpdateClock.elapsed < SuhamaMpris.playbackUpdateInterval) {
+      return;
+    }
+    _mprisUpdateClock
+      ..reset()
+      ..start();
+    final bool canControlPlayback = _errorMessage == null;
+    unawaited(
+      SuhamaMpris.update(
+        playbackStatus: _isPlaying ? 'Playing' : 'Paused',
+        trackId: 'ep_$_episodeIndex',
+        title: widget.title,
+        artist: _episodeDisplaySubtitle(),
+        artUrl: widget.coverUrl,
+        position: _position,
+        duration: _duration,
+        rate: _playerRate,
+        volume: _playerVolume,
+        canGoNext: _hasNextEpisode,
+        canGoPrevious: _hasPreviousEpisode,
+        canPlay: canControlPlayback,
+        canPause: canControlPlayback,
+        canSeek: canControlPlayback && _duration > Duration.zero,
+      ),
+    );
   }
 
   void _maybeUpdatePipPlayback({bool force = false}) {
@@ -422,6 +541,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     if (_pipSupported) {
       unawaited(SuhamaPip.setEnabled(enabled: false));
     }
+    _deactivateMpris();
     _hideTimer?.cancel();
     _seekFeedbackTimer?.cancel();
     _skipNoticeTimer?.cancel();
@@ -465,12 +585,31 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         setState(() => _isPlaying = playing);
         _maybeUpdatePipPlayback(force: true);
         _updateDiscordPresence(force: true);
+        _updateMpris(force: true);
         if (playing) {
           _scheduleAutoHide();
         } else {
           _hideTimer?.cancel();
           _emitProgress();
         }
+      }),
+    );
+    _subscriptions.add(
+      _player.stream.rate.listen((rate) {
+        if (!mounted || !rate.isFinite || rate <= 0) return;
+        final double clamped = rate.clamp(0.25, 3.0);
+        if ((clamped - _playerRate).abs() < 0.0001) return;
+        _playerRate = clamped;
+        _updateMpris(force: true);
+      }),
+    );
+    _subscriptions.add(
+      _player.stream.volume.listen((volume) {
+        if (!mounted || !volume.isFinite) return;
+        final double clamped = (volume / 100.0).clamp(0.0, 1.0);
+        if ((clamped - _playerVolume).abs() < 0.0001) return;
+        _playerVolume = clamped;
+        _updateMpris(force: true);
       }),
     );
     _subscriptions.add(
@@ -495,6 +634,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           }
         });
         _maybeUpdatePipPlayback();
+        _updateMpris();
         if ((position - _lastDiscordPosition).abs().inMilliseconds > 5000) {
           _updateDiscordPresence();
         }
@@ -506,6 +646,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         if (!mounted) return;
         setState(() => _duration = duration);
         _maybeUpdatePipPlayback(force: true);
+        _updateMpris(force: true);
         if (duration > Duration.zero && _lastDiscordDuration == Duration.zero) {
           _updateDiscordPresence(force: true);
         }
@@ -790,6 +931,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         _showSkippedIntroNotice = true;
       });
       _emitProgress();
+      _emitMprisSeeked(target);
       _skipNoticeTimer = Timer(const Duration(seconds: 2), () {
         if (mounted) {
           setState(() => _showSkippedIntroNotice = false);
@@ -824,6 +966,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     HapticFeedback.selectionClick();
     setState(() => _position = target);
     _emitProgress();
+    _emitMprisSeeked(target);
     _scheduleAutoHide();
   }
 
@@ -863,6 +1006,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     });
     _emitProgress();
     _updateDiscordPresence(force: true);
+    _updateMpris(force: true);
     unawaited(_player.stop());
     if (_sources.isNotEmpty) {
       await _openSource(0);
@@ -1217,6 +1361,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           signedSeconds.abs();
     });
     _emitProgress();
+    _emitMprisSeeked(target);
     _seekFeedbackTimer = Timer(const Duration(milliseconds: 750), () {
       if (mounted) {
         setState(() => _seekFeedbackSeconds = 0);
@@ -1379,6 +1524,19 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     return '$mm:$ss';
   }
 
+  String _episodeDisplaySubtitle() {
+    final PlayerEpisodeItem episode = _currentEpisode;
+    final String epTitle = episode.title.trim();
+    return widget.episodes.length == 1 && epTitle.isEmpty
+        ? 'Movie'
+        : epTitle.isEmpty
+        ? 'Episode ${episode.number}'
+        : epTitle.toLowerCase().startsWith('episode ') ||
+              epTitle.toLowerCase().startsWith('ep ')
+        ? epTitle
+        : 'Episode ${episode.number} · $epTitle';
+  }
+
   void _updateDiscordPresence({bool force = false}) {
     if (_disposing) {
       return;
@@ -1396,16 +1554,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _lastDiscordPlaying = _isPlaying;
     _lastDiscordEpisodeIndex = _episodeIndex;
     _lastDiscordDuration = _duration;
-    final PlayerEpisodeItem episode = _currentEpisode;
-    final String epTitle = episode.title.trim();
-    final String subtitle = widget.episodes.length == 1 && epTitle.isEmpty
-        ? 'Movie'
-        : epTitle.isEmpty
-        ? 'Episode ${episode.number}'
-        : epTitle.toLowerCase().startsWith('episode ') ||
-              epTitle.toLowerCase().startsWith('ep ')
-        ? epTitle
-        : 'Episode ${episode.number} · $epTitle';
+    final String subtitle = _episodeDisplaySubtitle();
     final DateTime startedAt = now.subtract(_position);
     final DateTime? endsAt = _duration > _position
         ? now.add(_duration - _position)
@@ -1441,6 +1590,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     _spaceHoldTimer?.cancel();
     _pipUpdateClock.stop();
     _pipSubscription?.cancel();
+    _mprisSubscription?.cancel();
+    _deactivateMpris();
     if (_pipSupported) {
       unawaited(SuhamaPip.setEnabled(enabled: false));
     }
@@ -2083,6 +2234,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                                   _position = target;
                                 });
                                 _emitProgress();
+                                _emitMprisSeeked(target);
                                 _scheduleAutoHide();
                               },
                             ),

@@ -22,6 +22,7 @@ add_custom_command(
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME}
   "main.cc"
+  "mpris_service.cc"
   "my_application.cc"
   "platform_channels.cc"
   "${SUHAMA_RESOURCES_SOURCE}"

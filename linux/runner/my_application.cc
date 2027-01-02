@@ -70,7 +70,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
-  suhama_register_platform_channels(view);
+  suhama_register_platform_channels(view, application);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -107,9 +107,7 @@ static void my_application_startup(GApplication* application) {
 
 // Implements GApplication::shutdown.
 static void my_application_shutdown(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application shutdown.
+  suhama_shutdown_platform_channels();
 
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }

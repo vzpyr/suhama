@@ -15,10 +15,18 @@ finish-args:
   - --filesystem=xdg-run/discord-ipc-0
   - --filesystem=xdg-run/discord-ipc-1
   - --filesystem=xdg-run/discord-ipc-2
-  - --filesystem=xdg-run/app/com.discordapp.Discord:ro
-  - --filesystem=xdg-run/app/com.discordapp.DiscordCanary:ro
-  - --filesystem=xdg-run/app/com.discordapp.DiscordPTB:ro
-  - --filesystem=xdg-run/snap.discord:ro
+  - --filesystem=xdg-run/discord-ipc-3
+  - --filesystem=xdg-run/discord-ipc-4
+  - --filesystem=xdg-run/discord-ipc-5
+  - --filesystem=xdg-run/discord-ipc-6
+  - --filesystem=xdg-run/discord-ipc-7
+  - --filesystem=xdg-run/discord-ipc-8
+  - --filesystem=xdg-run/discord-ipc-9
+  - --filesystem=xdg-run/app/com.discordapp.Discord
+  - --filesystem=xdg-run/app/com.discordapp.DiscordCanary
+  - --filesystem=xdg-run/app/com.discordapp.DiscordPTB
+  - --filesystem=xdg-run/snap.discord
+  - --own-name=org.mpris.MediaPlayer2.com.vzpyr.suhama
   - --talk-name=org.freedesktop.secrets
 modules:
   - name: python3-jinja2
