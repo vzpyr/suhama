@@ -135,6 +135,14 @@ Dio createAppDio({NetworkSettings? settings}) {
         final Map<String, String> applied = effectiveSettings().applyUserAgent(
           stringHeaders,
         );
+        String resolvedUserAgent = effectiveSettings().resolvedUserAgent;
+        for (final MapEntry<String, String> entry in applied.entries) {
+          if (entry.key.toLowerCase() == 'user-agent' &&
+              entry.value.trim().isNotEmpty) {
+            resolvedUserAgent = entry.value;
+            break;
+          }
+        }
         final List<String> uaKeys = [
           for (final String key in options.headers.keys)
             if (key.toLowerCase() == 'user-agent') key,
@@ -142,7 +150,7 @@ Dio createAppDio({NetworkSettings? settings}) {
         for (final String key in uaKeys) {
           options.headers.remove(key);
         }
-        options.headers['User-Agent'] = applied['User-Agent'];
+        options.headers['User-Agent'] = resolvedUserAgent;
         handler.next(options);
       },
     ),

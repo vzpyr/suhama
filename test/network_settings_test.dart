@@ -435,6 +435,12 @@ void main() {
         options: Options(headers: {'User-Agent': 'Explicit/1.0'}),
       );
       expect(adapter.lastUserAgent, 'Explicit/1.0');
+
+      await dio.get<String>(
+        'https://example.com/check',
+        options: Options(headers: {'user-agent': 'ExplicitLower/1.0'}),
+      );
+      expect(adapter.lastUserAgent, 'ExplicitLower/1.0');
     },
   );
 

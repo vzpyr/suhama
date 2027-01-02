@@ -157,34 +157,183 @@ List<int> _derInteger(BigInt value) {
   return [0x02, bytes.length, ...bytes];
 }
 
-Map<String, Object?> _clientFingerprint(String userAgent) {
+class _JsonResult {
+  const _JsonResult(this.status, this.json);
+
+  final int status;
+  final Map<Object?, Object?>? json;
+
+  bool get ok => status >= 200 && status < 300;
+
+  bool get captchaRequired {
+    if (status == 428) {
+      return true;
+    }
+    final Object? error = json?['error'];
+    return error is String && error.toLowerCase().contains('captcha_required');
+  }
+}
+
+String _cookieValue(String cookieHeader, String name) {
+  for (final String chunk in cookieHeader.split(';')) {
+    final int index = chunk.indexOf('=');
+    if (index <= 0) {
+      continue;
+    }
+    if (chunk.substring(0, index).trim() == name) {
+      return chunk.substring(index + 1).trim();
+    }
+  }
+  return '';
+}
+
+String _runtimeSignature(String nonce) {
+  final List<int> values = List<int>.filled(32, 0);
+  final int length = nonce.length;
+  for (int index = 0; index < 32; index++) {
+    final int code = length == 0 ? 0 : nonce.codeUnitAt(index % length);
+    values[index] = (code + 193 + index * 19) & 255;
+  }
+  for (int index = 1; index < 32; index++) {
+    values[index] = (values[index] + (values[index - 1] ^ 247)) & 255;
+  }
+  final List<int> rotatedTwo = <int>[
+    for (int index = 0; index < 32; index++) values[(index + 2) % 32],
+  ];
+  final List<int> rotatedTwentySeven = <int>[
+    for (int index = 0; index < 32; index++) rotatedTwo[(index + 27) % 32],
+  ];
+  values.setAll(0, rotatedTwentySeven);
+  for (int index = 0; index < 32; index++) {
+    values[index] = (values[index] * 65) & 255;
+  }
+  for (int index = 0; index < 32; index++) {
+    values[index] ^= values[(index + 22) % 32];
+  }
+  for (int index = 0; index < 32; index++) {
+    values[index] ^= (36 + index * 235) & 255;
+  }
+  for (int index = 1; index < 32; index++) {
+    values[index] = (values[index] + (values[index - 1] ^ 203)) & 255;
+  }
+  values.setAll(0, values.reversed.toList());
+  final List<int> rotatedTwentyOne = <int>[
+    ...values.sublist(21),
+    ...values.sublist(0, 21),
+  ];
+  values.setAll(0, rotatedTwentyOne);
+  for (int index = 0; index < 32; index++) {
+    values[index] ^= values[(index + 14) % 32];
+  }
+  for (int index = 0; index < 32; index++) {
+    values[index] = (values[index] * 115) & 255;
+  }
+  for (int index = 0; index < 32; index++) {
+    values[index] ^= values[(index + 15) % 32];
+  }
+  final List<int> reversed = <int>[
+    for (int index = 0; index < 32; index++) values[31 - index],
+  ];
+  values.setAll(0, reversed);
+  for (int index = 0; index < 32; index++) {
+    values[index] = (values[index] * 239) & 255;
+  }
+  final List<int> snapshot = List<int>.from(values);
+  for (int index = 0; index < 32; index++) {
+    values[index] = snapshot[(5 + index * 19) % 32];
+  }
+  final StringBuffer buffer = StringBuffer();
+  for (int index = 0; index < 16; index++) {
+    final int value = (values[index] ^ values[index + 16]) & 255;
+    buffer.write(value.toRadixString(16).padLeft(2, '0'));
+  }
+  return buffer.toString();
+}
+
+Map<String, Object?> _clientFingerprint(String userAgent, String nonce) {
+  final UserAgentProfile profile = UserAgentProfile.parse(userAgent);
   String randomHash() {
     final Random random = Random.secure();
     final List<int> bytes = List<int>.generate(32, (_) => random.nextInt(256));
     return _base64Url(bytes);
   }
 
+  final bool chromium = profile.supportsUserAgentData;
+  final int screenWidth = profile.mobile ? 412 : 1920;
+  final int screenHeight = profile.mobile ? 915 : 1080;
   return {
-    'user_agent': userAgent,
-    'pixel_ratio': 1,
-    'screen_width': 1920,
-    'screen_height': 1080,
+    'user_agent': profile.userAgent,
+    'pixel_ratio': profile.mobile ? 2 : 1,
+    'screen_width': screenWidth,
+    'screen_height': screenHeight,
     'color_depth': 24,
-    'languages': ['en-US', 'en'],
-    'timezone': 'America/New_York',
+    'languages': const ['en-US', 'en'],
+    'timezone': 'UTC',
     'hardware_concurrency': 8,
-    'touch_points': 0,
-    'webgl_vendor': 'Google Inc. (Intel)',
-    'webgl_renderer': 'ANGLE (Intel, Intel(R) UHD Graphics 630, OpenGL 4.5)',
+    'touch_points': profile.mobile ? 5 : 0,
+    'webgl_vendor': profile.webglVendor,
+    'webgl_renderer': profile.webglRenderer,
     'canvas_hash': randomHash(),
     'audio_hash': randomHash(),
     'webgl_params_hash': randomHash(),
     'fonts_hash': randomHash(),
     'codecs_hash': randomHash(),
     'media_devices': 'ai0ao0vi0',
-    'pointer_type': 'fine,hover',
-    'extra': {'vendor': '', 'appVersion': '5.0 (X11)'},
+    'pointer_type': profile.mobile ? 'coarse,touch' : 'fine,hover',
+    'extra': {'vendor': profile.vendor, 'appVersion': profile.appVersion},
+    'platform': profile.platform,
+    if (chromium) 'device_memory': 8,
+    if (chromium) 'brand_full_versions': profile.brands,
+    'environment': {
+      'wd': 'missing',
+      'gl': 0,
+      'pt': 0,
+      'pf': profile.platform,
+      'ow': screenWidth,
+      'oh': profile.mobile ? screenHeight : 1000,
+      'av': true,
+      'sc': true,
+      'rl': 'azfi6gziMZA',
+      'rs': _runtimeSignature(nonce),
+    },
   };
+}
+
+String _clientEntropy(Map<String, Object?> client) {
+  final String userAgent = (client['user_agent'] as String? ?? '')
+      .toLowerCase();
+  final bool firefox =
+      userAgent.contains('firefox/') && !userAgent.contains('seamonkey/');
+  final Object? brands = client['brand_full_versions'];
+  final bool hasChromiumHints = brands is List && brands.isNotEmpty;
+  bool present(Object? value) {
+    if (value is String) {
+      return value.isNotEmpty;
+    }
+    if (value is num) {
+      return value > 0;
+    }
+    return value != null && value != false;
+  }
+
+  final int signals = <Object?>[
+    client['canvas_hash'],
+    client['audio_hash'],
+    client['hardware_concurrency'],
+    client['device_memory'],
+    client['pointer_type'],
+    client['fonts_hash'],
+    present(client['webgl_renderer'])
+        ? client['webgl_renderer']
+        : client['webgl_params_hash'],
+  ].where(present).length;
+  if (firefox || !hasChromiumHints) {
+    return 'low';
+  }
+  if (signals < 3) {
+    return 'medium';
+  }
+  return 'high';
 }
 
 String _solvePow(String nonce, int difficulty, [int maxIterations = 200000]) {

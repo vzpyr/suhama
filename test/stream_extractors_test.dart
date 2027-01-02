@@ -7,6 +7,7 @@ import 'package:suhama/core/network_settings.dart';
 import 'package:suhama/extensions/cookie_jar.dart';
 import 'package:suhama/extensions/stream_extractors/extractor_support.dart';
 import 'package:suhama/extensions/stream_extractors/providers/embed4me.dart';
+import 'package:suhama/extensions/stream_extractors/providers/filemoon.dart';
 import 'package:suhama/extensions/stream_extractors/providers/voe.dart';
 import 'package:suhama/extensions/stream_extractors/stream_extractors.dart';
 
@@ -315,6 +316,132 @@ video.m3u8
         expect(hlsReferers.last, '$expectedOrigin/');
       },
     );
+
+    test('filemoon extractor overrides settings UA and honors extension UA', () async {
+      const String extractorAgent =
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+      final List<String?> observedAgents = [];
+      final List<String?> clientAgents = [];
+      final HttpServer server = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(server.close);
+      final String base = 'http://127.0.0.1:${server.port}';
+      server.listen((HttpRequest request) async {
+        observedAgents.add(request.headers.value(HttpHeaders.userAgentHeader));
+        final String path = request.uri.path;
+        if (path.endsWith('/embed/details')) {
+          request.response.write(
+            jsonEncode({'embed_frame_url': '$base/e/abc123'}),
+          );
+        } else if (path == '/api/videos/access/challenge') {
+          request.response.write(
+            jsonEncode({'challenge_id': 'challenge', 'nonce': 'nonce-value'}),
+          );
+        } else if (path == '/api/videos/access/attest') {
+          final Object? body = jsonDecode(
+            await utf8.decoder.bind(request).join(),
+          );
+          if (body is Map) {
+            final Object? client = body['client'];
+            if (client is Map) {
+              clientAgents.add(client['user_agent']?.toString());
+            }
+          }
+          request.response.write(
+            jsonEncode({
+              'token': 'token-value',
+              'viewer_id': 'viewer',
+              'device_id': 'device',
+              'confidence': 0.7,
+            }),
+          );
+        } else if (path.endsWith('/embed/playback')) {
+          request.response.write(
+            jsonEncode({
+              'sources': [
+                {'url': '$base/master.m3u8', 'label': '1080p'},
+              ],
+            }),
+          );
+        } else if (path == '/master.m3u8') {
+          request.response.write('''
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION=1920x1080
+video.m3u8
+''');
+        }
+        await request.response.close();
+      });
+      final ExtractorNetwork network = ExtractorNetwork(
+        Dio(),
+        CookieJar(),
+        networkSettings: const NetworkSettings(
+          userAgentPreset: UserAgentPreset.chrome,
+        ),
+      );
+      final ExtractorResult fallback = await FilemoonExtractor(network)
+          .extract('$base/e/abc123', const ExtractorOptions());
+      expect(fallback.sources.single.url, '$base/video.m3u8');
+      expect(
+        headerValue(fallback.sources.single.headers, 'user-agent'),
+        extractorAgent,
+      );
+      expect(
+        observedAgents.every((String? agent) => agent == extractorAgent),
+        isTrue,
+      );
+      expect(clientAgents, [extractorAgent]);
+
+      observedAgents.clear();
+      clientAgents.clear();
+      final ExtractorResult overridden = await FilemoonExtractor(network)
+          .extract(
+            '$base/e/abc123',
+            const ExtractorOptions({
+              'headers': {'User-Agent': 'ExtensionAgent/1.0'},
+            }),
+          );
+      expect(overridden.sources.single.url, '$base/video.m3u8');
+      expect(
+        headerValue(overridden.sources.single.headers, 'user-agent'),
+        'ExtensionAgent/1.0',
+      );
+      expect(
+        observedAgents.every((String? agent) => agent == 'ExtensionAgent/1.0'),
+        isTrue,
+      );
+      expect(clientAgents, ['ExtensionAgent/1.0']);
+    });
+
+    test('parses user agent profiles for fingerprinting', () {
+      final UserAgentProfile chrome = UserAgentProfile.parse(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      );
+      expect(chrome.supportsUserAgentData, isTrue);
+      expect(chrome.platform, 'Win32');
+      expect(chrome.vendor, 'Google Inc.');
+      expect(chrome.version, '131.0.0.0');
+      expect(chrome.brands.first['brand'], 'Google Chrome');
+
+      final UserAgentProfile firefox = UserAgentProfile.parse(
+        'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 '
+        'Firefox/133.0',
+      );
+      expect(firefox.supportsUserAgentData, isFalse);
+      expect(firefox.platform, 'Linux x86_64');
+      expect(firefox.version, '133.0');
+
+      final UserAgentProfile safari = UserAgentProfile.parse(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15 '
+        '(KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+      );
+      expect(safari.supportsUserAgentData, isFalse);
+      expect(safari.platform, 'MacIntel');
+      expect(safari.vendor, 'Apple Computer, Inc.');
+    });
 
     test('unknown provider returns empty result', () async {
       final ExtractorNetwork network = ExtractorNetwork(Dio(), CookieJar());

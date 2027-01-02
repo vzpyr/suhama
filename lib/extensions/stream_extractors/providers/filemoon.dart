@@ -9,6 +9,9 @@ import '../extractor_support.dart';
 
 part 'filemoon_support.dart';
 
+const String _filemoonUserAgent =
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
 class FilemoonExtractor implements StreamExtractor {
   const FilemoonExtractor(this.network);
 
@@ -18,15 +21,17 @@ class FilemoonExtractor implements StreamExtractor {
   Future<ExtractorResult> extract(String url, ExtractorOptions options) async {
     try {
       final Uri httpUrl = Uri.parse(url);
-      final String host = httpUrl.host;
       final String mediaId = _extractMediaId(httpUrl);
       if (mediaId.isEmpty) {
         return ExtractorResult.empty;
       }
-      String userAgent = headerValue(options.headers, 'user-agent').trim();
-      if (userAgent.isEmpty) {
-        userAgent = network.networkSettings.resolvedUserAgent;
-      }
+      final String extensionUserAgent = headerValue(
+        options.headers,
+        'user-agent',
+      ).trim();
+      final String userAgent = extensionUserAgent.isNotEmpty
+          ? extensionUserAgent
+          : _filemoonUserAgent;
       final Map<String, String> baseHeaders = _mergeHeaders(options.headers, {
         'User-Agent': userAgent,
         'Accept': '*/*',
@@ -35,13 +40,12 @@ class FilemoonExtractor implements StreamExtractor {
         'Pragma': 'no-cache',
       });
       final String embedUrl =
-          await _getEmbedUrl(host, mediaId, baseHeaders) ?? url;
+          await _getEmbedUrl(httpUrl, mediaId, baseHeaders) ?? url;
       final Uri embedUri = Uri.parse(embedUrl);
-      final String embedHost = embedUri.host;
       final String pageReferer = options.referer.isNotEmpty
           ? options.referer
           : embedUrl;
-      final String origin = 'https://$embedHost';
+      final String origin = embedUri.origin;
       final Map<String, String> apiHeaders = _mergeHeaders(baseHeaders, {
         'Referer': pageReferer,
         'Origin': origin,
@@ -124,13 +128,13 @@ class FilemoonExtractor implements StreamExtractor {
   }
 
   Future<String?> _getEmbedUrl(
-    String host,
+    Uri source,
     String mediaId,
     Map<String, String> headers,
   ) async {
     try {
       final ExtractorResponse response = await network.get(
-        'https://$host/api/videos/$mediaId/embed/details',
+        '${source.origin}/api/videos/$mediaId/embed/details',
         headers: headers,
       );
       final String body = response.body;
@@ -162,12 +166,13 @@ class FilemoonExtractor implements StreamExtractor {
     String userAgent,
     String pageUrl,
   ) async {
-    final Map<Object?, Object?>? challenge = await _postJson(
+    final _JsonResult challengeResult = await _postJson(
       '$origin/api/videos/access/challenge',
       apiHeaders,
-      <String, Object?>{},
+      const <String, Object?>{},
     );
-    if (challenge == null) {
+    final Map<Object?, Object?>? challenge = challengeResult.json;
+    if (!challengeResult.ok || challenge == null) {
       return null;
     }
     final Object? challengeIdValue = challenge['challenge_id'];
@@ -192,23 +197,38 @@ class FilemoonExtractor implements StreamExtractor {
       'x': _base64Url(_bigIntToFixed(publicPoint.$1, 32)),
       'y': _base64Url(_bigIntToFixed(publicPoint.$2, 32)),
     };
-    final Map<String, Object?> client = _clientFingerprint(userAgent);
-    final Map<Object?, Object?>? attest = await _postJson(
+    final String storedCookies = network.cookieHeader(origin);
+    final String existingViewer = _cookieValue(storedCookies, 'byse_viewer_id');
+    final String existingDevice = _cookieValue(storedCookies, 'byse_device_id');
+    final Map<String, Object?> client = _clientFingerprint(userAgent, nonce);
+    final String storageKey =
+        existingViewer.isNotEmpty || existingDevice.isNotEmpty
+        ? '$existingViewer:$existingDevice'
+        : '';
+    final Map<String, Object?> storage = <String, Object?>{
+      if (existingViewer.isNotEmpty) 'cookie': existingViewer,
+      if (existingViewer.isNotEmpty) 'local_storage': existingViewer,
+      if (storageKey.isNotEmpty) 'indexed_db': storageKey,
+      if (storageKey.isNotEmpty) 'cache_storage': storageKey,
+    };
+    final _JsonResult attestResult = await _postJson(
       '$origin/api/videos/access/attest',
       apiHeaders,
       {
-        'viewer_id': '',
-        'device_id': '',
+        'purpose': 'watch',
+        'viewer_id': existingViewer,
+        'device_id': existingDevice,
         'challenge_id': challengeId,
         'nonce': nonce,
         'signature': signature,
         'public_key': jwk,
         'client': client,
-        'storage': <String, String>{},
-        'attributes': {'entropy': 'low'},
+        'storage': storage,
+        'attributes': {'entropy': _clientEntropy(client)},
       },
     );
-    if (attest == null) {
+    final Map<Object?, Object?>? attest = attestResult.json;
+    if (!attestResult.ok || attest == null) {
       return null;
     }
     final Object? tokenValue = attest['token'];
@@ -240,12 +260,24 @@ class FilemoonExtractor implements StreamExtractor {
       'X-Embed-Parent': pageUrl,
       'Cookie': 'byse_viewer_id=$viewerValue; byse_device_id=$deviceValue',
     });
-    final Map<Object?, Object?>? captcha = await _postJson(
+    _JsonResult playbackResult = await _postJson(
+      '$origin/api/videos/$mediaId/embed/playback',
+      captchaHeaders,
+      fingerprintPayload,
+    );
+    if (!playbackResult.captchaRequired) {
+      return playbackResult.ok ? playbackResult.json : null;
+    }
+    final _JsonResult captchaResult = await _postJson(
       '$origin/api/videos/$mediaId/embed/captcha',
       captchaHeaders,
       fingerprintPayload,
     );
-    if (captcha == null) {
+    if (!captchaResult.ok) {
+      return null;
+    }
+    final Map<Object?, Object?>? captcha = captchaResult.json;
+    if (captcha == null || captcha['picture'] == true) {
       return null;
     }
     final Object? powNonceValue = captcha['pow_nonce'];
@@ -260,7 +292,7 @@ class FilemoonExtractor implements StreamExtractor {
       powNonceValue,
       powDifficultyValue.toInt(),
     );
-    final Map<Object?, Object?>? verify = await _postJson(
+    final _JsonResult verifyResult = await _postJson(
       '$origin/api/videos/$mediaId/embed/captcha/verify',
       captchaHeaders,
       {
@@ -269,7 +301,10 @@ class FilemoonExtractor implements StreamExtractor {
         'fingerprint': fingerprintData,
       },
     );
-    if (verify == null || verify['status']?.toString() != 'ok') {
+    final Map<Object?, Object?>? verify = verifyResult.json;
+    if (!verifyResult.ok ||
+        verify == null ||
+        verify['status']?.toString() != 'ok') {
       return null;
     }
     final Object? captchaTokenValue = verify['token'];
@@ -279,14 +314,15 @@ class FilemoonExtractor implements StreamExtractor {
     final Map<String, String> playbackHeaders = _mergeHeaders(captchaHeaders, {
       'X-Captcha-Token': captchaTokenValue,
     });
-    return _postJson(
+    playbackResult = await _postJson(
       '$origin/api/videos/$mediaId/embed/playback',
       playbackHeaders,
       fingerprintPayload,
     );
+    return playbackResult.ok ? playbackResult.json : null;
   }
 
-  Future<Map<Object?, Object?>?> _postJson(
+  Future<_JsonResult> _postJson(
     String url,
     Map<String, String> headers,
     Object payload,
@@ -296,11 +332,11 @@ class FilemoonExtractor implements StreamExtractor {
       headers: _mergeHeaders(headers, {'Content-Type': 'application/json'}),
       body: jsonEncode(payload),
     );
-    if (response.status < 200 || response.status >= 300) {
-      return null;
-    }
     final Object? parsed = tryJsonDecode(response.body);
-    return parsed is Map ? parsed : null;
+    return _JsonResult(
+      response.status,
+      parsed is Map ? parsed.cast<Object?, Object?>() : null,
+    );
   }
 
   List<Map<Object?, Object?>>? _extractSources(Map<Object?, Object?> data) {
@@ -341,24 +377,26 @@ class FilemoonExtractor implements StreamExtractor {
       final List<String> keyParts = [
         for (final Object? part in keyPartsRaw) part.toString(),
       ];
-      final List<int> keyBytes = [];
+      final List<String> selectedParts = <String>[];
       final Object? versionValue = input['version'];
-      if (versionValue == null) {
-        for (final String part in keyParts) {
-          keyBytes.addAll(_decodeBase64Url(part));
+      final int? version = int.tryParse(versionValue?.toString().trim() ?? '');
+      if (version != null && version >= 1 && version <= 20) {
+        final int firstIndex = version - 1;
+        final int secondIndex = 30 - version;
+        if (firstIndex >= 0 &&
+            firstIndex < keyParts.length &&
+            secondIndex >= 0 &&
+            secondIndex < keyParts.length) {
+          selectedParts.add(keyParts[firstIndex]);
+          selectedParts.add(keyParts[secondIndex]);
         }
-      } else {
-        final int version = int.tryParse(versionValue.toString()) ?? 1;
-        if (keyParts.length >= version) {
-          final String first = keyParts[version - 1];
-          final String second = keyParts[keyParts.length - version];
-          keyBytes.addAll(_decodeBase64Url(first));
-          keyBytes.addAll(_decodeBase64Url(second));
-        } else {
-          for (final String part in keyParts) {
-            keyBytes.addAll(_decodeBase64Url(part));
-          }
-        }
+      }
+      if (selectedParts.isEmpty) {
+        selectedParts.addAll(keyParts);
+      }
+      final List<int> keyBytes = [];
+      for (final String part in selectedParts) {
+        keyBytes.addAll(_decodeBase64Url(part));
       }
       final String ivValue = input['iv']?.toString() ?? '';
       final String payloadValue = input['payload']?.toString() ?? '';
