@@ -586,7 +586,6 @@ void main() {
       );
       final ExtensionRecord record = const ExtensionRecord(metadata: metadata);
       await storage.save(record, 'export default {};');
-      expect(storage.encodeId(metadata.id), isNot(contains('/')));
       expect(await storage.readSource(metadata.id), 'export default {};');
       final List<ExtensionRecord> loaded = await storage.loadInstalled();
       expect(loaded.length, 1);
@@ -594,11 +593,12 @@ void main() {
       expect(loaded.single.metadata.lists.single.id, 'new');
       expect((await storage.findById(metadata.id))?.metadata.versionCode, 2);
 
-      await storage.cookiesFile(metadata.id).writeAsString('[]');
+      final File cookie = storage.cookiesFile(metadata.id);
+      await cookie.parent.create(recursive: true);
+      await cookie.writeAsString('[]');
       await storage.delete(metadata.id);
       expect(await storage.loadInstalled(), isEmpty);
       expect(await storage.readSource(metadata.id), isNull);
-      expect(await storage.metadataFile(metadata.id).exists(), isFalse);
       expect(await storage.cookiesFile(metadata.id).exists(), isFalse);
     });
 
@@ -625,10 +625,25 @@ void main() {
         ),
         'source',
       );
-      await File('${temp.path}${Platform.pathSeparator}corrupt.json')
-          .writeAsString('{"not": "valid"}');
-      await File('${temp.path}${Platform.pathSeparator}cookies.cookies.json')
-          .writeAsString('[]');
+      final File index = storage.indexFile;
+      final Map<String, Object?> decoded =
+          jsonDecode(await index.readAsString()) as Map<String, Object?>;
+      final List<Object?> entries = decoded['entries']! as List<Object?>;
+      entries.add({'not': 'valid'});
+      entries.add({
+        'metadata': const ExtensionMetadata(
+          apiVersion: 1,
+          id: 'missing',
+          title: 'Missing',
+          version: '1',
+          versionCode: 1,
+          domain: MediaDomain.anime,
+        ).toJson(),
+        'blobSha256':
+            '0000000000000000000000000000000000000000000000000000000000000000',
+        'updatedAt': DateTime.utc(2027, 1, 1).toIso8601String(),
+      });
+      await index.writeAsString(jsonEncode(decoded));
       final List<ExtensionRecord> loaded = await storage.loadInstalled();
       expect(loaded.map((ExtensionRecord r) => r.metadata.id), ['valid']);
     });

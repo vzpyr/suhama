@@ -1,5 +1,6 @@
 import '../../core/enums.dart';
 import '../../core/models.dart';
+import '../../library/library_models.dart';
 
 class HistoryEntry {
   const HistoryEntry({
@@ -42,7 +43,8 @@ class HistoryEntry {
   final String? mediaTypeTag;
   final DateTime openedAt;
 
-  String get key => '${domain.name}_${provider}_$catalogId';
+  String get key =>
+      libraryEntryKey(domain: domain, provider: provider, catalogId: catalogId);
 
   MediaSummary toMediaSummary() {
     return MediaSummary(

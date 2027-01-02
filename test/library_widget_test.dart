@@ -10,6 +10,7 @@ import 'package:suhama/core/models.dart';
 import 'package:suhama/library/library_models.dart';
 import 'package:suhama/library/library_providers.dart';
 import 'package:suhama/library/library_storage.dart';
+import 'package:suhama/storage/tombstone.dart';
 import 'package:suhama/screens/detail/detail_details_tab.dart';
 import 'package:suhama/screens/detail/detail_media_tab.dart';
 import 'package:suhama/screens/detail/detail_screen.dart';
@@ -59,6 +60,25 @@ class _MemoryLibraryStorage extends LibraryStorage {
   _MemoryLibraryStorage() : super(Directory('unused'));
 
   final List<LibraryEntry> entries = [];
+  List<Tombstone> tombstones = [];
+
+  @override
+  Future<CollectionDocument<LibraryEntry>> loadDocument() async =>
+      CollectionDocument<LibraryEntry>(
+        entries: List<LibraryEntry>.of(entries),
+        tombstones: List<Tombstone>.of(tombstones),
+      );
+
+  @override
+  Future<void> writeDocument(
+    CollectionDocument<LibraryEntry> document, {
+    DateTime? now,
+  }) async {
+    entries
+      ..clear()
+      ..addAll(document.entries);
+    tombstones = List<Tombstone>.of(document.tombstones);
+  }
 
   @override
   Future<List<LibraryEntry>> load() async => List<LibraryEntry>.of(entries);

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../storage/data_paths.dart';
+import '../storage/tombstone.dart';
 import 'playback_progress_models.dart';
 
 class PlaybackProgressStorage {
@@ -9,64 +11,108 @@ class PlaybackProgressStorage {
   final Directory directory;
 
   File get file =>
-      File('${directory.path}${Platform.pathSeparator}progress.json');
+      SuhamaPaths.dataFile(directory, SuhamaPaths.progressRelativePath);
 
-  Future<Map<String, PlaybackProgress>> load() async {
+  Future<CollectionDocument<PlaybackProgress>> loadDocument() async {
     try {
       if (!await file.exists()) {
-        return const {};
+        return const CollectionDocument<PlaybackProgress>(entries: []);
       }
       final Object? decoded = jsonDecode(await file.readAsString());
-      if (decoded is! Map) {
-        return const {};
-      }
-      final Object? rawEntries = decoded['entries'];
-      if (rawEntries is! List) {
-        return const {};
-      }
+      final CollectionDocument<PlaybackProgress> doc = CollectionDocument.parse(
+        decoded,
+        decode: PlaybackProgress.fromJson,
+        skipInvalid: true,
+      );
       final Map<String, PlaybackProgress> byMediaKey = {};
-      for (final Object? item in rawEntries) {
-        if (item is! Map) {
-          continue;
-        }
-        try {
-          final PlaybackProgress entry = PlaybackProgress.fromJson(
-            item.map((Object? key, Object? value) => MapEntry('$key', value)),
-          );
-          byMediaKey[entry.mediaKey] = entry;
-        } catch (_) {}
+      for (final PlaybackProgress entry in doc.entries) {
+        byMediaKey[entry.mediaKey] = entry;
       }
-      return byMediaKey;
+      return CollectionDocument<PlaybackProgress>(
+        entries: List<PlaybackProgress>.unmodifiable(byMediaKey.values),
+        tombstones: doc.tombstones,
+      );
     } catch (_) {
-      return const {};
+      return const CollectionDocument<PlaybackProgress>(entries: []);
     }
   }
 
-  Future<void> write(Map<String, PlaybackProgress> entries) async {
-    await directory.create(recursive: true);
+  Future<Map<String, PlaybackProgress>> load() async {
+    final CollectionDocument<PlaybackProgress> doc = await loadDocument();
+    return {
+      for (final PlaybackProgress entry in doc.entries) entry.mediaKey: entry,
+    };
+  }
+
+  Future<void> writeDocument(
+    CollectionDocument<PlaybackProgress> document, {
+    DateTime? now,
+  }) async {
+    await file.parent.create(recursive: true);
+    final CollectionDocument<PlaybackProgress> normalized =
+        CollectionDocument<PlaybackProgress>(
+          entries: document.entries,
+          tombstones: pruneTombstones(document.tombstones, now: now),
+        );
     await file.writeAsString(
-      jsonEncode({
-        'entries': [
-          for (final PlaybackProgress entry in entries.values) entry.toJson(),
-        ],
-      }),
+      jsonEncode(normalized.toJson((PlaybackProgress entry) => entry.toJson())),
       flush: true,
     );
   }
 
+  Future<void> write(Map<String, PlaybackProgress> entries) async {
+    final CollectionDocument<PlaybackProgress> existing = await loadDocument();
+    await writeDocument(
+      CollectionDocument<PlaybackProgress>(
+        entries: entries.values.toList(growable: false),
+        tombstones: existing.tombstones,
+      ),
+    );
+  }
+
   Future<Map<String, PlaybackProgress>> save(PlaybackProgress entry) async {
-    final Map<String, PlaybackProgress> byMediaKey = Map.of(await load());
-    byMediaKey[entry.mediaKey] = entry;
-    await write(byMediaKey);
+    final CollectionDocument<PlaybackProgress> doc = await loadDocument();
+    final Map<String, PlaybackProgress> byMediaKey = {
+      for (final PlaybackProgress existing in doc.entries)
+        existing.mediaKey: existing,
+      entry.mediaKey: entry,
+    };
+    final List<Tombstone> tombstones = doc.tombstones
+        .where((Tombstone t) => t.key != entry.mediaKey)
+        .toList(growable: false);
+    await writeDocument(
+      CollectionDocument<PlaybackProgress>(
+        entries: byMediaKey.values.toList(growable: false),
+        tombstones: tombstones,
+      ),
+    );
     return byMediaKey;
   }
 
-  Future<Map<String, PlaybackProgress>> clearForMedia(String mediaKey) async {
-    final Map<String, PlaybackProgress> byMediaKey = Map.of(await load());
+  Future<Map<String, PlaybackProgress>> clearForMedia(
+    String mediaKey, {
+    DateTime? now,
+  }) async {
+    final CollectionDocument<PlaybackProgress> doc = await loadDocument();
+    final Map<String, PlaybackProgress> byMediaKey = {
+      for (final PlaybackProgress existing in doc.entries)
+        existing.mediaKey: existing,
+    };
     if (byMediaKey.remove(mediaKey) == null) {
       return byMediaKey;
     }
-    await write(byMediaKey);
+    final DateTime timestamp = (now ?? DateTime.now()).toUtc();
+    final List<Tombstone> tombstones = [
+      ...doc.tombstones.where((Tombstone t) => t.key != mediaKey),
+      Tombstone(key: mediaKey, deletedAt: timestamp),
+    ];
+    await writeDocument(
+      CollectionDocument<PlaybackProgress>(
+        entries: byMediaKey.values.toList(growable: false),
+        tombstones: tombstones,
+      ),
+      now: timestamp,
+    );
     return byMediaKey;
   }
 }

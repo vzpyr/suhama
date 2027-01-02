@@ -33,6 +33,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan sync key QR codes</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock Suhama with Face ID</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

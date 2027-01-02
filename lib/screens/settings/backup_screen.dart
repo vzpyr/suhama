@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -8,18 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../backup/backup_providers.dart';
 import '../../backup/backup_service.dart';
 import '../../core/network.dart';
-import '../../core/network_settings.dart';
-import '../../discord/discord_providers.dart';
-import '../../extensions/extension_providers.dart';
-import '../../extensions/extension_repo_providers.dart';
-import '../../history/history_providers.dart';
-import '../../library/library_providers.dart';
-import '../../players/image/image_reader_settings.dart';
-import '../../players/text/text_reader_settings.dart';
-import '../../players/video/player_settings.dart';
-import '../../theme/app_theme.dart';
+import '../../storage/data_reload.dart';
+import '../../storage/data_scopes.dart';
+import '../../sync/sync_providers.dart';
 import '../../theme/suhama_tokens.dart';
-import '../../tracker/yamtrack_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
 import 'settings_widgets.dart';
 
@@ -33,18 +25,18 @@ class BackupScreen extends ConsumerStatefulWidget {
 }
 
 class _BackupScreenState extends ConsumerState<BackupScreen> {
-  final Set<BackupCategory> _selected = {...BackupCategory.values};
+  final Set<DataScope> _selected = {...DataScope.values};
   bool _exporting = false;
   bool _importing = false;
 
   bool get _busy => _exporting || _importing;
 
-  void _toggle(BackupCategory category) {
+  void _toggle(DataScope scope) {
     setState(() {
-      if (_selected.contains(category)) {
-        _selected.remove(category);
+      if (_selected.contains(scope)) {
+        _selected.remove(scope);
       } else {
-        _selected.add(category);
+        _selected.add(scope);
       }
     });
   }
@@ -59,7 +51,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   String _fileName(DateTime now) {
     String two(int value) => value.toString().padLeft(2, '0');
     return 'suhama-backup-${now.year}${two(now.month)}${two(now.day)}-'
-        '${two(now.hour)}${two(now.minute)}${two(now.second)}.json';
+        '${two(now.hour)}${two(now.minute)}${two(now.second)}.zip';
   }
 
   Future<void> _export() async {
@@ -74,15 +66,15 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         backupServiceProvider.future,
       );
       final DateTime now = DateTime.now();
-      final String encoded = await service.encode({..._selected}, now: now);
+      final Uint8List encoded = await service.encode({..._selected}, now: now);
       final Uri? uri = await FilePicker.saveFile(
         fileName: _fileName(now),
-        bytes: Uint8List.fromList(utf8.encode(encoded)),
-        mimeType: 'application/json',
+        bytes: encoded,
+        mimeType: 'application/zip',
         dialogTitle: 'Export backup',
-        darwinOptions: const DarwinOptions(saveExtensions: ['json']),
-        linuxOptions: const LinuxOptions(saveExtensions: ['json']),
-        windowsOptions: const WindowsOptions(saveExtensions: ['json']),
+        darwinOptions: const DarwinOptions(saveExtensions: ['zip']),
+        linuxOptions: const LinuxOptions(saveExtensions: ['zip']),
+        windowsOptions: const WindowsOptions(saveExtensions: ['zip']),
       );
       if (!mounted || uri == null) {
         return;
@@ -110,7 +102,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       file = await FilePicker.pickFile(
         dialogTitle: 'Select backup file',
         type: FileType.custom,
-        allowedExtensions: const ['json'],
+        allowedExtensions: const ['zip'],
       );
     } catch (error) {
       if (mounted) {
@@ -121,19 +113,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (file == null || !mounted) {
       return;
     }
-    final BackupPayload payload;
+    final BackupArchive archive;
     try {
       final BackupService service = await ref.read(
         backupServiceProvider.future,
       );
       final Uint8List bytes = await file.readAsBytes();
-      final String raw;
-      try {
-        raw = utf8.decode(bytes);
-      } on FormatException {
-        throw const FormatException('File is not valid UTF-8');
-      }
-      payload = service.decode(raw);
+      archive = service.decode(bytes);
     } catch (error) {
       if (mounted) {
         _showSnackBar('Could not import backup: ${_fileReason(error)}');
@@ -146,7 +132,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final _ImportChoice? choice = await showDialog<_ImportChoice>(
       context: context,
       builder: (BuildContext dialogContext) =>
-          _ImportBackupDialog(payload: payload),
+          _ImportBackupDialog(archive: archive),
     );
     if (choice == null || !mounted) {
       return;
@@ -158,24 +144,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final BackupService service = await ref.read(
         backupServiceProvider.future,
       );
-      await service.import(
-        payload,
-        categories: choice.categories,
-        mode: choice.mode,
+      await service.import(archive, scopes: choice.scopes, mode: choice.mode);
+      await reloadForScopes(ref, choice.scopes);
+      unawaited(
+        ref
+            .read(syncControllerProvider.notifier)
+            .triggerImmediate(scopes: choice.scopes),
       );
-      if (choice.categories.contains(BackupCategory.library)) {
-        ref.invalidate(libraryProvider);
-      }
-      if (choice.categories.contains(BackupCategory.history)) {
-        ref.invalidate(historyProvider);
-      }
-      if (choice.categories.contains(BackupCategory.extensions)) {
-        ref.invalidate(installedExtensionsProvider);
-        ref.invalidate(extensionReposProvider);
-      }
-      if (choice.categories.contains(BackupCategory.settings)) {
-        await _reloadSettings();
-      }
       if (!mounted) {
         return;
       }
@@ -191,27 +166,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         });
       }
     }
-  }
-
-  Future<void> _reloadSettings() async {
-    await Future.wait<void>([
-      ref.read(themeSettingsProvider.notifier).reload(),
-      ref.read(networkSettingsProvider.notifier).reload(),
-      ref.read(textReaderSettingsProvider.notifier).reload(),
-      ref.read(playerSettingsProvider.notifier).reload(),
-      ref.read(imageReaderSettingsProvider.notifier).reload(),
-      ref.read(discordSettingsProvider.notifier).reload(),
-      ref.read(primaryTrackerProvider.notifier).reload(),
-    ]);
-  }
-
-  IconData _iconFor(BackupCategory category) {
-    return switch (category) {
-      BackupCategory.library => Icons.collections_bookmark_outlined,
-      BackupCategory.history => Icons.history_rounded,
-      BackupCategory.settings => Icons.settings_outlined,
-      BackupCategory.extensions => Icons.extension_outlined,
-    };
   }
 
   Widget _busyIcon() {
@@ -233,47 +187,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           SuhamaSpacing.xxxl,
         ),
         children: [
-          const SettingsSectionHeader(title: 'Export data'),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SuhamaSpacing.sm,
-              0,
-              SuhamaSpacing.sm,
-              SuhamaSpacing.md,
-            ),
-            child: Text(
-              'Choose what to include in the backup file.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          SettingsGroup(
-            children: [
-              for (
-                int index = 0;
-                index < BackupCategory.values.length;
-                index++
-              ) ...[
-                if (index > 0) const Divider(indent: 70, endIndent: 16),
-                SettingsRow(
-                  icon: _iconFor(BackupCategory.values[index]),
-                  title: BackupCategory.values[index].title,
-                  subtitle: BackupCategory.values[index].description,
-                  trailing: Checkbox(
-                    value: _selected.contains(BackupCategory.values[index]),
-                    onChanged: _busy
-                        ? null
-                        : (_) => _toggle(BackupCategory.values[index]),
-                  ),
-                  onTap: _busy
-                      ? null
-                      : () => _toggle(BackupCategory.values[index]),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: SuhamaSpacing.xl),
           Row(
             children: [
               Expanded(
@@ -297,16 +210,45 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               ),
             ],
           ),
-          const SizedBox(height: SuhamaSpacing.lg),
+          const SizedBox(height: SuhamaSpacing.md),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: SuhamaSpacing.sm),
             child: Text(
-              'Backups use a single JSON file. Importing lets you choose categories and whether to merge or replace existing data.',
+              'Backups export a zip archive matching the app data folder and sync layout. Importing lets you choose items and whether to merge or replace existing data.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
             ),
           ),
+          for (final DataScopeGroup group in DataScopeGroup.values) ...[
+            const SizedBox(height: SuhamaSpacing.xxl),
+            SettingsSectionHeader(title: group.title),
+            SettingsGroup(
+              children: [
+                for (
+                  int index = 0;
+                  index < scopesInGroup(group).length;
+                  index++
+                ) ...[
+                  if (index > 0) const Divider(indent: 70, endIndent: 16),
+                  SettingsRow(
+                    icon: iconForDataScope(scopesInGroup(group)[index]),
+                    title: scopesInGroup(group)[index].title,
+                    subtitle: scopesInGroup(group)[index].description,
+                    trailing: Checkbox(
+                      value: _selected.contains(scopesInGroup(group)[index]),
+                      onChanged: _busy
+                          ? null
+                          : (_) => _toggle(scopesInGroup(group)[index]),
+                    ),
+                    onTap: _busy
+                        ? null
+                        : () => _toggle(scopesInGroup(group)[index]),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -314,85 +256,70 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 }
 
 class _ImportChoice {
-  const _ImportChoice({required this.categories, required this.mode});
+  const _ImportChoice({required this.scopes, required this.mode});
 
-  final Set<BackupCategory> categories;
+  final Set<DataScope> scopes;
   final BackupImportMode mode;
 }
 
 class _ImportBackupDialog extends StatefulWidget {
-  const _ImportBackupDialog({required this.payload});
+  const _ImportBackupDialog({required this.archive});
 
-  final BackupPayload payload;
+  final BackupArchive archive;
 
   @override
   State<_ImportBackupDialog> createState() => _ImportBackupDialogState();
 }
 
 class _ImportBackupDialogState extends State<_ImportBackupDialog> {
-  late final List<BackupCategory> _categories;
-  late final Set<BackupCategory> _selected;
+  late final List<DataScope> _scopes;
+  late final Set<DataScope> _selected;
   BackupImportMode _mode = BackupImportMode.merge;
 
   @override
   void initState() {
     super.initState();
-    _categories = [
-      for (final BackupCategory category in BackupCategory.values)
-        if (widget.payload.presentCategories.contains(category)) category,
+    _scopes = [
+      for (final DataScope scope in DataScope.values)
+        if (widget.archive.presentScopes.contains(scope)) scope,
     ];
-    _selected = {..._categories};
+    _selected = {..._scopes};
   }
 
-  void _toggle(BackupCategory category) {
+  void _toggle(DataScope scope) {
     setState(() {
-      if (_selected.contains(category)) {
-        _selected.remove(category);
+      if (_selected.contains(scope)) {
+        _selected.remove(scope);
       } else {
-        _selected.add(category);
+        _selected.add(scope);
       }
     });
   }
 
-  IconData _iconFor(BackupCategory category) {
-    return switch (category) {
-      BackupCategory.library => Icons.collections_bookmark_outlined,
-      BackupCategory.history => Icons.history_rounded,
-      BackupCategory.settings => Icons.settings_outlined,
-      BackupCategory.extensions => Icons.extension_outlined,
-    };
-  }
-
-  String _countFor(BackupCategory category) {
-    final BackupPayload payload = widget.payload;
-    String plural(int count, String singular, String pluralForm) =>
-        '$count ${count == 1 ? singular : pluralForm}';
-    return switch (category) {
-      BackupCategory.library => plural(
-        payload.library?.length ?? 0,
-        'entry',
-        'entries',
-      ),
-      BackupCategory.history => plural(
-        payload.history?.length ?? 0,
-        'entry',
-        'entries',
-      ),
-      BackupCategory.settings => plural(
-        payload.settings?.length ?? 0,
-        'preference',
-        'preferences',
-      ),
-      BackupCategory.extensions =>
-        '${plural(payload.extensions?.installed.length ?? 0, 'extension', 'extensions')}, '
-            '${plural(payload.extensions?.repositories.length ?? 0, 'repository', 'repositories')}',
-    };
+  String _sizeLabel(DataScope scope) {
+    int totalBytes =
+        widget.archive.manifest.slices[scope.relativePath]?.bytes ?? 0;
+    if (scope == DataScope.extensions) {
+      for (final MapEntry<String, dynamic> entry
+          in widget.archive.manifest.slices.entries) {
+        if (entry.key.startsWith('blobs/extensions/')) {
+          totalBytes += entry.value.bytes as int;
+        }
+      }
+    }
+    if (totalBytes < 1024) {
+      return '$totalBytes B';
+    }
+    final double kb = totalBytes / 1024;
+    if (kb < 1024) {
+      return '${kb.toStringAsFixed(1)} KB';
+    }
+    return '${(kb / 1024).toStringAsFixed(1)} MB';
   }
 
   String get _modeDescription => switch (_mode) {
-    BackupImportMode.merge => 'Keeps existing data, prefers newer entries on conflicts, and applies imported settings.',
-    BackupImportMode.replace =>
-      'Replaces existing data in the selected categories.',
+    BackupImportMode.merge => 'Keeps existing data and prefers newer entries and setting changes on conflicts.',
+    BackupImportMode.replace => 'Replaces existing data in the selected items.',
   };
 
   @override
@@ -416,13 +343,13 @@ class _ImportBackupDialogState extends State<_ImportBackupDialog> {
                 ),
               ),
               const SizedBox(height: SuhamaSpacing.md),
-              for (final BackupCategory category in _categories)
+              for (final DataScope scope in _scopes)
                 _ImportOptionRow(
-                  icon: _iconFor(category),
-                  title: category.title,
-                  subtitle: _countFor(category),
-                  selected: _selected.contains(category),
-                  onTap: () => _toggle(category),
+                  icon: iconForDataScope(scope),
+                  title: scope.title,
+                  subtitle: _sizeLabel(scope),
+                  selected: _selected.contains(scope),
+                  onTap: () => _toggle(scope),
                 ),
               const SizedBox(height: SuhamaSpacing.lg),
               Text('Import mode', style: theme.textTheme.labelLarge),
@@ -469,8 +396,9 @@ class _ImportBackupDialogState extends State<_ImportBackupDialog> {
         ),
         FilledButton(
           onPressed: canImport
-              ? () => Navigator.of(context)
-                    .pop(_ImportChoice(categories: {..._selected}, mode: _mode))
+              ? () =>
+                    Navigator.of(context)
+                        .pop(_ImportChoice(scopes: {..._selected}, mode: _mode))
               : null,
           child: const Text('Import'),
         ),

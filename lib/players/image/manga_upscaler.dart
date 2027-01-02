@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/network.dart';
+import '../../storage/data_paths.dart';
 import 'image_page_model.dart';
 
 const MethodChannel _upscalerChannel = MethodChannel(
@@ -132,7 +133,7 @@ class MangaUpscalerService {
 
   Future<Directory> _modelsDir() async {
     final Directory root = await _supportDirProvider();
-    return Directory('${root.path}/models');
+    return SuhamaPaths.modelsCacheDir(root);
   }
 
   Future<Directory> _cacheDir() async {

@@ -528,6 +528,7 @@ class ExtensionRepoRecord {
     required this.entries,
     this.lastFetchedAt,
     this.lastError,
+    this.updatedAt,
   });
 
   final String url;
@@ -538,6 +539,13 @@ class ExtensionRepoRecord {
   final List<ExtensionRepoEntry> entries;
   final DateTime? lastFetchedAt;
   final String? lastError;
+  final DateTime? updatedAt;
+
+  DateTime get effectiveUpdatedAt =>
+      (updatedAt ??
+              lastFetchedAt ??
+              DateTime.fromMillisecondsSinceEpoch(0, isUtc: true))
+          .toUtc();
 
   bool get isMangayomi => kind == ExtensionRepoKind.mangayomi;
 
@@ -550,6 +558,7 @@ class ExtensionRepoRecord {
     List<ExtensionRepoEntry>? entries,
     DateTime? lastFetchedAt,
     String? lastError,
+    DateTime? updatedAt,
     bool clearError = false,
   }) {
     return ExtensionRepoRecord(
@@ -561,6 +570,7 @@ class ExtensionRepoRecord {
       entries: entries ?? this.entries,
       lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
       lastError: clearError ? null : (lastError ?? this.lastError),
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -574,6 +584,7 @@ class ExtensionRepoRecord {
     if (lastFetchedAt != null)
       'lastFetchedAt': lastFetchedAt!.toUtc().toIso8601String(),
     if (lastError != null) 'lastError': lastError,
+    'updatedAt': effectiveUpdatedAt.toIso8601String(),
   };
 
   static ExtensionRepoRecord fromJson(Map<String, Object?> json) {
@@ -609,7 +620,12 @@ class ExtensionRepoRecord {
     }
     DateTime? lastFetchedAt;
     if (lastFetchedAtRaw is String) {
-      lastFetchedAt = DateTime.tryParse(lastFetchedAtRaw);
+      lastFetchedAt = DateTime.tryParse(lastFetchedAtRaw)?.toUtc();
+    }
+    DateTime? updatedAt;
+    final Object? updatedAtRaw = json['updatedAt'];
+    if (updatedAtRaw is String) {
+      updatedAt = DateTime.tryParse(updatedAtRaw)?.toUtc();
     }
     return ExtensionRepoRecord(
       url: url,
@@ -620,6 +636,7 @@ class ExtensionRepoRecord {
       entries: List<ExtensionRepoEntry>.unmodifiable(entries),
       lastFetchedAt: lastFetchedAt,
       lastError: lastError is String ? lastError : null,
+      updatedAt: updatedAt,
     );
   }
 }

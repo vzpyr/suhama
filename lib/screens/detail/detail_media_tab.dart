@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +20,7 @@ import '../../players/video/video_player_screen.dart';
 import '../../theme/suhama_scroll.dart';
 import '../../progress/playback_progress_models.dart';
 import '../../progress/playback_progress_providers.dart';
+import '../../sync/sync_providers.dart';
 import '../../tracker/anilist_tracker_models.dart';
 import '../../tracker/anilist_tracker_providers.dart';
 import '../../tracker/simkl_tracker_models.dart';
@@ -1343,6 +1346,11 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               ),
             ),
           );
+          if (mounted) {
+            unawaited(
+              ref.read(syncControllerProvider.notifier).flushIfDirtyAfterExit(),
+            );
+          }
         case MediaMedium.image:
           final ExtensionMangaContent content = await service.pages(
             record,
@@ -1438,6 +1446,11 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               ),
             ),
           );
+          if (mounted) {
+            unawaited(
+              ref.read(syncControllerProvider.notifier).flushIfDirtyAfterExit(),
+            );
+          }
         case MediaMedium.text:
           final ExtensionChapterContent content = await service.chapter(
             record,
@@ -1537,6 +1550,11 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               ),
             ),
           );
+          if (mounted) {
+            unawaited(
+              ref.read(syncControllerProvider.notifier).flushIfDirtyAfterExit(),
+            );
+          }
       }
     } catch (error) {
       if (mounted) {

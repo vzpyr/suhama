@@ -537,7 +537,7 @@ void main() {
       final LibraryStorage storage = LibraryStorage(
         Directory('${temp.path}${Platform.pathSeparator}library'),
       );
-      await storage.directory.create(recursive: true);
+      await storage.file.parent.create(recursive: true);
       final LibraryEntry valid = buildEntry(title: 'Valid');
       final Map<String, Object?> invalidMovie = buildEntry(
         domain: MediaDomain.tv,

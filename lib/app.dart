@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,7 @@ import 'screens/lock/app_lock_gate.dart';
 import 'screens/shell/app_shell.dart';
 import 'security/app_lock_models.dart';
 import 'security/app_lock_providers.dart';
+import 'sync/sync_providers.dart';
 import 'theme/app_theme.dart';
 import 'theme/suhama_dynamic_color.dart';
 import 'theme/suhama_scroll.dart';
@@ -21,8 +24,35 @@ class SuhamaApp extends ConsumerStatefulWidget {
   ConsumerState<SuhamaApp> createState() => _SuhamaAppState();
 }
 
-class _SuhamaAppState extends ConsumerState<SuhamaApp> {
+class _SuhamaAppState extends ConsumerState<SuhamaApp>
+    with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(ref.read(syncControllerProvider.notifier).onAppStarted());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(syncControllerProvider.notifier).onAppResumed());
+    } else if (state == AppLifecycleState.paused) {
+      unawaited(ref.read(syncControllerProvider.notifier).onAppPaused());
+    }
+  }
 
   void _handleEscape() {
     final AppLockState lockState = ref.read(appLockProvider);

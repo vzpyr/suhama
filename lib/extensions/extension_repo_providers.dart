@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/network_settings.dart';
 import '../core/enums.dart';
+import '../storage/data_paths.dart';
 import 'extension_models.dart';
 import 'extension_providers.dart';
 import 'extension_repo_models.dart';
@@ -16,7 +17,7 @@ final extensionRepoStorageProvider = FutureProvider<ExtensionRepoStorage>((
   ref,
 ) async {
   final Directory support = await getApplicationSupportDirectory();
-  return ExtensionRepoStorage(Directory('${support.path}/data'));
+  return ExtensionRepoStorage(SuhamaPaths.dataDir(support));
 });
 
 final extensionRepoServiceProvider = FutureProvider<ExtensionRepoService>((
@@ -113,9 +114,12 @@ class ExtensionReposNotifier extends AsyncNotifier<List<ExtensionRepoRecord>> {
       }
       throw ExtensionException(message);
     }
+    final ExtensionRepoRecord updatedRecord = updated.copyWith(
+      updatedAt: DateTime.now().toUtc(),
+    );
     final List<ExtensionRepoRecord> next = [
       for (final ExtensionRepoRecord repo in current)
-        if (repo.url == url) updated else repo,
+        if (repo.url == url) updatedRecord else repo,
     ];
     final ExtensionRepoStorage storage = await ref.read(
       extensionRepoStorageProvider.future,
@@ -139,7 +143,10 @@ class ExtensionReposNotifier extends AsyncNotifier<List<ExtensionRepoRecord>> {
     final List<ExtensionRepoRecord> results = await Future.wait(
       current.map((ExtensionRepoRecord repo) async {
         try {
-          return await service.fetchRepository(repo.url);
+          final ExtensionRepoRecord fetched = await service.fetchRepository(
+            repo.url,
+          );
+          return fetched.copyWith(updatedAt: DateTime.now().toUtc());
         } catch (error) {
           failures++;
           return repo.copyWith(lastError: cleanExtensionError(error));

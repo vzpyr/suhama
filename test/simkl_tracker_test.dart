@@ -14,6 +14,7 @@ import 'package:suhama/core/network.dart';
 import 'package:suhama/library/library_models.dart';
 import 'package:suhama/library/library_providers.dart';
 import 'package:suhama/library/library_storage.dart';
+import 'package:suhama/storage/tombstone.dart';
 import 'package:suhama/screens/library/library_screen.dart';
 import 'package:suhama/screens/settings/trackers_screen.dart';
 import 'package:suhama/theme/app_theme.dart';
@@ -56,6 +57,16 @@ class _EmptyAniListStore implements AniListTokenStore {
 
 class _MemoryLibraryStorage extends LibraryStorage {
   _MemoryLibraryStorage() : super(Directory('unused'));
+
+  @override
+  Future<CollectionDocument<LibraryEntry>> loadDocument() async =>
+      const CollectionDocument<LibraryEntry>(entries: []);
+
+  @override
+  Future<void> writeDocument(
+    CollectionDocument<LibraryEntry> document, {
+    DateTime? now,
+  }) async {}
 
   @override
   Future<List<LibraryEntry>> load() async => const [];

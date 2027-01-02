@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:archive/archive.dart';
 
 import '../extensions/extension_models.dart';
 import '../extensions/extension_repo_models.dart';
@@ -10,551 +12,406 @@ import '../history/history_models.dart';
 import '../history/history_storage.dart';
 import '../library/library_models.dart';
 import '../library/library_storage.dart';
-
-enum BackupCategory {
-  library,
-  history,
-  settings,
-  extensions;
-
-  String get title => switch (this) {
-    BackupCategory.library => 'Library',
-    BackupCategory.history => 'History',
-    BackupCategory.settings => 'Settings',
-    BackupCategory.extensions => 'Extensions',
-  };
-
-  String get description => switch (this) {
-    BackupCategory.library => 'Saved titles, ratings, progress, and notes',
-    BackupCategory.history => 'Titles opened in the app',
-    BackupCategory.settings =>
-      'Theme, playback, reader, network, and filter preferences',
-    BackupCategory.extensions => 'Installed extensions and repositories',
-  };
-}
+import '../progress/playback_progress_models.dart';
+import '../progress/playback_progress_storage.dart';
+import '../storage/data_manifest.dart';
+import '../storage/data_paths.dart';
+import '../storage/data_scopes.dart';
+import '../storage/data_store.dart';
+import '../storage/tombstone.dart';
 
 enum BackupImportMode { merge, replace }
 
-const String backupFormat = 'suhama-backup';
-const int backupVersion = 1;
+class BackupArchive {
+  const BackupArchive({required this.manifest, required this.files});
 
-const Set<String> excludedPreferenceKeys = {
-  'app_lock_enabled',
-  'app_lock_biometrics_enabled',
-  'upscaler_cache_chapter',
-  'upscaler_cache_model',
-  'text_ai_cache',
-};
+  final DataManifest manifest;
+  final Map<String, Uint8List> files;
 
-bool isBackupPreferenceKey(String key) {
-  return !excludedPreferenceKeys.contains(key);
-}
-
-class BackupInstalledExtension {
-  const BackupInstalledExtension({
-    required this.metadata,
-    required this.source,
-  });
-
-  final ExtensionMetadata metadata;
-  final String source;
-
-  Map<String, Object?> toJson() => {
-    'metadata': metadata.toJson(),
-    'source': source,
-  };
-
-  static BackupInstalledExtension fromJson(Map<String, Object?> json) {
-    final Object? rawMetadata = json['metadata'];
-    final Object? rawSource = json['source'];
-    if (rawMetadata is! Map ||
-        rawSource is! String ||
-        rawSource.trim().isEmpty) {
-      throw const FormatException('Invalid installed extension');
+  Set<DataScope> get presentScopes {
+    final Set<DataScope> scopes = {};
+    for (final String path in files.keys) {
+      final DataScope? scope = DataScope.fromRelativePath(path);
+      if (scope != null && !path.startsWith(SuhamaPaths.extensionBlobsPrefix)) {
+        scopes.add(scope);
+      }
     }
-    return BackupInstalledExtension(
-      metadata: ExtensionMetadata.fromJson(
-        rawMetadata.map(
-          (Object? key, Object? value) => MapEntry('$key', value),
-        ),
+    return scopes;
+  }
+
+  Uint8List encodeZip() {
+    final Archive archive = Archive();
+    final List<String> paths = files.keys.toList()..sort();
+    final Uint8List manifestBytes = Uint8List.fromList(
+      utf8.encode(jsonEncode(manifest.toJson())),
+    );
+    archive.addFile(
+      ArchiveFile(
+        SuhamaPaths.manifestRelativePath,
+        manifestBytes.length,
+        manifestBytes,
       ),
-      source: rawSource,
     );
+    for (final String path in paths) {
+      final Uint8List bytes = files[path]!;
+      archive.addFile(ArchiveFile(path, bytes.length, bytes));
+    }
+    final List<int> encoded = ZipEncoder().encode(archive);
+    return Uint8List.fromList(encoded);
   }
-}
 
-class BackupExtensions {
-  const BackupExtensions({required this.installed, required this.repositories});
-
-  final List<BackupInstalledExtension> installed;
-  final List<ExtensionRepoRecord> repositories;
-
-  Map<String, Object?> toJson() => {
-    'installed': [
-      for (final BackupInstalledExtension extension in installed)
-        extension.toJson(),
-    ],
-    'repositories': [
-      for (final ExtensionRepoRecord repository in repositories)
-        repository.toJson(),
-    ],
-  };
-
-  static BackupExtensions fromJson(Map<String, Object?> json) {
-    final Object? rawInstalled = json['installed'];
-    final Object? rawRepositories = json['repositories'];
-    if (rawInstalled is! List || rawRepositories is! List) {
-      throw const FormatException('Invalid extensions backup');
+  static BackupArchive decodeZip(Uint8List bytes) {
+    final Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(bytes);
+    } catch (_) {
+      throw const FormatException('File is not a valid backup archive');
     }
-    final List<BackupInstalledExtension> installed = [];
-    for (final Object? item in rawInstalled) {
-      if (item is! Map) {
-        throw const FormatException('Invalid installed extension');
+    final Map<String, Uint8List> files = {};
+    Uint8List? manifestBytes;
+    for (final ArchiveFile file in archive.files) {
+      if (!file.isFile) {
+        continue;
       }
-      installed.add(
-        BackupInstalledExtension.fromJson(
-          item.map((Object? key, Object? value) => MapEntry('$key', value)),
-        ),
-      );
-    }
-    final List<ExtensionRepoRecord> repositories = [];
-    for (final Object? item in rawRepositories) {
-      if (item is! Map) {
-        throw const FormatException('Invalid extension repository');
+      final String name = file.name.replaceAll('\\', '/');
+      if (name.startsWith('/') || name.contains('..')) {
+        throw FormatException('Invalid archive path: $name');
       }
-      repositories.add(
-        ExtensionRepoRecord.fromJson(
-          item.map((Object? key, Object? value) => MapEntry('$key', value)),
-        ),
-      );
+      final Uint8List content = Uint8List.fromList(file.content);
+      if (name == SuhamaPaths.manifestRelativePath) {
+        manifestBytes = content;
+      } else {
+        files[name] = content;
+      }
     }
-    return BackupExtensions(
-      installed: List<BackupInstalledExtension>.unmodifiable(installed),
-      repositories: List<ExtensionRepoRecord>.unmodifiable(repositories),
+    if (manifestBytes == null) {
+      throw const FormatException('Backup archive is missing manifest.json');
+    }
+    final Object? decodedManifest;
+    try {
+      decodedManifest = jsonDecode(utf8.decode(manifestBytes));
+    } on FormatException {
+      throw const FormatException('Backup manifest is not valid JSON');
+    }
+    final DataManifest manifest = DataManifest.fromJson(decodedManifest);
+    for (final MapEntry<String, SliceInfo> entry in manifest.slices.entries) {
+      final Uint8List? fileBytes = files[entry.key];
+      if (fileBytes == null) {
+        throw FormatException('Backup archive is missing ${entry.key}');
+      }
+      if (sha256Hex(fileBytes) != entry.value.sha256) {
+        throw FormatException('Backup checksum mismatch for ${entry.key}');
+      }
+    }
+    final BackupArchive result = BackupArchive(
+      manifest: manifest,
+      files: Map<String, Uint8List>.unmodifiable(files),
     );
-  }
-}
-
-class BackupPayload {
-  const BackupPayload({
-    this.library,
-    this.history,
-    this.settings,
-    this.extensions,
-  });
-
-  final List<LibraryEntry>? library;
-  final List<HistoryEntry>? history;
-  final Map<String, Object?>? settings;
-  final BackupExtensions? extensions;
-
-  Set<BackupCategory> get presentCategories => {
-    if (library != null) BackupCategory.library,
-    if (history != null) BackupCategory.history,
-    if (settings != null) BackupCategory.settings,
-    if (extensions != null) BackupCategory.extensions,
-  };
-
-  Map<String, Object?> toJson({DateTime? now}) => {
-    'format': backupFormat,
-    'version': backupVersion,
-    'exportedAt': (now ?? DateTime.now()).toUtc().toIso8601String(),
-    if (library != null)
-      'library': {
-        'entries': [for (final LibraryEntry entry in library!) entry.toJson()],
-      },
-    if (history != null)
-      'history': {
-        'entries': [for (final HistoryEntry entry in history!) entry.toJson()],
-      },
-    if (settings != null) 'settings': {'preferences': settings},
-    if (extensions != null) 'extensions': extensions!.toJson(),
-  };
-
-  static BackupPayload parse(Object? raw) {
-    if (raw is! Map) {
-      throw const FormatException('Backup file is not a JSON object');
+    if (result.presentScopes.isEmpty) {
+      throw const FormatException('Backup archive contains no data');
     }
-    final Map<String, Object?> json = raw.map(
-      (Object? key, Object? value) => MapEntry('$key', value),
-    );
-    if (json['format'] != backupFormat) {
-      throw const FormatException('Not a Suhama backup file');
-    }
-    final Object? rawVersion = json['version'];
-    if (rawVersion is! int) {
-      throw const FormatException('Invalid backup version');
-    }
-    if (rawVersion != backupVersion) {
-      throw FormatException('Unsupported backup version: $rawVersion');
-    }
-    final Object? rawExportedAt = json['exportedAt'];
-    if (rawExportedAt != null) {
-      if (rawExportedAt is! String ||
-          DateTime.tryParse(rawExportedAt) == null) {
-        throw const FormatException('Invalid backup timestamp');
-      }
-    }
-
-    List<LibraryEntry>? library;
-    if (json.containsKey('library')) {
-      final Object? rawLibrary = json['library'];
-      if (rawLibrary is! Map) {
-        throw const FormatException('Invalid library backup');
-      }
-      final Object? rawEntries = rawLibrary['entries'];
-      if (rawEntries is! List) {
-        throw const FormatException('Invalid library backup');
-      }
-      library = [];
-      for (final Object? item in rawEntries) {
-        if (item is! Map) {
-          throw const FormatException('Invalid library entry');
-        }
-        library.add(
-          LibraryEntry.fromJson(
-            item.map((Object? key, Object? value) => MapEntry('$key', value)),
-          ),
-        );
-      }
-    }
-
-    List<HistoryEntry>? history;
-    if (json.containsKey('history')) {
-      final Object? rawHistory = json['history'];
-      if (rawHistory is! Map) {
-        throw const FormatException('Invalid history backup');
-      }
-      final Object? rawEntries = rawHistory['entries'];
-      if (rawEntries is! List) {
-        throw const FormatException('Invalid history backup');
-      }
-      history = [];
-      for (final Object? item in rawEntries) {
-        if (item is! Map) {
-          throw const FormatException('Invalid history entry');
-        }
-        history.add(
-          HistoryEntry.fromJson(
-            item.map((Object? key, Object? value) => MapEntry('$key', value)),
-          ),
-        );
-      }
-    }
-
-    Map<String, Object?>? settings;
-    if (json.containsKey('settings')) {
-      final Object? rawSettings = json['settings'];
-      if (rawSettings is! Map) {
-        throw const FormatException('Invalid settings backup');
-      }
-      final Object? rawPreferences = rawSettings['preferences'];
-      if (rawPreferences is! Map) {
-        throw const FormatException('Invalid settings backup');
-      }
-      settings = {};
-      for (final MapEntry<Object?, Object?> entry in rawPreferences.entries) {
-        final Object? key = entry.key;
-        final Object? value = entry.value;
-        if (key is! String || !isBackupPreferenceKey(key)) {
-          continue;
-        }
-        if (value is bool ||
-            value is int ||
-            value is double ||
-            value is String) {
-          settings[key] = value;
-        } else if (value is List &&
-            value.every((Object? item) => item is String)) {
-          settings[key] = List<String>.from(value);
-        } else {
-          throw FormatException('Invalid setting value for $key');
-        }
-      }
-    }
-
-    BackupExtensions? extensions;
-    if (json.containsKey('extensions')) {
-      final Object? rawExtensions = json['extensions'];
-      if (rawExtensions is! Map) {
-        throw const FormatException('Invalid extensions backup');
-      }
-      extensions = BackupExtensions.fromJson(
-        rawExtensions.map(
-          (Object? key, Object? value) => MapEntry('$key', value),
-        ),
-      );
-    }
-
-    final BackupPayload payload = BackupPayload(
-      library: library == null
-          ? null
-          : List<LibraryEntry>.unmodifiable(library),
-      history: history == null
-          ? null
-          : List<HistoryEntry>.unmodifiable(history),
-      settings: settings == null
-          ? null
-          : Map<String, Object?>.unmodifiable(settings),
-      extensions: extensions,
-    );
-    if (payload.presentCategories.isEmpty) {
-      throw const FormatException('Backup file contains no data');
-    }
-    return payload;
+    return result;
   }
 }
 
 class BackupService {
   const BackupService({
+    required this.dataStore,
     required this.libraryStorage,
     required this.historyStorage,
+    required this.progressStorage,
     required this.extensionStorage,
     required this.extensionRepoStorage,
-    required this.preferences,
   });
 
+  final DataStore dataStore;
   final LibraryStorage libraryStorage;
   final HistoryStorage historyStorage;
+  final PlaybackProgressStorage progressStorage;
   final ExtensionStorage extensionStorage;
   final ExtensionRepoStorage extensionRepoStorage;
-  final SharedPreferences preferences;
 
-  Future<BackupPayload> collect(Set<BackupCategory> categories) async {
-    List<LibraryEntry>? library;
-    if (categories.contains(BackupCategory.library)) {
-      library = await libraryStorage.load();
+  Future<BackupArchive> collect(Set<DataScope> scopes, {DateTime? now}) async {
+    final DateTime timestamp = (now ?? DateTime.now()).toUtc();
+    final Set<DataScope> prefScopes = scopes
+        .where((DataScope s) => s.isPreferenceScope)
+        .toSet();
+    if (prefScopes.isNotEmpty) {
+      await dataStore.flushPreferenceScopes(prefScopes, now: timestamp);
     }
-    List<HistoryEntry>? history;
-    if (categories.contains(BackupCategory.history)) {
-      history = await historyStorage.load();
+
+    final Map<String, Uint8List> files = {};
+    final Map<String, SliceInfo> slices = {};
+
+    void put(String path, List<int> bytes) {
+      final Uint8List data = Uint8List.fromList(bytes);
+      files[path] = data;
+      slices[path] = SliceInfo(
+        sha256: sha256Hex(data),
+        bytes: data.length,
+        updatedAt: timestamp,
+      );
     }
-    Map<String, Object?>? settings;
-    if (categories.contains(BackupCategory.settings)) {
-      final List<String> keys =
-          preferences.getKeys().where(isBackupPreferenceKey).toList()..sort();
-      settings = {for (final String key in keys) key: preferences.get(key)};
+
+    if (scopes.contains(DataScope.library)) {
+      final CollectionDocument<LibraryEntry> doc = await libraryStorage
+          .loadDocument();
+      put(
+        SuhamaPaths.libraryRelativePath,
+        utf8.encode(jsonEncode(doc.toJson((LibraryEntry e) => e.toJson()))),
+      );
     }
-    BackupExtensions? extensions;
-    if (categories.contains(BackupCategory.extensions)) {
-      final List<BackupInstalledExtension> installed = [];
-      for (final ExtensionRecord record
-          in await extensionStorage.loadInstalled()) {
-        final String? source = await extensionStorage.readSource(
-          record.metadata.id,
-        );
-        if (source == null) {
-          continue;
-        }
-        installed.add(
-          BackupInstalledExtension(metadata: record.metadata, source: source),
-        );
-      }
-      extensions = BackupExtensions(
-        installed: List<BackupInstalledExtension>.unmodifiable(installed),
-        repositories: List<ExtensionRepoRecord>.unmodifiable(
-          await extensionRepoStorage.load(),
+    if (scopes.contains(DataScope.history)) {
+      final CollectionDocument<HistoryEntry> doc = await historyStorage
+          .loadDocument();
+      put(
+        SuhamaPaths.historyRelativePath,
+        utf8.encode(jsonEncode(doc.toJson((HistoryEntry e) => e.toJson()))),
+      );
+    }
+    if (scopes.contains(DataScope.progress)) {
+      final CollectionDocument<PlaybackProgress> doc = await progressStorage
+          .loadDocument();
+      put(
+        SuhamaPaths.progressRelativePath,
+        utf8.encode(jsonEncode(doc.toJson((PlaybackProgress e) => e.toJson()))),
+      );
+    }
+    if (scopes.contains(DataScope.extensionRepos)) {
+      final CollectionDocument<ExtensionRepoRecord> doc =
+          await extensionRepoStorage.loadDocument();
+      put(
+        SuhamaPaths.extensionReposRelativePath,
+        utf8.encode(
+          jsonEncode(doc.toJson((ExtensionRepoRecord e) => e.toJson())),
         ),
       );
     }
-    return BackupPayload(
-      library: library == null
-          ? null
-          : List<LibraryEntry>.unmodifiable(library),
-      history: history == null
-          ? null
-          : List<HistoryEntry>.unmodifiable(history),
-      settings: settings,
-      extensions: extensions,
-    );
-  }
-
-  Future<String> encode(Set<BackupCategory> categories, {DateTime? now}) async {
-    final BackupPayload payload = await collect(categories);
-    return jsonEncode(payload.toJson(now: now));
-  }
-
-  BackupPayload decode(String raw) {
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      throw const FormatException('File is not valid JSON');
-    }
-    return BackupPayload.parse(decoded);
-  }
-
-  Future<void> import(
-    BackupPayload payload, {
-    required Set<BackupCategory> categories,
-    required BackupImportMode mode,
-  }) async {
-    if (categories.contains(BackupCategory.library) &&
-        payload.library != null) {
-      await _importLibrary(payload.library!, mode);
-    }
-    if (categories.contains(BackupCategory.history) &&
-        payload.history != null) {
-      await _importHistory(payload.history!, mode);
-    }
-    if (categories.contains(BackupCategory.settings) &&
-        payload.settings != null) {
-      await _importSettings(payload.settings!, mode);
-    }
-    if (categories.contains(BackupCategory.extensions) &&
-        payload.extensions != null) {
-      await _importExtensions(payload.extensions!, mode);
-    }
-  }
-
-  Future<void> _importLibrary(
-    List<LibraryEntry> entries,
-    BackupImportMode mode,
-  ) async {
-    if (mode == BackupImportMode.replace) {
-      await libraryStorage.write(entries);
-      return;
-    }
-    final Map<String, LibraryEntry> byKey = {
-      for (final LibraryEntry entry in await libraryStorage.load())
-        entry.key: entry,
-    };
-    for (final LibraryEntry entry in entries) {
-      final LibraryEntry? existing = byKey[entry.key];
-      if (existing == null || entry.updatedAt.isAfter(existing.updatedAt)) {
-        byKey[entry.key] = entry;
-      }
-    }
-    await libraryStorage.write(byKey.values.toList(growable: false));
-  }
-
-  Future<void> _importHistory(
-    List<HistoryEntry> entries,
-    BackupImportMode mode,
-  ) async {
-    if (mode == BackupImportMode.replace) {
-      await historyStorage.write(entries);
-      return;
-    }
-    final Map<String, HistoryEntry> byKey = {
-      for (final HistoryEntry entry in await historyStorage.load())
-        entry.key: entry,
-    };
-    for (final HistoryEntry entry in entries) {
-      final HistoryEntry? existing = byKey[entry.key];
-      if (existing == null || entry.openedAt.isAfter(existing.openedAt)) {
-        byKey[entry.key] = entry;
-      }
-    }
-    final List<HistoryEntry> merged = byKey.values.toList(growable: false)
-      ..sort(
-        (HistoryEntry a, HistoryEntry b) => b.openedAt.compareTo(a.openedAt),
+    if (scopes.contains(DataScope.extensions)) {
+      final CollectionDocument<ExtensionRecord> doc = await extensionStorage
+          .loadDocument();
+      put(
+        SuhamaPaths.extensionsRelativePath,
+        utf8.encode(jsonEncode(doc.toJson((ExtensionRecord e) => e.toJson()))),
       );
-    await historyStorage.write(merged);
-  }
-
-  Future<void> _importSettings(
-    Map<String, Object?> settings,
-    BackupImportMode mode,
-  ) async {
-    if (mode == BackupImportMode.replace) {
-      final List<String> existingKeys = preferences
-          .getKeys()
-          .where(isBackupPreferenceKey)
-          .toList(growable: false);
-      for (final String key in existingKeys) {
-        await preferences.remove(key);
-      }
-    }
-    for (final MapEntry<String, Object?> entry in settings.entries) {
-      if (!isBackupPreferenceKey(entry.key)) {
-        continue;
-      }
-      await _writePreference(entry.key, entry.value);
-    }
-  }
-
-  Future<void> _writePreference(String key, Object? value) async {
-    if (value is bool) {
-      await preferences.setBool(key, value);
-    } else if (value is int) {
-      await preferences.setInt(key, value);
-    } else if (value is double) {
-      await preferences.setDouble(key, value);
-    } else if (value is String) {
-      await preferences.setString(key, value);
-    } else if (value is List) {
-      final List<String> strings = value.whereType<String>().toList(
-        growable: false,
-      );
-      if (strings.length != value.length) {
-        throw FormatException('Invalid setting value for $key');
-      }
-      await preferences.setStringList(key, strings);
-    } else {
-      throw FormatException('Invalid setting value for $key');
-    }
-  }
-
-  Future<void> _importExtensions(
-    BackupExtensions extensions,
-    BackupImportMode mode,
-  ) async {
-    final List<ExtensionRecord> existingRecords = await extensionStorage
-        .loadInstalled();
-    final Map<String, ExtensionRecord> existingInstalled = {
-      for (final ExtensionRecord record in existingRecords)
-        record.metadata.id: record,
-    };
-    final Map<String, BackupInstalledExtension> importedInstalled = {
-      for (final BackupInstalledExtension extension in extensions.installed)
-        extension.metadata.id: extension,
-    };
-    if (mode == BackupImportMode.replace) {
-      for (final ExtensionRecord record in existingRecords) {
-        if (!importedInstalled.containsKey(record.metadata.id)) {
-          await extensionStorage.delete(record.metadata.id);
+      for (final ExtensionRecord record in doc.entries) {
+        final String? hash = record.blobSha256;
+        if (hash == null) {
+          continue;
+        }
+        final List<int>? blob = await extensionStorage.readBlobBytes(hash);
+        if (blob != null) {
+          put(SuhamaPaths.extensionBlobRelativePath(hash), blob);
         }
       }
     }
-    for (final BackupInstalledExtension extension in extensions.installed) {
-      final ExtensionRecord? existing =
-          existingInstalled[extension.metadata.id];
-      if (mode == BackupImportMode.merge &&
-          existing != null &&
-          existing.metadata.versionCode >= extension.metadata.versionCode) {
-        continue;
-      }
-      await extensionStorage.save(
-        ExtensionRecord(metadata: extension.metadata),
-        extension.source,
-      );
+    for (final DataScope scope in prefScopes) {
+      final SettingsDocument doc = await dataStore.readSettingsSlice(scope);
+      put(scope.relativePath, utf8.encode(jsonEncode(doc.toJson())));
     }
 
-    final List<ExtensionRepoRecord> existingRepositories =
-        await extensionRepoStorage.load();
-    if (mode == BackupImportMode.replace) {
-      await extensionRepoStorage.save(extensions.repositories);
-      return;
+    return BackupArchive(
+      manifest: DataManifest(updatedAt: timestamp, slices: slices),
+      files: Map<String, Uint8List>.unmodifiable(files),
+    );
+  }
+
+  Future<Uint8List> encode(Set<DataScope> scopes, {DateTime? now}) async {
+    final BackupArchive archive = await collect(scopes, now: now);
+    return archive.encodeZip();
+  }
+
+  BackupArchive decode(Uint8List bytes) => BackupArchive.decodeZip(bytes);
+
+  Future<void> import(
+    BackupArchive archive, {
+    required Set<DataScope> scopes,
+    required BackupImportMode mode,
+    DateTime? now,
+  }) async {
+    final DateTime timestamp = (now ?? DateTime.now()).toUtc();
+    if (scopes.contains(DataScope.library)) {
+      await _importCollection<LibraryEntry>(
+        archive: archive,
+        path: SuhamaPaths.libraryRelativePath,
+        decode: LibraryEntry.fromJson,
+        loadLocal: libraryStorage.loadDocument,
+        writeLocal: (doc) => libraryStorage.writeDocument(doc, now: timestamp),
+        keyOf: (LibraryEntry e) => e.key,
+        updatedAtOf: (LibraryEntry e) => e.updatedAt,
+        mode: mode,
+        now: timestamp,
+      );
     }
-    final Map<String, ExtensionRepoRecord> byUrl = {
-      for (final ExtensionRepoRecord repository in existingRepositories)
-        repository.url: repository,
-    };
-    for (final ExtensionRepoRecord repository in extensions.repositories) {
-      final ExtensionRepoRecord? existing = byUrl[repository.url];
-      if (existing == null) {
-        byUrl[repository.url] = repository;
+    if (scopes.contains(DataScope.history)) {
+      await _importCollection<HistoryEntry>(
+        archive: archive,
+        path: SuhamaPaths.historyRelativePath,
+        decode: HistoryEntry.fromJson,
+        loadLocal: historyStorage.loadDocument,
+        writeLocal: (doc) => historyStorage.writeDocument(doc, now: timestamp),
+        keyOf: (HistoryEntry e) => e.key,
+        updatedAtOf: (HistoryEntry e) => e.openedAt,
+        mode: mode,
+        now: timestamp,
+      );
+    }
+    if (scopes.contains(DataScope.progress)) {
+      await _importCollection<PlaybackProgress>(
+        archive: archive,
+        path: SuhamaPaths.progressRelativePath,
+        decode: PlaybackProgress.fromJson,
+        loadLocal: progressStorage.loadDocument,
+        writeLocal: (doc) => progressStorage.writeDocument(doc, now: timestamp),
+        keyOf: (PlaybackProgress e) => e.mediaKey,
+        updatedAtOf: (PlaybackProgress e) => e.updatedAt,
+        mode: mode,
+        now: timestamp,
+      );
+    }
+    if (scopes.contains(DataScope.extensionRepos)) {
+      await _importCollection<ExtensionRepoRecord>(
+        archive: archive,
+        path: SuhamaPaths.extensionReposRelativePath,
+        decode: ExtensionRepoRecord.fromJson,
+        loadLocal: extensionRepoStorage.loadDocument,
+        writeLocal: (doc) =>
+            extensionRepoStorage.writeDocument(doc, now: timestamp),
+        keyOf: (ExtensionRepoRecord e) => e.url,
+        updatedAtOf: (ExtensionRepoRecord e) => e.effectiveUpdatedAt,
+        mode: mode,
+        now: timestamp,
+      );
+    }
+    if (scopes.contains(DataScope.extensions)) {
+      await _importExtensions(archive, mode, timestamp);
+    }
+    for (final DataScope scope in scopes) {
+      if (!scope.isPreferenceScope) {
         continue;
       }
-      final DateTime? existingFetched = existing.lastFetchedAt;
-      final DateTime? importedFetched = repository.lastFetchedAt;
-      if (importedFetched != null &&
-          (existingFetched == null ||
-              importedFetched.isAfter(existingFetched))) {
-        byUrl[repository.url] = repository;
+      final Uint8List? raw = archive.files[scope.relativePath];
+      if (raw == null) {
+        continue;
+      }
+      final SettingsDocument remote = SettingsDocument.parse(
+        jsonDecode(utf8.decode(raw)),
+        allowedKeys: scope.preferenceKeys.toSet(),
+      );
+      if (mode == BackupImportMode.replace) {
+        await dataStore.applySettingsDocument(
+          scope,
+          remote,
+          removeMissingKeys: true,
+        );
+      } else {
+        await dataStore.flushPreferenceScopes({scope}, now: timestamp);
+        final SettingsDocument local = await dataStore.readSettingsSlice(scope);
+        final SettingsDocument merged = mergeSettings(
+          local: local,
+          remote: remote,
+          allowedKeys: scope.preferenceKeys.toSet(),
+        );
+        await dataStore.applySettingsDocument(
+          scope,
+          merged,
+          removeMissingKeys: false,
+        );
       }
     }
-    await extensionRepoStorage.save(byUrl.values.toList(growable: false));
+    await dataStore.rebuildManifest(now: timestamp);
+  }
+
+  Future<void> _importCollection<T>({
+    required BackupArchive archive,
+    required String path,
+    required T Function(Map<String, Object?> json) decode,
+    required Future<CollectionDocument<T>> Function() loadLocal,
+    required Future<void> Function(CollectionDocument<T> doc) writeLocal,
+    required String Function(T entry) keyOf,
+    required DateTime Function(T entry) updatedAtOf,
+    required BackupImportMode mode,
+    required DateTime now,
+  }) async {
+    final Uint8List? raw = archive.files[path];
+    if (raw == null) {
+      return;
+    }
+    final CollectionDocument<T> remote = CollectionDocument.parse(
+      jsonDecode(utf8.decode(raw)),
+      decode: decode,
+    );
+    if (mode == BackupImportMode.replace) {
+      await writeLocal(remote);
+      return;
+    }
+    final CollectionDocument<T> local = await loadLocal();
+    final CollectionDocument<T> merged = mergeCollections<T>(
+      local: local,
+      remote: remote,
+      keyOf: keyOf,
+      updatedAtOf: updatedAtOf,
+      now: now,
+    );
+    await writeLocal(merged);
+  }
+
+  Future<void> _importExtensions(
+    BackupArchive archive,
+    BackupImportMode mode,
+    DateTime now,
+  ) async {
+    final Uint8List? rawIndex =
+        archive.files[SuhamaPaths.extensionsRelativePath];
+    if (rawIndex == null) {
+      return;
+    }
+    final CollectionDocument<ExtensionRecord> remote = CollectionDocument.parse(
+      jsonDecode(utf8.decode(rawIndex)),
+      decode: ExtensionRecord.fromJson,
+    );
+    for (final ExtensionRecord record in remote.entries) {
+      final String? hash = record.blobSha256;
+      if (hash == null) {
+        continue;
+      }
+      final String blobPath = SuhamaPaths.extensionBlobRelativePath(hash);
+      final Uint8List? blobBytes = archive.files[blobPath];
+      if (blobBytes == null) {
+        throw FormatException('Backup archive is missing $blobPath');
+      }
+      if (sha256Hex(blobBytes) != hash) {
+        throw FormatException('Backup checksum mismatch for $blobPath');
+      }
+      await extensionStorage.writeBlob(hash, blobBytes);
+    }
+    final CollectionDocument<ExtensionRecord> local = await extensionStorage
+        .loadDocument();
+    final CollectionDocument<ExtensionRecord> next;
+    if (mode == BackupImportMode.replace) {
+      next = remote;
+    } else {
+      next = mergeCollections<ExtensionRecord>(
+        local: local,
+        remote: remote,
+        keyOf: (ExtensionRecord e) => e.metadata.id,
+        updatedAtOf: (ExtensionRecord e) => e.effectiveUpdatedAt,
+        now: now,
+      );
+    }
+    await extensionStorage.writeDocument(next, now: now, pruneBlobs: true);
+    if (mode == BackupImportMode.replace) {
+      final Set<String> keepIds = {
+        for (final ExtensionRecord record in next.entries) record.metadata.id,
+      };
+      for (final ExtensionRecord record in local.entries) {
+        if (!keepIds.contains(record.metadata.id)) {
+          final File cookie = extensionStorage.cookiesFile(record.metadata.id);
+          if (await cookie.exists()) {
+            await cookie.delete();
+          }
+        }
+      }
+    }
   }
 }

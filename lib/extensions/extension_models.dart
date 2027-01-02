@@ -180,9 +180,67 @@ class ExtensionMetadata {
 }
 
 class ExtensionRecord {
-  const ExtensionRecord({required this.metadata});
+  const ExtensionRecord({
+    required this.metadata,
+    this.blobSha256,
+    this.updatedAt,
+  });
 
   final ExtensionMetadata metadata;
+  final String? blobSha256;
+  final DateTime? updatedAt;
+
+  DateTime get effectiveUpdatedAt =>
+      (updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true))
+          .toUtc();
+
+  ExtensionRecord copyWith({
+    ExtensionMetadata? metadata,
+    String? blobSha256,
+    DateTime? updatedAt,
+  }) {
+    return ExtensionRecord(
+      metadata: metadata ?? this.metadata,
+      blobSha256: blobSha256 ?? this.blobSha256,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'metadata': metadata.toJson(),
+    if (blobSha256 != null) 'blobSha256': blobSha256,
+    'updatedAt': effectiveUpdatedAt.toIso8601String(),
+  };
+
+  static ExtensionRecord fromJson(Map<String, Object?> json) {
+    final Object? rawMetadata = json['metadata'];
+    final Object? rawBlobSha = json['blobSha256'];
+    final Object? rawUpdatedAt = json['updatedAt'];
+    if (rawMetadata is! Map) {
+      throw const FormatException('Invalid extension record metadata');
+    }
+    if (rawBlobSha != null &&
+        (rawBlobSha is! String || rawBlobSha.length != 64)) {
+      throw const FormatException('Invalid extension blob hash');
+    }
+    DateTime? updatedAt;
+    if (rawUpdatedAt != null) {
+      if (rawUpdatedAt is! String) {
+        throw const FormatException('Invalid extension record timestamp');
+      }
+      updatedAt = DateTime.tryParse(rawUpdatedAt)?.toUtc();
+      if (updatedAt == null) {
+        throw const FormatException('Invalid extension record timestamp');
+      }
+    }
+    return ExtensionRecord(
+      metadata: ExtensionMetadata.fromJson(
+        rawMetadata.map((Object? k, Object? v) => MapEntry('$k', v)),
+      ),
+      blobSha256: (rawBlobSha as String?)?.toLowerCase(),
+      updatedAt: updatedAt,
+    );
+  }
 }
 
 class ExtensionMediaItem {

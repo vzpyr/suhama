@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../storage/data_paths.dart';
+import '../storage/tombstone.dart';
 import 'library_models.dart';
 
 class LibraryStorage {
@@ -9,46 +11,59 @@ class LibraryStorage {
   final Directory directory;
 
   File get file =>
-      File('${directory.path}${Platform.pathSeparator}library.json');
+      SuhamaPaths.dataFile(directory, SuhamaPaths.libraryRelativePath);
 
-  Future<List<LibraryEntry>> load() async {
+  Future<CollectionDocument<LibraryEntry>> loadDocument() async {
     try {
       if (!await file.exists()) {
-        return const [];
+        return const CollectionDocument<LibraryEntry>(entries: []);
       }
       final Object? decoded = jsonDecode(await file.readAsString());
-      if (decoded is! Map) {
-        return const [];
-      }
-      final Object? rawEntries = decoded['entries'];
-      if (rawEntries is! List) {
-        return const [];
-      }
+      final CollectionDocument<LibraryEntry> doc = CollectionDocument.parse(
+        decoded,
+        decode: LibraryEntry.fromJson,
+        skipInvalid: true,
+      );
       final Map<String, LibraryEntry> byKey = {};
-      for (final Object? item in rawEntries) {
-        if (item is! Map) {
-          continue;
-        }
-        try {
-          final LibraryEntry entry = LibraryEntry.fromJson(
-            item.map((Object? key, Object? value) => MapEntry('$key', value)),
-          );
-          byKey[entry.key] = entry;
-        } catch (_) {}
+      for (final LibraryEntry entry in doc.entries) {
+        byKey[entry.key] = entry;
       }
-      return byKey.values.toList(growable: false);
+      return CollectionDocument<LibraryEntry>(
+        entries: List<LibraryEntry>.unmodifiable(byKey.values),
+        tombstones: doc.tombstones,
+      );
     } catch (_) {
-      return const [];
+      return const CollectionDocument<LibraryEntry>(entries: []);
     }
   }
 
-  Future<void> write(List<LibraryEntry> entries) async {
-    await directory.create(recursive: true);
+  Future<List<LibraryEntry>> load() async {
+    return (await loadDocument()).entries;
+  }
+
+  Future<void> writeDocument(
+    CollectionDocument<LibraryEntry> document, {
+    DateTime? now,
+  }) async {
+    await file.parent.create(recursive: true);
+    final CollectionDocument<LibraryEntry> normalized =
+        CollectionDocument<LibraryEntry>(
+          entries: document.entries,
+          tombstones: pruneTombstones(document.tombstones, now: now),
+        );
     await file.writeAsString(
-      jsonEncode({
-        'entries': [for (final LibraryEntry entry in entries) entry.toJson()],
-      }),
+      jsonEncode(normalized.toJson((LibraryEntry entry) => entry.toJson())),
       flush: true,
+    );
+  }
+
+  Future<void> write(List<LibraryEntry> entries) async {
+    final CollectionDocument<LibraryEntry> existing = await loadDocument();
+    await writeDocument(
+      CollectionDocument<LibraryEntry>(
+        entries: entries,
+        tombstones: existing.tombstones,
+      ),
     );
   }
 
@@ -63,7 +78,8 @@ class LibraryStorage {
   }
 
   Future<LibraryEntry> upsert(LibraryEntry entry, {DateTime? now}) async {
-    final List<LibraryEntry> entries = List<LibraryEntry>.from(await load());
+    final CollectionDocument<LibraryEntry> doc = await loadDocument();
+    final List<LibraryEntry> entries = List<LibraryEntry>.from(doc.entries);
     final DateTime timestamp = (now ?? DateTime.now()).toUtc();
     final int index = entries.indexWhere(
       (LibraryEntry existing) => existing.key == entry.key,
@@ -79,18 +95,39 @@ class LibraryStorage {
       saved = entry.copyWith(createdAt: timestamp, updatedAt: timestamp);
       entries.add(saved);
     }
-    await write(entries);
+    final List<Tombstone> tombstones = doc.tombstones
+        .where((Tombstone t) => t.key != entry.key)
+        .toList(growable: false);
+    await writeDocument(
+      CollectionDocument<LibraryEntry>(
+        entries: entries,
+        tombstones: tombstones,
+      ),
+      now: timestamp,
+    );
     return saved;
   }
 
-  Future<bool> delete(String key) async {
-    final List<LibraryEntry> entries = List<LibraryEntry>.from(await load());
+  Future<bool> delete(String key, {DateTime? now}) async {
+    final CollectionDocument<LibraryEntry> doc = await loadDocument();
+    final List<LibraryEntry> entries = List<LibraryEntry>.from(doc.entries);
     final int before = entries.length;
     entries.removeWhere((LibraryEntry entry) => entry.key == key);
     if (entries.length == before) {
       return false;
     }
-    await write(entries);
+    final DateTime timestamp = (now ?? DateTime.now()).toUtc();
+    final List<Tombstone> tombstones = [
+      ...doc.tombstones.where((Tombstone t) => t.key != key),
+      Tombstone(key: key, deletedAt: timestamp),
+    ];
+    await writeDocument(
+      CollectionDocument<LibraryEntry>(
+        entries: entries,
+        tombstones: tombstones,
+      ),
+      now: timestamp,
+    );
     return true;
   }
 }

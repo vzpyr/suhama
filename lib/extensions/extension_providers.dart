@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/enums.dart';
 import '../core/network_settings.dart';
+import '../storage/data_paths.dart';
 import 'extension_models.dart';
 import 'extension_runtime.dart';
 import 'extension_service.dart';
@@ -15,7 +16,8 @@ import 'mangayomi_translator.dart';
 final extensionStorageProvider = FutureProvider<ExtensionStorage>((ref) async {
   final Directory support = await getApplicationSupportDirectory();
   return ExtensionStorage(
-    Directory('${support.path}${Platform.pathSeparator}extensions'),
+    SuhamaPaths.dataDir(support),
+    deviceDir: SuhamaPaths.deviceDir(support),
   );
 });
 

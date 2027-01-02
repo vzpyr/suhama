@@ -7,6 +7,8 @@ import '../../core/enums.dart';
 import '../../core/formatters.dart';
 import '../../core/models.dart';
 import '../../core/network.dart';
+import '../../storage/data_scopes.dart';
+import '../../sync/sync_providers.dart';
 import '../../library/library_models.dart';
 import '../../library/library_providers.dart';
 import '../../library/library_queries.dart';
@@ -259,6 +261,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       await prefs.remove(key);
     } else {
       await prefs.setString(key, value);
+    }
+    if (mounted) {
+      ref
+          .read(syncControllerProvider.notifier)
+          .scheduleScopeChange(DataScope.libraryUi);
     }
   }
 

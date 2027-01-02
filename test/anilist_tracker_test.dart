@@ -19,6 +19,7 @@ import 'package:suhama/library/library_models.dart';
 import 'package:suhama/library/library_providers.dart';
 import 'package:suhama/library/library_queries.dart';
 import 'package:suhama/library/library_storage.dart';
+import 'package:suhama/storage/tombstone.dart';
 import 'package:suhama/screens/detail/detail_screen.dart';
 import 'package:suhama/screens/library/library_screen.dart';
 import 'package:suhama/screens/settings/settings_screen.dart';
@@ -65,6 +66,16 @@ class _MemoryLibraryStorage extends LibraryStorage {
   _MemoryLibraryStorage() : super(Directory('unused'));
 
   @override
+  Future<CollectionDocument<LibraryEntry>> loadDocument() async =>
+      const CollectionDocument<LibraryEntry>(entries: []);
+
+  @override
+  Future<void> writeDocument(
+    CollectionDocument<LibraryEntry> document, {
+    DateTime? now,
+  }) async {}
+
+  @override
   Future<List<LibraryEntry>> load() async => const [];
 
   @override
@@ -73,6 +84,16 @@ class _MemoryLibraryStorage extends LibraryStorage {
 
 class _MemoryHistoryStorage extends HistoryStorage {
   _MemoryHistoryStorage() : super(Directory('unused'));
+
+  @override
+  Future<CollectionDocument<HistoryEntry>> loadDocument() async =>
+      const CollectionDocument<HistoryEntry>(entries: []);
+
+  @override
+  Future<void> writeDocument(
+    CollectionDocument<HistoryEntry> document, {
+    DateTime? now,
+  }) async {}
 
   @override
   Future<List<HistoryEntry>> load() async => const [];

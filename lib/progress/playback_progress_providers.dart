@@ -3,13 +3,14 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../storage/data_paths.dart';
 import 'playback_progress_models.dart';
 import 'playback_progress_storage.dart';
 
 final playbackProgressStorageProvider = FutureProvider<PlaybackProgressStorage>(
   (ref) async {
     final Directory support = await getApplicationSupportDirectory();
-    return PlaybackProgressStorage(Directory('${support.path}/data'));
+    return PlaybackProgressStorage(SuhamaPaths.dataDir(support));
   },
 );
 

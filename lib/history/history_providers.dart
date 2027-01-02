@@ -3,12 +3,13 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../storage/data_paths.dart';
 import 'history_models.dart';
 import 'history_storage.dart';
 
 final historyStorageProvider = FutureProvider<HistoryStorage>((ref) async {
   final Directory support = await getApplicationSupportDirectory();
-  return HistoryStorage(Directory('${support.path}/data'));
+  return HistoryStorage(SuhamaPaths.dataDir(support));
 });
 
 final historyProvider =

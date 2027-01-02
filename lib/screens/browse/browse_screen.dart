@@ -10,6 +10,8 @@ import '../../core/catalog_provider.dart';
 import '../../core/enums.dart';
 import '../../core/models.dart';
 import '../../core/network.dart';
+import '../../storage/data_scopes.dart';
+import '../../sync/sync_providers.dart';
 import '../../tracker/hardcover_tracker_models.dart';
 import '../../tracker/hardcover_tracker_providers.dart';
 import '../../widgets/expressive_loader.dart';
@@ -90,6 +92,11 @@ class BrowseScreenState extends ConsumerState<BrowseScreen> {
   Future<void> _saveCatalogProvider(String provider) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_catalogPrefKey, provider);
+    if (mounted) {
+      ref
+          .read(syncControllerProvider.notifier)
+          .scheduleScopeChange(DataScope.browseUi);
+    }
   }
 
   @override

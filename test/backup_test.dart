@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,7 +16,12 @@ import 'package:suhama/history/history_models.dart';
 import 'package:suhama/history/history_storage.dart';
 import 'package:suhama/library/library_models.dart';
 import 'package:suhama/library/library_storage.dart';
+import 'package:suhama/progress/playback_progress_models.dart';
+import 'package:suhama/progress/playback_progress_storage.dart';
 import 'package:suhama/screens/settings/backup_screen.dart';
+import 'package:suhama/storage/data_paths.dart';
+import 'package:suhama/storage/data_scopes.dart';
+import 'package:suhama/storage/data_store.dart';
 import 'package:suhama/theme/app_theme.dart';
 import 'package:suhama/theme/suhama_tokens.dart';
 
@@ -24,7 +30,7 @@ LibraryEntry _libraryEntry({
   String title = 'Title',
   DateTime? updatedAt,
 }) {
-  final DateTime base = DateTime.utc(2026, 1, 1);
+  final DateTime base = DateTime.utc(2027, 1, 1);
   return LibraryEntry(
     domain: MediaDomain.anime,
     provider: 'anilist',
@@ -50,7 +56,7 @@ HistoryEntry _historyEntry({
     provider: 'anilist',
     catalogId: catalogId,
     title: title,
-    openedAt: openedAt ?? DateTime.utc(2026, 1, 1),
+    openedAt: openedAt ?? DateTime.utc(2027, 1, 1),
   );
 }
 
@@ -67,9 +73,9 @@ ExtensionMetadata _metadata({String id = 'test.ext', int versionCode = 1}) {
 
 ExtensionRepoRecord _repository({
   String url = 'https://example.com/repo.json',
-  DateTime? fetchedAt,
+  DateTime? updatedAt,
 }) {
-  final DateTime base = DateTime.utc(2026, 1, 1);
+  final DateTime base = DateTime.utc(2027, 1, 1);
   return ExtensionRepoRecord(
     url: url,
     kind: ExtensionRepoKind.suhama,
@@ -77,7 +83,8 @@ ExtensionRepoRecord _repository({
     description: 'Description',
     iconUrl: '',
     entries: const [],
-    lastFetchedAt: fetchedAt ?? base,
+    lastFetchedAt: updatedAt ?? base,
+    updatedAt: updatedAt ?? base,
   );
 }
 
@@ -86,382 +93,188 @@ Future<BackupService> _service(
   Map<String, Object> initialPreferences = const {},
 }) async {
   SharedPreferences.setMockInitialValues(initialPreferences);
-  final Directory data = Directory('${root.path}/data');
+  final SharedPreferences preferences = await SharedPreferences.getInstance();
+  final Directory dataDir = SuhamaPaths.dataDir(root);
+  final Directory deviceDir = SuhamaPaths.deviceDir(root);
   return BackupService(
-    libraryStorage: LibraryStorage(data),
-    historyStorage: HistoryStorage(data),
-    extensionStorage: ExtensionStorage(Directory('${root.path}/extensions')),
-    extensionRepoStorage: ExtensionRepoStorage(data),
-    preferences: await SharedPreferences.getInstance(),
+    dataStore: DataStore(
+      dataDir: dataDir,
+      deviceDir: deviceDir,
+      preferences: preferences,
+    ),
+    libraryStorage: LibraryStorage(dataDir),
+    historyStorage: HistoryStorage(dataDir),
+    progressStorage: PlaybackProgressStorage(dataDir),
+    extensionStorage: ExtensionStorage(dataDir, deviceDir: deviceDir),
+    extensionRepoStorage: ExtensionRepoStorage(dataDir),
   );
 }
 
 void main() {
-  group('backup serialization', () {
-    test(
-      'exports only selected categories into one parseable payload',
-      () async {
-        final Directory root = await Directory.systemTemp.createTemp('backup');
-        addTearDown(() => root.delete(recursive: true));
-        final BackupService service = await _service(root);
-        await service.libraryStorage.write([_libraryEntry()]);
-        await service.historyStorage.write([_historyEntry(title: 'History')]);
-
-        final String encoded = await service.encode({BackupCategory.history});
-        final Map<String, Object?> json =
-            jsonDecode(encoded) as Map<String, Object?>;
-        expect(json['format'], backupFormat);
-        expect(json['version'], backupVersion);
-        expect(json.containsKey('library'), isFalse);
-        expect(json.containsKey('settings'), isFalse);
-        expect(json.containsKey('extensions'), isFalse);
-        expect(json.containsKey('history'), isTrue);
-
-        final BackupPayload payload = service.decode(encoded);
-        expect(payload.presentCategories, {BackupCategory.history});
-        expect(payload.history!.single.title, 'History');
-        expect(payload.library, isNull);
-      },
-    );
-
-    test('exports all categories including settings and extensions', () async {
+  group('backup zip archive', () {
+    test('exports only selected scopes with canonical paths', () async {
       final Directory root = await Directory.systemTemp.createTemp('backup');
       addTearDown(() => root.delete(recursive: true));
       final BackupService service = await _service(
         root,
         initialPreferences: {
           'theme_mode': 'dark',
-          'theme_use_custom_color': true,
-          'theme_custom_color': 123,
-          'some_list': ['a', 'b'],
+          'theme_font_id': 'inter',
           'app_lock_enabled': true,
-          'upscaler_cache_chapter': 'cache',
         },
       );
       await service.libraryStorage.write([_libraryEntry()]);
-      await service.historyStorage.write([_historyEntry()]);
+      await service.historyStorage.write([_historyEntry(title: 'History')]);
+      await service.progressStorage.save(
+        PlaybackProgress(
+          mediaKey: libraryEntryKey(
+            domain: MediaDomain.anime,
+            provider: 'anilist',
+            catalogId: '1',
+          ),
+          episodeKey: 's1_e2',
+          position: 1000,
+          updatedAt: DateTime.utc(2027, 1, 1),
+        ),
+      );
       await service.extensionStorage.save(
         ExtensionRecord(metadata: _metadata()),
-        'export default { id: "test.ext" };',
-      );
-      await service.extensionRepoStorage.save([_repository()]);
-
-      final String encoded = await service.encode({...BackupCategory.values});
-      final BackupPayload payload = service.decode(encoded);
-      expect(payload.presentCategories, {...BackupCategory.values});
-      expect(payload.settings!['theme_mode'], 'dark');
-      expect(payload.settings!['some_list'], ['a', 'b']);
-      expect(payload.settings!.containsKey('app_lock_enabled'), isFalse);
-      expect(payload.settings!.containsKey('upscaler_cache_chapter'), isFalse);
-      expect(payload.extensions!.installed.single.metadata.id, 'test.ext');
-      expect(
-        payload.extensions!.installed.single.source,
-        'export default { id: "test.ext" };',
-      );
-      expect(payload.extensions!.repositories.single.url, _repository().url);
-    });
-
-    test('rejects invalid and empty backup files', () async {
-      final Directory root = await Directory.systemTemp.createTemp('backup');
-      addTearDown(() => root.delete(recursive: true));
-      final BackupService service = await _service(root);
-      expect(() => service.decode('not json'), throwsA(isA<FormatException>()));
-      expect(
-        () => service.decode('{"format":"other","version":1}'),
-        throwsA(isA<FormatException>()),
-      );
-      expect(
-        () => service.decode('{"format":"suhama-backup","version":2}'),
-        throwsA(isA<FormatException>()),
-      );
-      expect(
-        () => service.decode(
-          '{"format":"suhama-backup","version":1,"history":{"entries":[]}}',
-        ),
-        returnsNormally,
-      );
-      expect(
-        () => service.decode('{"format":"suhama-backup","version":1}'),
-        throwsA(isA<FormatException>()),
-      );
-    });
-  });
-
-  group('backup import', () {
-    test('merge keeps existing entries and prefers newer timestamps', () async {
-      final Directory root = await Directory.systemTemp.createTemp('backup');
-      addTearDown(() => root.delete(recursive: true));
-      final BackupService service = await _service(root);
-      await service.libraryStorage.write([
-        _libraryEntry(
-          catalogId: '1',
-          title: 'Old',
-          updatedAt: DateTime.utc(2026, 1, 5),
-        ),
-        _libraryEntry(catalogId: '2', title: 'Existing only'),
-      ]);
-      await service.historyStorage.write([
-        _historyEntry(
-          catalogId: '1',
-          title: 'Old',
-          openedAt: DateTime.utc(2026, 1, 5),
-        ),
-      ]);
-      final BackupPayload payload = BackupPayload(
-        library: [
-          _libraryEntry(
-            catalogId: '1',
-            title: 'Older',
-            updatedAt: DateTime.utc(2026, 1, 2),
-          ),
-          _libraryEntry(
-            catalogId: '2',
-            title: 'Newer',
-            updatedAt: DateTime.utc(2026, 1, 6),
-          ),
-          _libraryEntry(catalogId: '3', title: 'Imported only'),
-        ],
-        history: [
-          _historyEntry(
-            catalogId: '1',
-            title: 'Older',
-            openedAt: DateTime.utc(2026, 1, 2),
-          ),
-          _historyEntry(
-            catalogId: '2',
-            title: 'Imported',
-            openedAt: DateTime.utc(2026, 1, 3),
-          ),
-        ],
+        'export default {};',
       );
 
-      await service.import(
-        payload,
-        categories: {BackupCategory.library, BackupCategory.history},
-        mode: BackupImportMode.merge,
-      );
+      final Uint8List zip = await service.encode({
+        DataScope.history,
+        DataScope.progress,
+        DataScope.colorAndTheme,
+        DataScope.extensions,
+      });
+      final BackupArchive archive = service.decode(zip);
 
-      final List<LibraryEntry> library = await service.libraryStorage.load();
-      final Map<String, LibraryEntry> byKey = {
-        for (final LibraryEntry entry in library) entry.catalogId: entry,
-      };
-      expect(byKey.keys.toSet(), {'1', '2', '3'});
-      expect(byKey['1']!.title, 'Old');
-      expect(byKey['2']!.title, 'Newer');
-      final List<HistoryEntry> history = await service.historyStorage.load();
-      expect(history.map((HistoryEntry entry) => entry.catalogId), ['1', '2']);
-      expect(history.first.title, 'Old');
-      expect(history.last.title, 'Imported');
+      expect(
+        archive.files.keys,
+        containsAll([
+          'collections/history.json',
+          'collections/progress.json',
+          'collections/extensions.json',
+          'settings/color_and_theme.json',
+        ]),
+      );
+      expect(
+        archive.files.keys.any((String k) => k.startsWith('blobs/extensions/')),
+        isTrue,
+      );
+      expect(archive.files.containsKey('collections/library.json'), isFalse);
+      expect(archive.files.containsKey('settings/font.json'), isFalse);
+      final Map<String, Object?> themeJson = jsonDecode(
+        utf8.decode(archive.files['settings/color_and_theme.json']!),
+      ) as Map<String, Object?>;
+      final Map<String, Object?> values =
+          themeJson['values']! as Map<String, Object?>;
+      expect(values['theme_mode'], 'dark');
+      expect(values.containsKey('app_lock_enabled'), isFalse);
+      expect(values.containsKey('theme_font_id'), isFalse);
     });
 
     test(
-      'replace clears selected categories and keeps excluded preferences',
+      'merges collections with tombstones and replaces scopes cleanly',
       () async {
-        final Directory root = await Directory.systemTemp.createTemp('backup');
-        addTearDown(() => root.delete(recursive: true));
-        final BackupService service = await _service(
-          root,
-          initialPreferences: {
-            'theme_mode': 'light',
-            'old_key': 'old',
-            'app_lock_enabled': true,
-            'text_ai_cache': '{}',
-          },
+        final Directory sourceRoot = await Directory.systemTemp.createTemp(
+          'backup_src',
         );
-        await service.libraryStorage.write([
-          _libraryEntry(catalogId: '1', title: 'Old'),
-        ]);
-        await service.historyStorage.write([
-          _historyEntry(catalogId: '1', title: 'Old'),
-        ]);
-        final BackupPayload payload = BackupPayload(
-          library: [_libraryEntry(catalogId: '2', title: 'New')],
-          history: [_historyEntry(catalogId: '2', title: 'New')],
-          settings: {'theme_mode': 'dark', 'new_key': 'new'},
+        final Directory targetRoot = await Directory.systemTemp.createTemp(
+          'backup_dst',
+        );
+        addTearDown(() => sourceRoot.delete(recursive: true));
+        addTearDown(() => targetRoot.delete(recursive: true));
+
+        final DateTime oldTime = DateTime.utc(2027, 1, 1, 10);
+        final DateTime newTime = DateTime.utc(2027, 1, 1, 12);
+
+        final BackupService source = await _service(sourceRoot);
+        await source.libraryStorage.upsert(
+          _libraryEntry(catalogId: '1', title: 'Newer', updatedAt: newTime),
+          now: newTime,
+        );
+        await source.extensionRepoStorage.save([
+          _repository(url: 'https://example.com/a.json', updatedAt: newTime),
+        ], now: newTime);
+        final Uint8List zip = await source.encode({
+          DataScope.library,
+          DataScope.extensionRepos,
+        }, now: newTime);
+
+        final BackupService target = await _service(targetRoot);
+        await target.libraryStorage.upsert(
+          _libraryEntry(catalogId: '1', title: 'Older', updatedAt: oldTime),
+          now: oldTime,
+        );
+        await target.libraryStorage.upsert(
+          _libraryEntry(catalogId: '2', title: 'Kept', updatedAt: oldTime),
+          now: oldTime,
         );
 
-        await service.import(
-          payload,
-          categories: {
-            BackupCategory.library,
-            BackupCategory.history,
-            BackupCategory.settings,
-          },
-          mode: BackupImportMode.replace,
-        );
-
-        expect((await service.libraryStorage.load()).single.title, 'New');
-        expect((await service.historyStorage.load()).single.title, 'New');
-        expect(service.preferences.getString('theme_mode'), 'dark');
-        expect(service.preferences.getString('new_key'), 'new');
-        expect(service.preferences.getString('old_key'), isNull);
-        expect(service.preferences.getBool('app_lock_enabled'), isTrue);
-        expect(service.preferences.getString('text_ai_cache'), '{}');
-      },
-    );
-
-    test(
-      'merge settings keeps existing keys and applies imported values',
-      () async {
-        final Directory root = await Directory.systemTemp.createTemp('backup');
-        addTearDown(() => root.delete(recursive: true));
-        final BackupService service = await _service(
-          root,
-          initialPreferences: {'keep': 'value', 'theme_mode': 'light'},
-        );
-        final BackupPayload payload = BackupPayload(
-          settings: {'theme_mode': 'dark', 'added': true, 'flag': 2.5},
-        );
-        await service.import(
-          payload,
-          categories: {BackupCategory.settings},
+        final BackupArchive archive = target.decode(zip);
+        await target.import(
+          archive,
+          scopes: {DataScope.library, DataScope.extensionRepos},
           mode: BackupImportMode.merge,
+          now: newTime,
         );
-        expect(service.preferences.getString('keep'), 'value');
-        expect(service.preferences.getString('theme_mode'), 'dark');
-        expect(service.preferences.getBool('added'), isTrue);
-        expect(service.preferences.getDouble('flag'), 2.5);
+        final List<LibraryEntry> merged = await target.libraryStorage.load();
+        expect(merged.length, 2);
+        expect(
+          merged.firstWhere((LibraryEntry e) => e.catalogId == '1').title,
+          'Newer',
+        );
+        expect((await target.extensionRepoStorage.load()).length, 1);
+
+        await target.import(
+          archive,
+          scopes: {DataScope.library},
+          mode: BackupImportMode.replace,
+          now: newTime,
+        );
+        final List<LibraryEntry> replaced = await target.libraryStorage.load();
+        expect(replaced.map((LibraryEntry e) => e.catalogId), ['1']);
       },
     );
 
-    test('merges and replaces extensions and repositories', () async {
-      final Directory root = await Directory.systemTemp.createTemp('backup');
+    test('rejects invalid zip archive', () async {
+      final Directory root = await Directory.systemTemp.createTemp(
+        'backup_bad',
+      );
       addTearDown(() => root.delete(recursive: true));
       final BackupService service = await _service(root);
-      await service.extensionStorage.save(
-        ExtensionRecord(metadata: _metadata(id: 'existing', versionCode: 1)),
-        'existing source',
-      );
-      await service.extensionStorage.save(
-        ExtensionRecord(metadata: _metadata(id: 'conflict', versionCode: 2)),
-        'local newer source',
-      );
-      await service.extensionRepoStorage.save([
-        _repository(
-          url: 'https://example.com/old.json',
-          fetchedAt: DateTime.utc(2026, 1, 5),
-        ),
-      ]);
-      final BackupPayload payload = BackupPayload(
-        extensions: BackupExtensions(
-          installed: [
-            BackupInstalledExtension(
-              metadata: _metadata(id: 'conflict', versionCode: 1),
-              source: 'imported older source',
-            ),
-            BackupInstalledExtension(
-              metadata: _metadata(id: 'imported', versionCode: 1),
-              source: 'imported source',
-            ),
-          ],
-          repositories: [
-            _repository(
-              url: 'https://example.com/old.json',
-              fetchedAt: DateTime.utc(2026, 1, 2),
-            ),
-            _repository(url: 'https://example.com/new.json'),
-          ],
-        ),
-      );
-
-      await service.import(
-        payload,
-        categories: {BackupCategory.extensions},
-        mode: BackupImportMode.merge,
-      );
-
-      final List<ExtensionRecord> merged = await service.extensionStorage
-          .loadInstalled();
-      expect(merged.map((ExtensionRecord r) => r.metadata.id).toSet(), {
-        'existing',
-        'conflict',
-        'imported',
-      });
       expect(
-        await service.extensionStorage.readSource('conflict'),
-        'local newer source',
+        () => service.decode(Uint8List.fromList(utf8.encode('not a zip'))),
+        throwsFormatException,
       );
-      expect(
-        await service.extensionStorage.readSource('imported'),
-        'imported source',
-      );
-      final List<ExtensionRepoRecord> mergedRepos = await service
-          .extensionRepoStorage
-          .load();
-      expect(mergedRepos.map((ExtensionRepoRecord r) => r.url).toSet(), {
-        'https://example.com/old.json',
-        'https://example.com/new.json',
-      });
-
-      await service.import(
-        BackupPayload(
-          extensions: BackupExtensions(
-            installed: [
-              BackupInstalledExtension(
-                metadata: _metadata(id: 'replaced', versionCode: 1),
-                source: 'replaced source',
-              ),
-            ],
-            repositories: [
-              _repository(url: 'https://example.com/replaced.json'),
-            ],
-          ),
-        ),
-        categories: {BackupCategory.extensions},
-        mode: BackupImportMode.replace,
-      );
-      final List<ExtensionRecord> replaced = await service.extensionStorage
-          .loadInstalled();
-      expect(replaced.single.metadata.id, 'replaced');
-      expect(await service.extensionStorage.readSource('existing'), isNull);
-      final List<ExtensionRepoRecord> replacedRepos = await service
-          .extensionRepoStorage
-          .load();
-      expect(replacedRepos.single.url, 'https://example.com/replaced.json');
     });
   });
 
-  testWidgets('backup screen toggles category checkboxes and export state', (
-    WidgetTester tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          theme: AppTheme.build(
-            ColorScheme.fromSeed(seedColor: SuhamaPaletteSwatch.purple.color),
+  group('BackupScreen', () {
+    testWidgets('renders grouped data scopes and actions', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.build(
+              ColorScheme.fromSeed(seedColor: SuhamaPaletteSwatch.purple.color),
+            ),
+            home: const BackupScreen(),
           ),
-          home: const BackupScreen(),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Library'), findsOneWidget);
-    expect(find.text('History'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Extensions'), findsOneWidget);
-    expect(find.byType(Checkbox), findsNWidgets(4));
-    FilledButton exportButton() => tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Export'),
-    );
-    expect(exportButton().onPressed, isNotNull);
-
-    for (final String label in [
-      'Library',
-      'History',
-      'Settings',
-      'Extensions',
-    ]) {
-      await tester.tap(find.text(label));
-      await tester.pump();
-    }
-    expect(
-      tester
-          .widgetList<Checkbox>(find.byType(Checkbox))
-          .every((Checkbox checkbox) => checkbox.value == false),
-      isTrue,
-    );
-    expect(exportButton().onPressed, isNull);
-    expect(tester.takeException(), isNull);
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Backup'), findsOneWidget);
+      expect(find.text('Export'), findsOneWidget);
+      expect(find.text('Import'), findsOneWidget);
+      expect(find.text('Library'), findsOneWidget);
+      expect(find.text('Playback progress'), findsOneWidget);
+      expect(find.text('Extensions'), findsOneWidget);
+      expect(SuhamaSpacing.lg, greaterThan(0));
+    });
   });
 }

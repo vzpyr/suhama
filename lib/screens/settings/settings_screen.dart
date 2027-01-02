@@ -18,6 +18,7 @@ import 'font_picker_screen.dart';
 import 'licenses_screen.dart';
 import 'network_screen.dart';
 import 'settings_widgets.dart';
+import 'sync_screen.dart';
 import 'trackers_screen.dart';
 
 class _SettingsDestination {
@@ -139,10 +140,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         rows: [
           _SettingsDestination(
             index: 6,
+            icon: Icons.cloud_sync_outlined,
+            title: 'Sync',
+            subtitle: 'Encrypted sync across devices',
+            builder: (bool embedded) => SyncScreen(embedded: embedded),
+          ),
+          _SettingsDestination(
+            index: 7,
             icon: Icons.backup_outlined,
             title: 'Backup',
-            subtitle:
-                'Export and import library, history, settings, and extensions',
+            subtitle: 'Export and import data archives',
             builder: (bool embedded) => BackupScreen(embedded: embedded),
           ),
         ],
@@ -151,14 +158,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: 'About',
         rows: [
           _SettingsDestination(
-            index: 7,
+            index: 8,
             icon: Icons.info_outline_rounded,
             title: AppConfig.appName,
             subtitle: 'Version ${AppConfig.appVersion}',
             builder: (bool embedded) => AboutScreen(embedded: embedded),
           ),
           _SettingsDestination(
-            index: 8,
+            index: 9,
             icon: Icons.description_outlined,
             title: 'Licenses',
             subtitle: 'Open source licenses and notices',

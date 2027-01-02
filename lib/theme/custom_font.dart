@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:woff2/woff2.dart';
 
 import '../core/network.dart';
+import '../storage/data_paths.dart';
 
 const String bunnyFontsBase = 'https://fonts.bunny.net';
 
@@ -230,7 +231,7 @@ class CustomFontService {
   Future<Directory> _fontDirectory(String id) async {
     final Directory support = await getApplicationSupportDirectory();
     return Directory(
-      '${support.path}${Platform.pathSeparator}fonts${Platform.pathSeparator}$id',
+      '${SuhamaPaths.fontsCacheDir(support).path}${Platform.pathSeparator}$id',
     );
   }
 
