@@ -1,4 +1,4 @@
-package me.suhama
+package com.vzpyr.suhama
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -12,6 +12,6 @@ class PipActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_TOGGLE_PLAY = "me.suhama.action.PIP_TOGGLE_PLAY"
+        const val ACTION_TOGGLE_PLAY = "com.vzpyr.suhama.action.PIP_TOGGLE_PLAY"
     }
 }

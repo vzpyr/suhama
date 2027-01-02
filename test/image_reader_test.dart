@@ -235,21 +235,22 @@ void main() {
     String? savedFileName;
     String? savedMimeType;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('me.suhama/gallery'), (
-          MethodCall call,
-        ) async {
-          expect(call.method, 'saveImage');
-          final Map<Object?, Object?> args =
-              call.arguments as Map<Object?, Object?>;
-          savedBytes = args['bytes'] as Uint8List;
-          savedFileName = args['fileName'] as String;
-          savedMimeType = args['mimeType'] as String;
-          return true;
-        });
+        .setMockMethodCallHandler(
+          const MethodChannel('com.vzpyr.suhama/gallery'),
+          (MethodCall call) async {
+            expect(call.method, 'saveImage');
+            final Map<Object?, Object?> args =
+                call.arguments as Map<Object?, Object?>;
+            savedBytes = args['bytes'] as Uint8List;
+            savedFileName = args['fileName'] as String;
+            savedMimeType = args['mimeType'] as String;
+            return true;
+          },
+        );
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-            const MethodChannel('me.suhama/gallery'),
+            const MethodChannel('com.vzpyr.suhama/gallery'),
             null,
           );
     });
@@ -314,19 +315,20 @@ void main() {
       Uint8List? savedBytes;
       String? savedFileName;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(const MethodChannel('me.suhama/gallery'), (
-            MethodCall call,
-          ) async {
-            final Map<Object?, Object?> args =
-                call.arguments as Map<Object?, Object?>;
-            savedBytes = args['bytes'] as Uint8List;
-            savedFileName = args['fileName'] as String;
-            return true;
-          });
+          .setMockMethodCallHandler(
+            const MethodChannel('com.vzpyr.suhama/gallery'),
+            (MethodCall call) async {
+              final Map<Object?, Object?> args =
+                  call.arguments as Map<Object?, Object?>;
+              savedBytes = args['bytes'] as Uint8List;
+              savedFileName = args['fileName'] as String;
+              return true;
+            },
+          );
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(
-              const MethodChannel('me.suhama/gallery'),
+              const MethodChannel('com.vzpyr.suhama/gallery'),
               null,
             );
       });
@@ -398,19 +400,20 @@ void main() {
     Uint8List? savedBytes;
     String? savedFileName;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('me.suhama/gallery'), (
-          MethodCall call,
-        ) async {
-          final Map<Object?, Object?> args =
-              call.arguments as Map<Object?, Object?>;
-          savedBytes = args['bytes'] as Uint8List;
-          savedFileName = args['fileName'] as String;
-          return true;
-        });
+        .setMockMethodCallHandler(
+          const MethodChannel('com.vzpyr.suhama/gallery'),
+          (MethodCall call) async {
+            final Map<Object?, Object?> args =
+                call.arguments as Map<Object?, Object?>;
+            savedBytes = args['bytes'] as Uint8List;
+            savedFileName = args['fileName'] as String;
+            return true;
+          },
+        );
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-            const MethodChannel('me.suhama/gallery'),
+            const MethodChannel('com.vzpyr.suhama/gallery'),
             null,
           );
     });

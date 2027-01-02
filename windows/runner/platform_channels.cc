@@ -229,7 +229,7 @@ void suhama_register_platform_channels(flutter::FlutterEngine* engine) {
   const auto* codec = &flutter::StandardMethodCodec::GetInstance();
   g_gallery_channel = std::make_unique<MethodChannel<EncodableValue>>(
       engine->messenger(),
-      "me.suhama/gallery",
+      "com.vzpyr.suhama/gallery",
       codec);
   g_gallery_channel->SetMethodCallHandler(
       [](const MethodCall<EncodableValue>& call,
@@ -238,7 +238,7 @@ void suhama_register_platform_channels(flutter::FlutterEngine* engine) {
       });
   g_upscaler_channel = std::make_unique<MethodChannel<EncodableValue>>(
       engine->messenger(),
-      "me.suhama/upscaler",
+      "com.vzpyr.suhama/upscaler",
       codec);
   g_upscaler_channel->SetMethodCallHandler(
       [](const MethodCall<EncodableValue>& call,

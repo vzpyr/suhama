@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Suhama
+Comment=A cross-platform entertainment media client, built with Flutter
+Exec=suhama
+Icon=com.vzpyr.suhama
+Terminal=false
+Categories=AudioVideo;Video;
+StartupWMClass=com.vzpyr.suhama

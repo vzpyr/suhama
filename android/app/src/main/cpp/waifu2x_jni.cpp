@@ -119,13 +119,13 @@ std::string jstring_to_string(JNIEnv* env, jstring value) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_me_suhama_MangaUpscaler_nativeReleaseModel(JNIEnv*, jobject) {
+Java_com_vzpyr_suhama_MangaUpscaler_nativeReleaseModel(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(g_mutex);
     release_model_locked();
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_me_suhama_MangaUpscaler_nativeUpscaleBitmap(
+Java_com_vzpyr_suhama_MangaUpscaler_nativeUpscaleBitmap(
     JNIEnv* env,
     jobject,
     jobject src_bitmap,

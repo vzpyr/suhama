@@ -1,4 +1,4 @@
-package me.suhama
+package com.vzpyr.suhama
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

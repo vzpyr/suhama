@@ -1,7 +1,7 @@
 abstract final class AppConfig {
   static const String appName = 'Suhama';
   static const String appSlug = 'suhama';
-  static const String packageId = 'me.suhama';
+  static const String packageId = 'com.vzpyr.suhama';
 
   static String _appVersion = '0.0.0';
 

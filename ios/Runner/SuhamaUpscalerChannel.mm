@@ -13,7 +13,7 @@
 
 + (void)registerWithMessenger:(NSObject<FlutterBinaryMessenger>*)messenger {
   FlutterMethodChannel* channel = [FlutterMethodChannel
-      methodChannelWithName:@"me.suhama/upscaler"
+      methodChannelWithName:@"com.vzpyr.suhama/upscaler"
             binaryMessenger:messenger];
   SuhamaUpscalerChannel* instance = [[SuhamaUpscalerChannel alloc] init];
   [channel setMethodCallHandler:^(FlutterMethodCall* call, FlutterResult result) {

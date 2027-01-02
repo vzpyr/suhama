@@ -5,7 +5,7 @@ import UIKit
 final class SuhamaGalleryChannel: NSObject {
   static func register(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
-      name: "me.suhama/gallery",
+      name: "com.vzpyr.suhama/gallery",
       binaryMessenger: messenger
     )
     let instance = SuhamaGalleryChannel()

@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import '../../core/network.dart';
 import 'image_page_model.dart';
 
-const MethodChannel _galleryChannel = MethodChannel('me.suhama/gallery');
+const MethodChannel _galleryChannel = MethodChannel('com.vzpyr.suhama/gallery');
 
 typedef GalleryWriteCallback = Future<void> Function({
   required Uint8List bytes,

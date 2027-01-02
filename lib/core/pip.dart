@@ -39,9 +39,9 @@ class SuhamaPipEvent {
 }
 
 abstract final class SuhamaPip {
-  static const MethodChannel _channel = MethodChannel('me.suhama/pip');
+  static const MethodChannel _channel = MethodChannel('com.vzpyr.suhama/pip');
   static const EventChannel _eventsChannel = EventChannel(
-    'me.suhama/pip/events',
+    'com.vzpyr.suhama/pip/events',
   );
 
   static const Duration playbackUpdateInterval = Duration(milliseconds: 500);

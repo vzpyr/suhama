@@ -1,4 +1,4 @@
-package me.suhama
+package com.vzpyr.suhama
 
 import android.app.Activity
 import android.app.PendingIntent
@@ -21,10 +21,10 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 class SuhamaPlatformChannels(private val activity: Activity) {
-    private val galleryChannel = "me.suhama/gallery"
-    private val upscalerChannel = "me.suhama/upscaler"
-    private val pipChannel = "me.suhama/pip"
-    private val pipEventsChannel = "me.suhama/pip/events"
+    private val galleryChannel = "com.vzpyr.suhama/gallery"
+    private val upscalerChannel = "com.vzpyr.suhama/upscaler"
+    private val pipChannel = "com.vzpyr.suhama/pip"
+    private val pipEventsChannel = "com.vzpyr.suhama/pip/events"
     private val upscaler = MangaUpscaler()
     private val upscaleExecutor = Executors.newSingleThreadExecutor()
 

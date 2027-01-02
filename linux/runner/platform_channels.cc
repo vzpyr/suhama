@@ -260,7 +260,7 @@ void suhama_register_platform_channels(FlView* view) {
   if (g_gallery_channel == nullptr) {
     g_gallery_channel = fl_method_channel_new(
         messenger,
-        "me.suhama/gallery",
+        "com.vzpyr.suhama/gallery",
         FL_METHOD_CODEC(codec));
     fl_method_channel_set_method_call_handler(
         g_gallery_channel,
@@ -271,7 +271,7 @@ void suhama_register_platform_channels(FlView* view) {
   if (g_upscaler_channel == nullptr) {
     g_upscaler_channel = fl_method_channel_new(
         messenger,
-        "me.suhama/upscaler",
+        "com.vzpyr.suhama/upscaler",
         FL_METHOD_CODEC(codec));
     fl_method_channel_set_method_call_handler(
         g_upscaler_channel,

@@ -24,7 +24,7 @@
 
     private let lock = NSLock()
     private let frameQueue = DispatchQueue(
-      label: "me.suhama.pip.frames",
+      label: "com.vzpyr.suhama.pip.frames",
       qos: .userInteractive
     )
 
@@ -59,14 +59,14 @@
 
     func register(messenger: FlutterBinaryMessenger) {
       let methodChannel = FlutterMethodChannel(
-        name: "me.suhama/pip",
+        name: "com.vzpyr.suhama/pip",
         binaryMessenger: messenger
       )
       methodChannel.setMethodCallHandler { [weak self] call, result in
         self?.handle(call, result: result)
       }
       let eventChannel = FlutterEventChannel(
-        name: "me.suhama/pip/events",
+        name: "com.vzpyr.suhama/pip/events",
         binaryMessenger: messenger
       )
       eventChannel.setStreamHandler(self)

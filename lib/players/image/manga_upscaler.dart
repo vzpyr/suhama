@@ -14,7 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/network.dart';
 import 'image_page_model.dart';
 
-const MethodChannel _upscalerChannel = MethodChannel('me.suhama/upscaler');
+const MethodChannel _upscalerChannel = MethodChannel(
+  'com.vzpyr.suhama/upscaler',
+);
 
 enum MangaUpscaleModel {
   off(

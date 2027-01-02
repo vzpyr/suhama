@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.vzpyr.suhama</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>Suhama</name>
+  <summary>A cross-platform entertainment media client, built with Flutter</summary>
+  <developer id="com.vzpyr">
+    <name>vzpyr</name>
+  </developer>
+  <description>
+    <p>A cross-platform entertainment media client, built with Flutter</p>
+  </description>
+  <launchable type="desktop-id">com.vzpyr.suhama.desktop</launchable>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <url type="vcs-browser">https://github.com/vzpyr/suhama</url>
+  <releases>
+    <release version="1.0.0" date="2027-01-02"/>
+  </releases>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+</component>

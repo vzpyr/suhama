@@ -21,20 +21,21 @@ void main() {
     supportDir = Directory('${tempRoot.path}/support')..createSync();
     cacheDir = Directory('${tempRoot.path}/cache')..createSync();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('me.suhama/upscaler'), (
-          MethodCall call,
-        ) async {
-          if (call.method == 'releaseModel') {
-            return true;
-          }
-          return false;
-        });
+        .setMockMethodCallHandler(
+          const MethodChannel('com.vzpyr.suhama/upscaler'),
+          (MethodCall call) async {
+            if (call.method == 'releaseModel') {
+              return true;
+            }
+            return false;
+          },
+        );
   });
 
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('me.suhama/upscaler'),
+          const MethodChannel('com.vzpyr.suhama/upscaler'),
           null,
         );
     if (await tempRoot.exists()) {
@@ -75,11 +76,12 @@ void main() {
 
   test('extracts bundled Waifu2x model files on first use', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('me.suhama/upscaler'), (
-          MethodCall call,
-        ) async {
-          return false;
-        });
+        .setMockMethodCallHandler(
+          const MethodChannel('com.vzpyr.suhama/upscaler'),
+          (MethodCall call) async {
+            return false;
+          },
+        );
     final MangaUpscalerService service = MangaUpscalerService(
       supportDirProvider: () async => supportDir,
       tempDirProvider: () async => cacheDir,
@@ -208,15 +210,16 @@ void main() {
     () async {
       int invokeCalls = 0;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(const MethodChannel('me.suhama/upscaler'), (
-            MethodCall call,
-          ) async {
-            if (call.method == 'upscaleImage') {
-              invokeCalls += 1;
-              return false;
-            }
-            return true;
-          });
+          .setMockMethodCallHandler(
+            const MethodChannel('com.vzpyr.suhama/upscaler'),
+            (MethodCall call) async {
+              if (call.method == 'upscaleImage') {
+                invokeCalls += 1;
+                return false;
+              }
+              return true;
+            },
+          );
       final MangaUpscalerService service = MangaUpscalerService(
         supportDirProvider: () async => supportDir,
         tempDirProvider: () async => cacheDir,

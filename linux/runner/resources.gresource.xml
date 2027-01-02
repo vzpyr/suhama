@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/me/suhama">
+  <gresource prefix="/com/vzpyr/suhama">
     <file>app_icon.png</file>
   </gresource>
 </gresources>

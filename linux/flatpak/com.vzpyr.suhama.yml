@@ -1,0 +1,129 @@
+app-id: com.vzpyr.suhama
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: suhama
+finish-args:
+  - --share=ipc
+  - --socket=x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  - --share=network
+  - --device=dri
+  - --filesystem=xdg-pictures/Suhama:create
+  - --filesystem=xdg-download
+  - --filesystem=xdg-run/discord-ipc-0
+  - --filesystem=xdg-run/discord-ipc-1
+  - --filesystem=xdg-run/discord-ipc-2
+  - --filesystem=xdg-run/app/com.discordapp.Discord:ro
+  - --filesystem=xdg-run/app/com.discordapp.DiscordCanary:ro
+  - --filesystem=xdg-run/app/com.discordapp.DiscordPTB:ro
+  - --filesystem=xdg-run/snap.discord:ro
+  - --talk-name=org.freedesktop.secrets
+modules:
+  - name: python3-jinja2
+    buildsystem: simple
+    cleanup:
+      - '*'
+    build-commands:
+      - pip3 install --verbose --exists-action=i --no-index --find-links="file://${PWD}" --prefix=${FLATPAK_DEST} --no-build-isolation markupsafe jinja2
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/38/9b/e422a865e1d5d57d0e509b4e0bf1c1a70a7f6382c29a5aa428df994c8bc8/markupsafe-3.0.4.tar.gz
+        sha256: 2e9ad7dd851bf45fab9f75cbff4cb493fee9979e8d8c7c9c3ee119022518edd6
+      - type: file
+        url: https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl
+        sha256: 85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67
+  - name: libass
+    buildsystem: meson
+    config-opts:
+      - -Dtest=disabled
+      - -Dcompare=disabled
+      - -Dprofile=disabled
+      - -Dfuzz=disabled
+      - -Dcheckasm=disabled
+      - -Dlibunibreak=disabled
+      - -Dfontconfig=enabled
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.gz
+        sha256: caab4b993dd7be6187c55623b789ed75dddefea6e65938af134637c732fe094a
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Ddemos=false
+      - -Dtests=false
+      - -Dbench=false
+      - -Dvulkan=enabled
+      - -Dvulkan-registry=/usr/share/vulkan/registry/vk.xml
+      - -Dopengl=enabled
+      - -Dshaderc=enabled
+      - -Dlcms=enabled
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+    sources:
+      - type: git
+        url: https://github.com/haasn/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+  - name: libxpresent
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+      - /share
+    sources:
+      - type: archive
+        url: https://xorg.freedesktop.org/releases/individual/lib/libXpresent-1.0.2.tar.xz
+        sha256: 4e5b21b4812206a4b223013606ae31170502c1043038777a1ef8f70c09d37602
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dtests=false
+      - -Dmanpage-build=disabled
+      - -Dhtml-build=disabled
+      - -Dpdf-build=disabled
+      - -Dwayland=enabled
+      - -Dx11=enabled
+      - -Degl=enabled
+      - -Degl-x11=enabled
+      - -Degl-wayland=enabled
+      - -Dgl=enabled
+      - -Dvulkan=enabled
+      - -Dvaapi=enabled
+      - -Dpulse=enabled
+      - -Dalsa=enabled
+      - -Dpipewire=enabled
+      - -Dlcms2=enabled
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+      - /share
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
+        sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
+  - name: suhama
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/suhama /app/bin
+      - cp -r bundle/* /app/suhama/
+      - ln -s /app/suhama/suhama /app/bin/suhama
+      - install -Dm644 com.vzpyr.suhama.desktop /app/share/applications/com.vzpyr.suhama.desktop
+      - install -Dm644 com.vzpyr.suhama.metainfo.xml /app/share/metainfo/com.vzpyr.suhama.metainfo.xml
+      - install -Dm644 app_icon.png /app/share/icons/hicolor/512x512/apps/com.vzpyr.suhama.png
+    sources:
+      - type: dir
+        path: ../../build/linux/x64/release/bundle
+        dest: bundle
+      - type: file
+        path: com.vzpyr.suhama.desktop
+      - type: file
+        path: com.vzpyr.suhama.metainfo.xml
+      - type: file
+        path: ../runner/resources/app_icon.png

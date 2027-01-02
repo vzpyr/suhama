@@ -1,4 +1,4 @@
-package me.suhama
+package com.vzpyr.suhama
 
 import android.content.res.Configuration
 import android.os.Bundle

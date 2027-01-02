@@ -23,6 +23,12 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
+  GList* windows = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (windows != nullptr) {
+    gtk_window_present(GTK_WINDOW(windows->data));
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1280, 800);
@@ -38,7 +44,7 @@ static void my_application_activate(GApplication* application) {
 
   gtk_window_set_title(window, "Suhama");
   g_autoptr(GdkPixbuf) icon =
-      gdk_pixbuf_new_from_resource("/me/suhama/app_icon.png", nullptr);
+      gdk_pixbuf_new_from_resource("/com/vzpyr/suhama/app_icon.png", nullptr);
   if (icon != nullptr) {
     gtk_window_set_icon(window, icon);
   }
@@ -135,5 +141,5 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     G_APPLICATION_DEFAULT_FLAGS, nullptr));
 }
