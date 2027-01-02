@@ -350,7 +350,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   horizontal: SuhamaSpacing.sm,
                 ),
                 child: Text(
-                  'All synced data is encrypted on your device before leaving it. Only selected items are pushed or pulled; disabled items are left untouched.',
+                  'Powered by Nostr relays with client-side AES-256-GCM encryption. Disabled items are left untouched.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
