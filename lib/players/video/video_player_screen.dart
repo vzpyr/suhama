@@ -1515,6 +1515,16 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen>
     }
   }
 
+  static const double _brightnessGamma = 2.2;
+
+  double _linearToPerceptualBrightness(double value) {
+    return math.pow(value.clamp(0.0, 1.0), 1.0 / _brightnessGamma).toDouble();
+  }
+
+  double _perceptualToLinearBrightness(double value) {
+    return math.pow(value.clamp(0.0, 1.0), _brightnessGamma).toDouble();
+  }
+
   Future<void> _onVerticalDragStart(
     DragStartDetails details,
     double width,
@@ -1536,7 +1546,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen>
     _gestureAccumulatedDy = 0;
     try {
       _gestureStartValue = isLeft
-          ? await ScreenBrightness.instance.application
+          ? _linearToPerceptualBrightness(
+              await ScreenBrightness.instance.application,
+            )
           : await VolumeController.instance.getVolume();
     } catch (_) {
       _gestureStartValue = 0.5;
@@ -1565,7 +1577,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen>
     _gestureCurrentValue = next;
     try {
       if (kind == _VerticalGestureKind.brightness) {
-        await ScreenBrightness.instance.setApplicationScreenBrightness(next);
+        await ScreenBrightness.instance.setApplicationScreenBrightness(
+          _perceptualToLinearBrightness(next),
+        );
       } else {
         await VolumeController.instance.setVolume(next);
       }
