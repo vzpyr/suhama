@@ -64,7 +64,13 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
   final int? malId;
   final String? coverUrl;
   final void Function(Duration position, Duration duration)? onProgressChanged;
-  final void Function(int episodeIndex, Duration position, Duration duration)?
+  final void Function(
+    int episodeIndex,
+    Duration position,
+    Duration duration,
+    List<StreamOption> sources,
+    int activeSourceIndex,
+  )?
   onEpisodeProgressChanged;
 
   @override
@@ -359,7 +365,13 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       return;
     }
     widget.onProgressChanged?.call(_position, _duration);
-    widget.onEpisodeProgressChanged?.call(_episodeIndex, _position, _duration);
+    widget.onEpisodeProgressChanged?.call(
+      _episodeIndex,
+      _position,
+      _duration,
+      _sources,
+      _sourceIndex,
+    );
   }
 
   Future<void> _enterFullscreen() async {
@@ -2127,6 +2139,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           final Duration resumeAt = _position;
           setState(() => _activePanel = _ActivePanel.none);
           await _openSource(index, startAt: resumeAt);
+          _emitProgress();
         },
         onClose: close,
       ),

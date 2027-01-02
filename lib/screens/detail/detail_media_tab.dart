@@ -1226,20 +1226,30 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
           if (content.sources.isEmpty) {
             throw const ExtensionException('No streams found');
           }
+          final List<StreamOption> sources = streamOptionsFromVideoContent(
+            content,
+          );
+          final List<PlaybackSource> sourceEntries = [
+            for (final StreamOption option in sources)
+              PlaybackSource(
+                label: option.label,
+                hoster: option.hoster,
+                quality: option.quality,
+              ),
+          ];
           final PlaybackProgress? saved = ref
               .read(playbackProgressProvider)
               .value?[mediaKey];
           Duration? initialPosition;
+          int initialSourceIndex = 0;
           if (saved != null && saved.episodeKey == episodeKey) {
             if (saved.position >= 1000) {
               initialPosition = Duration(milliseconds: saved.position);
             }
+            initialSourceIndex = saved.resolveSourceIndex(sourceEntries) ?? 0;
           } else if (saved != null) {
             progressNotifier.clearForMedia(mediaKey);
           }
-          final List<StreamOption> sources = streamOptionsFromVideoContent(
-            content,
-          );
           Future<List<StreamOption>> loadVideoSources(int index) async {
             final ExtensionEntry target = playableEntries[index].entry!;
             final ExtensionVideoContent fetched = await service.streams(
@@ -1270,12 +1280,19 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
               builder: (_) => VideoPlayerScreen(
                 title: summary.title,
                 initialEpisodeIndex: initialIndex,
+                initialSourceIndex: initialSourceIndex,
                 initialPosition: initialPosition,
                 isAnime: domain == MediaDomain.anime && !summary.isMovie,
                 malId: int.tryParse(widget.detail.externalIds['mal'] ?? ''),
                 coverUrl: summary.coverUrl,
                 onEpisodeProgressChanged:
-                    (int episodeIndex, Duration position, Duration duration) {
+                    (
+                      int episodeIndex,
+                      Duration position,
+                      Duration duration,
+                      List<StreamOption> episodeSources,
+                      int activeSourceIndex,
+                    ) {
                       if (episodeIndex < 0 ||
                           episodeIndex >= playableEntries.length) {
                         return;
@@ -1287,6 +1304,21 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                       }
                       final EpisodeInfo episode =
                           playableEntries[episodeIndex].episode;
+                      final List<PlaybackSource> savedSources =
+                          List<PlaybackSource>.unmodifiable([
+                            for (final StreamOption option in episodeSources)
+                              PlaybackSource(
+                                label: option.label,
+                                hoster: option.hoster,
+                                quality: option.quality,
+                              ),
+                          ]);
+                      final int? savedActiveSourceIndex =
+                          savedSources.isNotEmpty &&
+                              activeSourceIndex >= 0 &&
+                              activeSourceIndex < savedSources.length
+                          ? activeSourceIndex
+                          : null;
                       progressNotifier.save(
                         PlaybackProgress(
                           mediaKey: mediaKey,
@@ -1299,6 +1331,10 @@ class _DetailMediaTabState extends ConsumerState<DetailMediaTab> {
                           total: duration > Duration.zero
                               ? duration.inMilliseconds
                               : null,
+                          sources: savedActiveSourceIndex == null
+                              ? const []
+                              : savedSources,
+                          activeSourceIndex: savedActiveSourceIndex,
                           updatedAt: DateTime.now().toUtc(),
                         ),
                       );

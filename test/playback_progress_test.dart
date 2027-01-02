@@ -60,6 +60,19 @@ void main() {
           episodeKey: 's0_e5',
           position: 600000,
           total: 1440000,
+          sources: const [
+            PlaybackSource(
+              label: 'A-Stream',
+              hoster: 'Server A',
+              quality: '1080p',
+            ),
+            PlaybackSource(
+              label: 'B-Stream',
+              hoster: 'Server B',
+              quality: '1080p',
+            ),
+          ],
+          activeSourceIndex: 1,
           updatedAt: now,
         ),
       );
@@ -77,6 +90,13 @@ void main() {
       expect(loaded.length, 2);
       expect(loaded['anime|AniList|1']?.episodeKey, 's0_e5');
       expect(loaded['anime|AniList|1']?.position, 600000);
+      expect(loaded['anime|AniList|1']?.activeSourceIndex, 1);
+      expect(loaded['anime|AniList|1']?.sources, const [
+        PlaybackSource(label: 'A-Stream', hoster: 'Server A', quality: '1080p'),
+        PlaybackSource(label: 'B-Stream', hoster: 'Server B', quality: '1080p'),
+      ]);
+      expect(loaded['manga|AniList|2']?.sources, isEmpty);
+      expect(loaded['manga|AniList|2']?.activeSourceIndex, isNull);
 
       await storage.save(
         PlaybackProgress(
@@ -152,6 +172,96 @@ void main() {
     expect(playbackEpisodeKey(number: 5, isMovie: false), 's0_e5');
     expect(playbackEpisodeKey(season: 2, number: 3, isMovie: false), 's2_e3');
     expect(playbackEpisodeKey(number: 1, isMovie: true), 'movie');
+  });
+
+  test('resolves active source only when ordered source metadata matches', () {
+    final PlaybackProgress progress = PlaybackProgress(
+      mediaKey: 'anime|AniList|7',
+      episodeKey: 's0_e1',
+      position: 270000,
+      total: 1440000,
+      sources: const [
+        PlaybackSource(label: 'A-Stream', hoster: 'Host A', quality: '1080p'),
+        PlaybackSource(label: 'B-Stream', hoster: 'Host B', quality: '720p'),
+      ],
+      activeSourceIndex: 1,
+      updatedAt: DateTime.utc(2026, 12, 22),
+    );
+
+    expect(
+      progress.resolveSourceIndex(const [
+        PlaybackSource(label: 'A-Stream', hoster: 'Host A', quality: '1080p'),
+        PlaybackSource(label: 'B-Stream', hoster: 'Host B', quality: '720p'),
+      ]),
+      1,
+    );
+    expect(
+      progress.resolveSourceIndex(const [
+        PlaybackSource(label: 'B-Stream', hoster: 'Host B', quality: '720p'),
+        PlaybackSource(label: 'A-Stream', hoster: 'Host A', quality: '1080p'),
+      ]),
+      isNull,
+    );
+    expect(
+      progress.resolveSourceIndex(const [
+        PlaybackSource(label: 'A-Stream', hoster: 'Host A', quality: '1080p'),
+      ]),
+      isNull,
+    );
+    expect(
+      progress.resolveSourceIndex(const [
+        PlaybackSource(label: 'A-Stream', hoster: 'Host A', quality: '1080p'),
+        PlaybackSource(label: 'B-Stream', hoster: 'Host B', quality: '1080p'),
+      ]),
+      isNull,
+    );
+    expect(
+      PlaybackProgress(
+        mediaKey: 'anime|AniList|7',
+        episodeKey: 's0_e1',
+        position: 270000,
+        updatedAt: DateTime.utc(2026, 12, 22),
+      ).resolveSourceIndex(const [
+        PlaybackSource(label: 'A-Stream', hoster: 'Host A', quality: '1080p'),
+      ]),
+      isNull,
+    );
+  });
+
+  test('rejects invalid saved source index in fromJson', () {
+    expect(
+      () => PlaybackProgress.fromJson({
+        'mediaKey': 'anime|AniList|1',
+        'episodeKey': 's0_e1',
+        'position': 5000,
+        'activeSourceIndex': 0,
+        'updatedAt': DateTime.utc(2026, 12, 22).toIso8601String(),
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => PlaybackProgress.fromJson({
+        'mediaKey': 'anime|AniList|1',
+        'episodeKey': 's0_e1',
+        'position': 5000,
+        'sources': [
+          {'label': 'A-Stream'},
+        ],
+        'activeSourceIndex': 1,
+        'updatedAt': DateTime.utc(2026, 12, 22).toIso8601String(),
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => PlaybackProgress.fromJson({
+        'mediaKey': 'anime|AniList|1',
+        'episodeKey': 's0_e1',
+        'position': 5000,
+        'sources': 'invalid',
+        'updatedAt': DateTime.utc(2026, 12, 22).toIso8601String(),
+      }),
+      throwsFormatException,
+    );
   });
 
   testWidgets('DetailMediaTab displays saved resume timestamp and page', (
