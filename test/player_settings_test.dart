@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,6 +51,39 @@ void main() {
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('player_volume_brightness_gestures'), isTrue);
+  });
+
+  test('ignore cursor movement defaults off and persists', () async {
+    final ProviderContainer container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    expect(
+      container.read(playerSettingsProvider).ignoreCursorMovement,
+      isFalse,
+    );
+
+    await container
+        .read(playerSettingsProvider.notifier)
+        .setIgnoreCursorMovement(true);
+    expect(container.read(playerSettingsProvider).ignoreCursorMovement, isTrue);
+
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('player_ignore_cursor_movement'), isTrue);
+  });
+
+  test('keep cursor visible defaults off and persists', () async {
+    final ProviderContainer container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    expect(container.read(playerSettingsProvider).keepCursorVisible, isFalse);
+
+    await container
+        .read(playerSettingsProvider.notifier)
+        .setKeepCursorVisible(true);
+    expect(container.read(playerSettingsProvider).keepCursorVisible, isTrue);
+
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('player_keep_cursor_visible'), isTrue);
   });
 
   test('aniskip settings default safely and persist', () async {
@@ -139,6 +173,8 @@ void main() {
                 onVolumeBrightnessGesturesChanged: (bool value) {
                   gestures = value;
                 },
+                onIgnoreCursorMovementChanged: (bool _) {},
+                onKeepCursorVisibleChanged: (bool _) {},
                 onAniSkipAutoSkipChanged: (bool value) {
                   autoSkip = value;
                 },
@@ -200,6 +236,8 @@ void main() {
                 onAnime4kChanged: (Anime4kPreset _) {},
                 onDoubleTapSeekChanged: (int _) {},
                 onVolumeBrightnessGesturesChanged: (bool _) {},
+                onIgnoreCursorMovementChanged: (bool _) {},
+                onKeepCursorVisibleChanged: (bool _) {},
                 onAniSkipAutoSkipChanged: (bool _) {},
                 onAniSkipOncePerSessionChanged: (bool value) {
                   oncePerSession = value;
@@ -238,6 +276,8 @@ void main() {
                 },
                 onDoubleTapSeekChanged: (int _) {},
                 onVolumeBrightnessGesturesChanged: (bool _) {},
+                onIgnoreCursorMovementChanged: (bool _) {},
+                onKeepCursorVisibleChanged: (bool _) {},
                 onAniSkipAutoSkipChanged: (bool _) {},
                 onAniSkipOncePerSessionChanged: (bool _) {},
                 onClose: () {},
@@ -269,5 +309,113 @@ void main() {
     expect(selected, Anime4kPreset.medium);
     slider.onChanged?.call(2);
     expect(selected, Anime4kPreset.large);
+  });
+
+  testWidgets('player settings panel shows cursor toggles only on desktop', (
+    WidgetTester tester,
+  ) async {
+    bool? ignoreCursor;
+    bool? keepCursorVisible;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext context) => Theme(
+              data: playerPanelTheme(Theme.of(context).colorScheme),
+              child: PlayerSettingsPanel(
+                settings: const PlayerSettings(),
+                onFitModeChanged: (PlayerFitMode _) {},
+                onSpeedChanged: (double _) {},
+                onAnime4kChanged: (Anime4kPreset _) {},
+                onDoubleTapSeekChanged: (int _) {},
+                onVolumeBrightnessGesturesChanged: (bool _) {},
+                onIgnoreCursorMovementChanged: (bool value) {
+                  ignoreCursor = value;
+                },
+                onKeepCursorVisibleChanged: (bool value) {
+                  keepCursorVisible = value;
+                },
+                onAniSkipAutoSkipChanged: (bool _) {},
+                onAniSkipOncePerSessionChanged: (bool _) {},
+                onClose: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final Finder cursorSwitch = find.widgetWithText(
+      SwitchListTile,
+      'Ignore cursor movement',
+    );
+    final Finder keepCursorSwitch = find.widgetWithText(
+      SwitchListTile,
+      'Keep cursor visible',
+    );
+    expect(cursorSwitch, findsNothing);
+    expect(keepCursorSwitch, findsNothing);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext context) => Theme(
+              data: playerPanelTheme(Theme.of(context).colorScheme),
+              child: PlayerSettingsPanel(
+                settings: const PlayerSettings(),
+                onFitModeChanged: (PlayerFitMode _) {},
+                onSpeedChanged: (double _) {},
+                onAnime4kChanged: (Anime4kPreset _) {},
+                onDoubleTapSeekChanged: (int _) {},
+                onVolumeBrightnessGesturesChanged: (bool _) {},
+                onIgnoreCursorMovementChanged: (bool value) {
+                  ignoreCursor = value;
+                },
+                onKeepCursorVisibleChanged: (bool value) {
+                  keepCursorVisible = value;
+                },
+                onAniSkipAutoSkipChanged: (bool _) {},
+                onAniSkipOncePerSessionChanged: (bool _) {},
+                onClose: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.scrollUntilVisible(
+      find.widgetWithText(SwitchListTile, 'AniSkip auto-skip'),
+      120,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(cursorSwitch, findsOneWidget);
+    expect(keepCursorSwitch, findsOneWidget);
+    expect(tester.widget<SwitchListTile>(cursorSwitch).value, isFalse);
+    expect(tester.widget<SwitchListTile>(keepCursorSwitch).value, isFalse);
+    expect(
+      tester.widget<SwitchListTile>(keepCursorSwitch).onChanged,
+      isNotNull,
+    );
+
+    await tester.ensureVisible(cursorSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(cursorSwitch);
+    await tester.pump();
+    expect(ignoreCursor, isTrue);
+
+    await tester.ensureVisible(keepCursorSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(keepCursorSwitch);
+    await tester.pump();
+    expect(keepCursorVisible, isTrue);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

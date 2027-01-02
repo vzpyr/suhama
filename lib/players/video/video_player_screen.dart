@@ -931,7 +931,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   }
 
   void _handlePointerHover(PointerHoverEvent event) {
-    if (!suhamaIsDesktop(context) || _isLocked) {
+    if (!suhamaIsDesktop(context) ||
+        _isLocked ||
+        ref.read(playerSettingsProvider).ignoreCursorMovement) {
       return;
     }
     if (!_controlsVisible) {
@@ -949,7 +951,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   }
 
   MouseCursor _cursorFor(BuildContext context) {
-    if (!suhamaIsDesktop(context) || _isLocked) {
+    if (!suhamaIsDesktop(context) ||
+        _isLocked ||
+        ref.read(playerSettingsProvider).keepCursorVisible) {
       return SystemMouseCursors.basic;
     }
     if (!_controlsVisible && _isPlaying) {
@@ -2212,6 +2216,16 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           ref
               .read(playerSettingsProvider.notifier)
               .setVolumeBrightnessGestures(enabled);
+        },
+        onIgnoreCursorMovementChanged: (enabled) {
+          ref
+              .read(playerSettingsProvider.notifier)
+              .setIgnoreCursorMovement(enabled);
+        },
+        onKeepCursorVisibleChanged: (enabled) {
+          ref
+              .read(playerSettingsProvider.notifier)
+              .setKeepCursorVisible(enabled);
         },
         onAniSkipAutoSkipChanged: (enabled) async {
           await ref

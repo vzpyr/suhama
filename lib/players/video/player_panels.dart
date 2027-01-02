@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../core/models.dart';
+import '../../core/platform.dart';
 import '../../theme/app_theme.dart';
 import 'anime4k.dart';
 import 'player_settings.dart';
@@ -106,6 +107,8 @@ class PlayerSettingsPanel extends StatelessWidget {
     required this.onAnime4kChanged,
     required this.onDoubleTapSeekChanged,
     required this.onVolumeBrightnessGesturesChanged,
+    required this.onIgnoreCursorMovementChanged,
+    required this.onKeepCursorVisibleChanged,
     required this.onAniSkipAutoSkipChanged,
     required this.onAniSkipOncePerSessionChanged,
     required this.onClose,
@@ -117,6 +120,8 @@ class PlayerSettingsPanel extends StatelessWidget {
   final ValueChanged<Anime4kPreset> onAnime4kChanged;
   final ValueChanged<int> onDoubleTapSeekChanged;
   final ValueChanged<bool> onVolumeBrightnessGesturesChanged;
+  final ValueChanged<bool> onIgnoreCursorMovementChanged;
+  final ValueChanged<bool> onKeepCursorVisibleChanged;
   final ValueChanged<bool> onAniSkipAutoSkipChanged;
   final ValueChanged<bool> onAniSkipOncePerSessionChanged;
   final VoidCallback onClose;
@@ -236,6 +241,22 @@ class PlayerSettingsPanel extends StatelessWidget {
             value: settings.volumeBrightnessGestures,
             onChanged: onVolumeBrightnessGesturesChanged,
           ),
+          if (suhamaIsDesktop(context)) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Ignore cursor movement'),
+              subtitle: const Text('Only show or hide controls when clicked'),
+              value: settings.ignoreCursorMovement,
+              onChanged: onIgnoreCursorMovementChanged,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Keep cursor visible'),
+              subtitle: const Text('Do not hide the cursor during playback'),
+              value: settings.keepCursorVisible,
+              onChanged: onKeepCursorVisibleChanged,
+            ),
+          ],
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('AniSkip auto-skip'),

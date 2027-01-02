@@ -81,6 +81,8 @@ class PlayerSettings {
     this.subtitleColor = SubtitleColorPreset.white,
     this.doubleTapSeekSeconds = 10,
     this.volumeBrightnessGestures = false,
+    this.ignoreCursorMovement = false,
+    this.keepCursorVisible = false,
     this.aniSkipAutoSkip = false,
     this.aniSkipOncePerSession = true,
   });
@@ -93,6 +95,8 @@ class PlayerSettings {
   final SubtitleColorPreset subtitleColor;
   final int doubleTapSeekSeconds;
   final bool volumeBrightnessGestures;
+  final bool ignoreCursorMovement;
+  final bool keepCursorVisible;
   final bool aniSkipAutoSkip;
   final bool aniSkipOncePerSession;
 
@@ -105,6 +109,8 @@ class PlayerSettings {
     SubtitleColorPreset? subtitleColor,
     int? doubleTapSeekSeconds,
     bool? volumeBrightnessGestures,
+    bool? ignoreCursorMovement,
+    bool? keepCursorVisible,
     bool? aniSkipAutoSkip,
     bool? aniSkipOncePerSession,
   }) {
@@ -118,6 +124,8 @@ class PlayerSettings {
       doubleTapSeekSeconds: doubleTapSeekSeconds ?? this.doubleTapSeekSeconds,
       volumeBrightnessGestures:
           volumeBrightnessGestures ?? this.volumeBrightnessGestures,
+      ignoreCursorMovement: ignoreCursorMovement ?? this.ignoreCursorMovement,
+      keepCursorVisible: keepCursorVisible ?? this.keepCursorVisible,
       aniSkipAutoSkip: aniSkipAutoSkip ?? this.aniSkipAutoSkip,
       aniSkipOncePerSession:
           aniSkipOncePerSession ?? this.aniSkipOncePerSession,
@@ -135,6 +143,9 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
   static const String _keySeekSeconds = 'player_seek_seconds';
   static const String _keyVolumeBrightnessGestures =
       'player_volume_brightness_gestures';
+  static const String _keyIgnoreCursorMovement =
+      'player_ignore_cursor_movement';
+  static const String _keyKeepCursorVisible = 'player_keep_cursor_visible';
   static const String _keyAniSkipAutoSkip = 'player_aniskip_auto_skip';
   static const String _keyAniSkipOncePerSession =
       'player_aniskip_once_per_session';
@@ -154,6 +165,8 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
       doubleTapSeekSeconds: prefs.getInt(_keySeekSeconds) ?? 10,
       volumeBrightnessGestures:
           prefs.getBool(_keyVolumeBrightnessGestures) ?? false,
+      ignoreCursorMovement: prefs.getBool(_keyIgnoreCursorMovement) ?? false,
+      keepCursorVisible: prefs.getBool(_keyKeepCursorVisible) ?? false,
       aniSkipAutoSkip: prefs.getBool(_keyAniSkipAutoSkip) ?? false,
       aniSkipOncePerSession: prefs.getBool(_keyAniSkipOncePerSession) ?? true,
     );
@@ -241,6 +254,20 @@ class PlayerSettingsNotifier extends Notifier<PlayerSettings> {
     state = state.copyWith(volumeBrightnessGestures: enabled);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyVolumeBrightnessGestures, enabled);
+  }
+
+  Future<void> setIgnoreCursorMovement(bool enabled) async {
+    _mutationVersion += 1;
+    state = state.copyWith(ignoreCursorMovement: enabled);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyIgnoreCursorMovement, enabled);
+  }
+
+  Future<void> setKeepCursorVisible(bool enabled) async {
+    _mutationVersion += 1;
+    state = state.copyWith(keepCursorVisible: enabled);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyKeepCursorVisible, enabled);
   }
 
   Future<void> setAniSkipAutoSkip(bool enabled) async {
